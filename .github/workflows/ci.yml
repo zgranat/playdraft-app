@@ -1,0 +1,26 @@
+# Build and puzzle-structure check on every push and pull request.
+# Vercel still deploys main on its own; this is the early warning that a
+# commit (by a person or an agent) would break the build or the puzzle data.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Puzzle structure
+        run: node scripts/content-health.js --structure-only
+      - name: Build
+        run: CI=true npx react-scripts build
+      - name: Vercel Analytics still wired
+        run: grep -q '@vercel/analytics' src/App.js

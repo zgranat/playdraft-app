@@ -1,0 +1,47 @@
+# Daily content health check. Runs after the Tuesday 6am ET featured flip.
+# If the daily bank is running low or no featured puzzle is live, it opens
+# (or updates) one GitHub issue labeled content-health and assigns the owner,
+# which GitHub emails. When everything passes again it closes that issue.
+name: Content health
+on:
+  schedule:
+    - cron: "30 11 * * *"   # 6:30am EST / 7:30am EDT
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run check
+        id: health
+        run: |
+          set +e
+          node scripts/content-health.js > report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat report.md
+      - name: Open or update issue
+        if: steps.health.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create content-health --color B60205 --description "Automated content health check" 2>/dev/null || true
+          n=$(gh issue list --label content-health --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body-file report.md
+          else
+            gh issue create --title "PlayDraft content needs attention" --label content-health --assignee "${{ github.repository_owner }}" --body-file report.md
+          fi
+      - name: Close issue when healthy
+        if: steps.health.outputs.status == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label content-health --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "$(cat report.md)"
+          done
