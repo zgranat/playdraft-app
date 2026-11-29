@@ -308,13 +308,16 @@ export default async function handler(req, res) {
         <tr><td style="${td}"></td><td style="${td}text-align:right;color:#888;">This week</td><td style="${td}text-align:right;color:#888;">Week before</td><td style="${td}text-align:right;color:#888;">Change</td></tr>
         ${trW('Visitors', wk.visitors, prev.visitors)}
         ${trW('Returning visitors', wk.retV, prev.retV)}
-        ${trW('Games opened', gw.fd.opened + gw.ss.opened, gp.fd.opened + gp.ss.opened)}
-        ${trW('Games finished', wFinished, pFinished)}
-        ${trW('Shares', wShared, pShared)}`)}
+        ${trW('Start/Sit opened', gw.ss.opened, gp.ss.opened)}
+        ${trW('Start/Sit finished', gw.ss.finished, gp.ss.finished)}
+        ${trW('Start/Sit shared', gw.ss.shared, gp.ss.shared)}
+        ${trW('Four Downs opened', gw.fd.opened, gp.fd.opened)}
+        ${trW('Four Downs finished', gw.fd.finished, gp.fd.finished)}
+        ${trW('Four Downs shared', gw.fd.shared, gp.fd.shared)}`)}
       <p style="${F}color:#111;font-size:14px;line-height:1.5;margin:10px 0 0;">${flags.length
         ? `<b>Worth a look:</b><br>${flags.map(f => `· ${f}`).join('<br>')}`
         : '<b>Nothing changed that needs you.</b> 3-day return ' + show(rr, '%') + ', ' + (Number(subCount) || 0) + ' reminder subscriber' + ((Number(subCount) || 0) === 1 ? '' : 's') + '.'}</p>`;
-      weeklySubject = `PlayDraft week of ${week[6]}: ${wk.visitors} visitors (${delta(wk.visitors, prev.visitors)}) · ${wFinished} finished · ${wShared} shared${flags.length ? ` · ${flags.length} to look at` : ''}`;
+      weeklySubject = `PlayDraft week of ${week[6]}: ${wk.visitors} visitors (${delta(wk.visitors, prev.visitors)}) · Start/Sit ${gw.ss.finished} finished · Four Downs ${gw.fd.finished} finished · ${wShared} shared${flags.length ? ` · ${flags.length} to look at` : ''}`;
     }
 
     const html = `
