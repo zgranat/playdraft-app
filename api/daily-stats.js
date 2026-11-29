@@ -11,6 +11,11 @@
 //      the subscriber count.
 //   4. Game detail (7 days), Featured Puzzle, traffic sources.
 //
+// Mondays (or ?weekly=1) add a "Week in review" block at the top: the week
+// that just ended (Mon-Sun ET) against the week before, plus plain-language
+// flags for anything that actually changed. The subject becomes the weekly
+// headline that day, so the inbox reads as one weekly summary plus dailies.
+//
 // The subject line covers both games. The old one only knew about the Four
 // Downs daily, so a day with Start/Sit games read "no finishers".
 //
@@ -150,6 +155,29 @@ export default async function handler(req, res) {
     const fromShareNew = srcNew.share || 0;
     const fromShareFin = (srcFin['startsit|share'] || 0) + (srcFin['fourdowns|share'] || 0);
 
+    // ---- Weekly review (Mondays, or ?weekly=1) ----
+    const yDow = new Date(`${yesterday}T12:00:00Z`).getUTCDay(); // 0 = Sunday
+    const isWeekly = yDow === 0 || String((req.query || {}).weekly || '') === '1';
+    let prev = null;
+    if (isWeekly) {
+      const prevWeek = [8, 9, 10, 11, 12, 13, 14].map(etDay);
+      const pc = [];
+      for (const d of prevWeek) {
+        pc.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
+        for (const t of TYPES) pc.push(['SCARD', `evt:${t}:${d}`]);
+        pc.push(['HGETALL', `src:new:${d}`]);
+      }
+      const per = 3 + TYPES.length + 1;
+      const po = await pipe(pc);
+      prev = { visitors: 0, newV: 0, retV: 0, ev: Object.fromEntries(TYPES.map(t => [t, 0])), srcNew: {}, from: prevWeek[6], to: prevWeek[0] };
+      prevWeek.forEach((d, k) => {
+        const o = po.slice(k * per, (k + 1) * per);
+        prev.visitors += Number(o[0]) || 0; prev.newV += Number(o[1]) || 0; prev.retV += Number(o[2]) || 0;
+        TYPES.forEach((t, i) => { prev.ev[t] += Number(o[3 + i]) || 0; });
+        Object.entries(hashOf(o[per - 1])).forEach(([sk, v]) => { prev.srcNew[sk] = (prev.srcNew[sk] || 0) + v; });
+      });
+    }
+
     // ---- 3-day return by first-touch source ----
     const cohortCmds = [];
     cohortDays.forEach(c => cohortCmds.push(['HGETALL', `src:new:${c.d}`], ['HGETALL', `src:ret3:${c.d}`]));
@@ -255,9 +283,44 @@ export default async function handler(req, res) {
         : `<p style="${F}color:#888;font-size:13px;">No source data.</p>`}
       <p style="${F}color:#888;font-size:12px;margin-top:6px;">7-day visitors: ${wk.visitors} (${wk.newV} new).</p>`;
 
+    let weeklyHtml = '';
+    let weeklySubject = '';
+    if (prev) {
+      const gp = games(prev.ev);
+      const pFinished = gp.fd.finished + gp.ss.finished;
+      const pShared = gp.fd.shared + gp.ss.shared;
+      const delta = (a, b) => (b > 0 ? `${a >= b ? '+' : ''}${Math.round(((a - b) / b) * 100)}%` : (a > 0 ? 'new' : 'flat'));
+      const trW = (label, a, b) => `<tr><td style="${td}color:#555;">${label}</td><td style="${num}">${a}</td><td style="${num}color:#888;font-weight:normal;">${b}</td><td style="${num}color:#888;font-weight:normal;">${delta(a, b)}</td></tr>`;
+      // Flags: only things worth a human's attention. No flag = nothing changed.
+      const flags = [];
+      if (wShared > 0) flags.push(`${wShared} share${wShared === 1 ? '' : 's'} this week. That is the first sign of the loop working.`);
+      if (fromShareNew > 0) flags.push(`${fromShareNew} new player${fromShareNew === 1 ? '' : 's'} arrived through a shared link.`);
+      const rr = pct(retTotal.b, retTotal.n);
+      if (rr !== null && rr >= 10) flags.push(`3-day return is ${rr}% (${retTotal.b} of ${retTotal.n}). The bar for growth spend is 20%.`);
+      const newSources = Object.keys(srcNew).filter(k => !prev.srcNew[k] && k !== 'direct' && srcNew[k] >= 2);
+      if (newSources.length) flags.push(`New traffic source: ${newSources.join(', ')}.`);
+      if (prev.visitors >= 10 && wk.visitors >= prev.visitors * 1.5) flags.push(`Visitors up ${delta(wk.visitors, prev.visitors)} on the week before.`);
+      if (prev.visitors >= 10 && wk.visitors <= prev.visitors * 0.5) flags.push(`Visitors down ${delta(wk.visitors, prev.visitors)} on the week before.`);
+      if (featured && featured.idSource === 'fallback') flags.push('No featured puzzle is scheduled for this week; the site is replaying the last one.');
+      weeklyHtml = `
+      ${h3(`Week in review · ${week[6]} to ${week[0]}`, `Against ${prev.from} to ${prev.to}.`)}
+      ${table(`
+        <tr><td style="${td}"></td><td style="${td}text-align:right;color:#888;">This week</td><td style="${td}text-align:right;color:#888;">Week before</td><td style="${td}text-align:right;color:#888;">Change</td></tr>
+        ${trW('Visitors', wk.visitors, prev.visitors)}
+        ${trW('Returning visitors', wk.retV, prev.retV)}
+        ${trW('Games opened', gw.fd.opened + gw.ss.opened, gp.fd.opened + gp.ss.opened)}
+        ${trW('Games finished', wFinished, pFinished)}
+        ${trW('Shares', wShared, pShared)}`)}
+      <p style="${F}color:#111;font-size:14px;line-height:1.5;margin:10px 0 0;">${flags.length
+        ? `<b>Worth a look:</b><br>${flags.map(f => `· ${f}`).join('<br>')}`
+        : '<b>Nothing changed that needs you.</b> 3-day return ' + show(rr, '%') + ', ' + (Number(subCount) || 0) + ' reminder subscriber' + ((Number(subCount) || 0) === 1 ? '' : 's') + '.'}</p>`;
+      weeklySubject = `PlayDraft week of ${week[6]}: ${wk.visitors} visitors (${delta(wk.visitors, prev.visitors)}) · ${wFinished} finished · ${wShared} shared${flags.length ? ` · ${flags.length} to look at` : ''}`;
+    }
+
     const html = `
       <div style="max-width:480px;${F}color:#111;">
-        <h2 style="${F}margin:0 0 2px;">PlayDraft daily readout</h2>
+        <h2 style="${F}margin:0 0 2px;">PlayDraft ${prev ? 'weekly summary' : 'daily readout'}</h2>
+        ${weeklyHtml}
         ${yesterdayHtml}
         ${loopHtml}
         ${backHtml}
@@ -265,7 +328,7 @@ export default async function handler(req, res) {
         ${sourcesHtml}
       </div>`;
 
-    const subject = `PlayDraft ${yesterday}: ${y.visitors} visitors · ${yFinished} game${yFinished === 1 ? '' : 's'} finished · ${yShared} shared`;
+    const subject = weeklySubject || `PlayDraft ${yesterday}: ${y.visitors} visitors · ${yFinished} game${yFinished === 1 ? '' : 's'} finished · ${yShared} shared`;
 
     const emailRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
