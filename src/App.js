@@ -1607,6 +1607,76 @@ const PUZZLES = [
       { id:"C", players:["JOHN RIGGINS", "KYLE JUSZCZYK", "LEROY KELLY", "FLOYD LITTLE"], label:"WORE NO. 44 IN THE NFL", color:"#1B4F8A", difficulty:3 },
       { id:"D", players:["DARRELL GREEN", "ART MONK", "ANDRE TIPPETT", "FRED DEAN"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 2008", color:"#8B1A2A", difficulty:4 }
     ]
+  },
+  {
+    id: 161, title: "ROUND 161",
+    players: ["BRAD JOHNSON", "DERRICK BROOKS", "JOHN LYNCH", "MIKE ALSTOTT", "BRUCE SMITH", "JERRY RICE", "CHRIS DOLEMAN", "AL TOON", "TONY DORSETT", "ROGER CRAIG", "AARON JONES", "DERWIN JAMES", "JOE MONTANA", "RONNIE LOTT", "HOWIE LONG", "DAVE WILCOX"],
+    groups: [
+      { id:"A", players:["BRAD JOHNSON", "DERRICK BROOKS", "JOHN LYNCH", "MIKE ALSTOTT"], label:"PLAYED FOR THE BUCCANEERS' SUPER BOWL XXXVII-WINNING TEAM", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["BRUCE SMITH", "JERRY RICE", "CHRIS DOLEMAN", "AL TOON"], label:"SELECTED IN THE FIRST ROUND OF THE 1985 NFL DRAFT", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["TONY DORSETT", "ROGER CRAIG", "AARON JONES", "DERWIN JAMES"], label:"WORE NO. 33 IN THE NFL", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["JOE MONTANA", "RONNIE LOTT", "HOWIE LONG", "DAVE WILCOX"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 2000", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 162, title: "ROUND 162",
+    players: ["JOE GREENE", "JACK HAM", "FRANCO HARRIS", "ROCKY BLEIER", "JOHN ELWAY", "DAN MARINO", "JIM KELLY", "ERIC DICKERSON", "JOHN RANDLE", "CALAIS CAMPBELL", "NDAMUKONG SUH", "GERALD McCOY", "MARCUS ALLEN", "JAMES LOFTON", "ELVIN BETHEA", "JOE DeLAMIELLEURE"],
+    groups: [
+      { id:"A", players:["JOE GREENE", "JACK HAM", "FRANCO HARRIS", "ROCKY BLEIER"], label:"PLAYED FOR THE STEELERS' SUPER BOWL IX-WINNING TEAM", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["JOHN ELWAY", "DAN MARINO", "JIM KELLY", "ERIC DICKERSON"], label:"SELECTED IN THE FIRST ROUND OF THE 1983 NFL DRAFT", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["JOHN RANDLE", "CALAIS CAMPBELL", "NDAMUKONG SUH", "GERALD McCOY"], label:"WORE NO. 93 IN THE NFL", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["MARCUS ALLEN", "JAMES LOFTON", "ELVIN BETHEA", "JOE DeLAMIELLEURE"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 2003", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 163, title: "ROUND 163",
+    players: ["BOB GRIESE", "LARRY CSONKA", "MERCURY MORRIS", "LARRY LITTLE", "TIM BROWN", "MICHAEL IRVIN", "STERLING SHARPE", "NEIL SMITH", "RICHARD DENT", "CHRIS JONES", "GREG LLOYD", "DERRICK BROWN", "LYNN SWANN", "JACK YOUNGBLOOD", "RON YARY", "MIKE MUNCHAK"],
+    groups: [
+      { id:"A", players:["BOB GRIESE", "LARRY CSONKA", "MERCURY MORRIS", "LARRY LITTLE"], label:"PLAYED FOR THE DOLPHINS' SUPER BOWL VIII-WINNING TEAM", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["TIM BROWN", "MICHAEL IRVIN", "STERLING SHARPE", "NEIL SMITH"], label:"SELECTED IN THE FIRST ROUND OF THE 1988 NFL DRAFT", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["RICHARD DENT", "CHRIS JONES", "GREG LLOYD", "DERRICK BROWN"], label:"WORE NO. 95 IN THE NFL", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["LYNN SWANN", "JACK YOUNGBLOOD", "RON YARY", "MIKE MUNCHAK"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 2001", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 164, title: "ROUND 164",
+    players: ["BART STARR", "JERRY KRAMER", "WILLIE WOOD", "FORREST GREGG", "VINNY TESTAVERDE", "ROD WOODSON", "CORNELIUS BENNETT", "JEROME BROWN", "LAWRENCE TAYLOR", "ANDRE TIPPETT", "DERRICK JOHNSON", "BRIAN CUSHING", "DAN MARINO", "STEVE YOUNG", "BENNY FRIEDMAN", "FRITZ POLLARD"],
+    groups: [
+      { id:"A", players:["BART STARR", "JERRY KRAMER", "WILLIE WOOD", "FORREST GREGG"], label:"PLAYED FOR THE PACKERS' SUPER BOWL II-WINNING TEAM", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["VINNY TESTAVERDE", "ROD WOODSON", "CORNELIUS BENNETT", "JEROME BROWN"], label:"SELECTED IN THE FIRST ROUND OF THE 1987 NFL DRAFT", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["LAWRENCE TAYLOR", "ANDRE TIPPETT", "DERRICK JOHNSON", "BRIAN CUSHING"], label:"WORE NO. 56 IN THE NFL", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["DAN MARINO", "STEVE YOUNG", "BENNY FRIEDMAN", "FRITZ POLLARD"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 2005", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 165, title: "ROUND 165",
+    players: ["JIM PLUNKETT", "LESTER HAYES", "CLIFF BRANCH", "TED HENDRICKS", "MARSHALL FAULK", "HEATH SHULER", "TRENT DILFER", "BRYANT YOUNG", "NICK BOSA", "SIMEON RICE", "GENO ATKINS", "CAM HEYWARD", "MICHAEL IRVIN", "THURMAN THOMAS", "BRUCE MATTHEWS", "CHARLIE SANDERS"],
+    groups: [
+      { id:"A", players:["JIM PLUNKETT", "LESTER HAYES", "CLIFF BRANCH", "TED HENDRICKS"], label:"PLAYED FOR THE RAIDERS' SUPER BOWL XV-WINNING TEAM", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["MARSHALL FAULK", "HEATH SHULER", "TRENT DILFER", "BRYANT YOUNG"], label:"SELECTED IN THE FIRST ROUND OF THE 1994 NFL DRAFT", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["NICK BOSA", "SIMEON RICE", "GENO ATKINS", "CAM HEYWARD"], label:"WORE NO. 97 IN THE NFL", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["MICHAEL IRVIN", "THURMAN THOMAS", "BRUCE MATTHEWS", "CHARLIE SANDERS"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 2007", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 166, title: "ROUND 166",
+    players: ["TERRY BRADSHAW", "LYNN SWANN", "JOHN STALLWORTH", "MEL BLOUNT", "BRIAN URLACHER", "JAMAL LEWIS", "SHAUN ALEXANDER", "PLAXICO BURRESS", "CAMERON JORDAN", "DeMARCUS WARE", "CHARLES HALEY", "ROBERT QUINN", "ERIC DICKERSON", "LAWRENCE TAYLOR", "OZZIE NEWSOME", "TOM MACK"],
+    groups: [
+      { id:"A", players:["TERRY BRADSHAW", "LYNN SWANN", "JOHN STALLWORTH", "MEL BLOUNT"], label:"PLAYED FOR THE STEELERS' SUPER BOWL XIV-WINNING TEAM", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["BRIAN URLACHER", "JAMAL LEWIS", "SHAUN ALEXANDER", "PLAXICO BURRESS"], label:"SELECTED IN THE FIRST ROUND OF THE 2000 NFL DRAFT", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["CAMERON JORDAN", "DeMARCUS WARE", "CHARLES HALEY", "ROBERT QUINN"], label:"WORE NO. 94 IN THE NFL", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["ERIC DICKERSON", "LAWRENCE TAYLOR", "OZZIE NEWSOME", "TOM MACK"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 1999", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 167, title: "ROUND 167",
+    players: ["JOHNNY UNITAS", "JOHN MACKEY", "BUBBA SMITH", "EARL MORRALL", "BO JACKSON", "JIM EVERETT", "LESLIE O'NEAL", "NEAL ANDERSON", "HINES WARD", "ZACH ERTZ", "ANTONIO FREEMAN", "DALTON SCHULTZ", "JOHN ELWAY", "BARRY SANDERS", "BOB BROWN", "CARL ELLER"],
+    groups: [
+      { id:"A", players:["JOHNNY UNITAS", "JOHN MACKEY", "BUBBA SMITH", "EARL MORRALL"], label:"PLAYED FOR THE COLTS' SUPER BOWL V-WINNING TEAM", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["BO JACKSON", "JIM EVERETT", "LESLIE O'NEAL", "NEAL ANDERSON"], label:"SELECTED IN THE FIRST ROUND OF THE 1986 NFL DRAFT", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["HINES WARD", "ZACH ERTZ", "ANTONIO FREEMAN", "DALTON SCHULTZ"], label:"WORE NO. 86 IN THE NFL", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["JOHN ELWAY", "BARRY SANDERS", "BOB BROWN", "CARL ELLER"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 2004", color:"#8B1A2A", difficulty:4 }
+    ]
   }
 ];
 const DIFF_LABELS = ["","1ST & EASY","2ND DOWN","3RD & LONG","4TH & GOAL"];
@@ -2050,6 +2120,27 @@ const FEATURED_PUZZLES = [
       { id:"B", players:["CALEB WILLIAMS", "JARED GOFF", "BO NIX", "PATRICK MAHOMES"], label:"STARTING QB FOR A TEAM THAT'S 8-2", color:"#2E6B3E", difficulty:2 },
       { id:"C", players:["TRAVIS KELCE", "LADD McCONKEY", "STERLING SHEPARD", "JAHMYR GIBBS"], label:"SCORED TWO OR MORE TOUCHDOWNS IN WEEK 11", color:"#1B4F8A", difficulty:3 },
       { id:"D", players:["CeeDEE LAMB", "GEORGE PICKENS", "CHRIS OLAVE", "EMMETT JOHNSON"], label:"HAD A 100-YARD RUSHING OR RECEIVING GAME IN WEEK 11", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: "wk-2026-12-01",
+    weekLabel: "WEEK OF DEC 1",
+    themeTitle: "WEEK 12 REWIND",
+    themeBlurb: "A soggy Thanksgiving in Buffalo, a record comeback in Dallas, and a crowd at 8-3. Everyone here made Week 12's box score.",
+    activeFrom: "2026-12-01",
+    activeUntil: "2026-12-08",
+    title: "FEATURED · WEEK 12 REWIND",
+    players: [
+      "JOSH ALLEN","JAMES COOK","HARRISON BUTKER","TYLER BASS",
+      "JOE BURROW","KIRK COUSINS","TREVOR LAWRENCE","JARED GOFF",
+      "JAHMYR GIBBS","RHAMONDRE STEVENSON","DeVONTA SMITH","JONATHAN TAYLOR",
+      "DESHAUN WATSON","SAQUON BARKLEY","WILL ANDERSON JR.","BRENTON STRANGE"
+    ],
+    groups: [
+      { id:"A", players:["JOSH ALLEN", "JAMES COOK", "HARRISON BUTKER", "TYLER BASS"], label:"PLAYED IN THE CHIEFS-BILLS THANKSGIVING GAME", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["JOE BURROW", "KIRK COUSINS", "TREVOR LAWRENCE", "JARED GOFF"], label:"STARTING QB FOR A TEAM THAT'S 8-3", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["JAHMYR GIBBS", "RHAMONDRE STEVENSON", "DeVONTA SMITH", "JONATHAN TAYLOR"], label:"SCORED TWO OR MORE TOUCHDOWNS IN WEEK 12", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["DESHAUN WATSON", "SAQUON BARKLEY", "WILL ANDERSON JR.", "BRENTON STRANGE"], label:"LEFT HIS WEEK 12 GAME WITH AN INJURY", color:"#8B1A2A", difficulty:4 }
     ]
   }
 ];
