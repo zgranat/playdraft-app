@@ -19,9 +19,11 @@ const int = (v, lo, hi) => { const x = parseInt(v, 10); return Number.isInteger(
 let feedCache = null;
 async function weekInfo(host, n) {
   try {
-    if (!feedCache) {
-      const r = await fetch(`https://${host}/daily/feed.json`);
-      if (r.ok) feedCache = await r.json();
+    // This deployment first; production as a fallback (preview deployments
+    // sit behind Vercel login, which a server-side fetch can't pass).
+    for (const h of [host, 'www.playdraft.app']) {
+      if (feedCache) break;
+      try { const r = await fetch(`https://${h}/daily/feed.json`); if (r.ok) feedCache = await r.json(); } catch {}
     }
     const list = (feedCache && feedCache.startSit) || [];
     return list.length ? list[(n - 1) % list.length] : null;
