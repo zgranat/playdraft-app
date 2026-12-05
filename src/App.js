@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineupNumber } from "./lineupMeta";
+import { loadLiveIndex, liveStatus, lockLabel } from "./liveMeta";
 // The lineup bank is big, so Start/Sit loads only when someone opens it.
 const StartSit = lazy(() => import("./StartSitDraft"));
+const StartSitLive = lazy(() => import("./StartSitLive"));
 
 // ============================================================
 // PUZZLE DATA
@@ -3112,7 +3114,38 @@ function GridIcon(){
   );
 }
 
-function Landing({onPlay,onPlayLineup,onPlayFeatured,onPractice,dark,mode}) {
+// This week's real start/sit calls (Start/Sit LIVE). Shows only while a live
+// week is current: open for picks, locked during the games, or results in.
+function LiveBanner({onPlay}) {
+  const [st,setSt]=useState(null);
+  useEffect(()=>{ let on=true; loadLiveIndex().then(ix=>{ if(on) setSt(liveStatus(ix)); }); return ()=>{on=false;}; },[]);
+  if(!st) return null;
+  const F="'Barlow Condensed','Arial Narrow',sans-serif";
+  const {w,state,mine}=st;
+  const kicker = state==="results" ? "RESULTS ARE IN" : state==="locked" ? "GAMES IN PROGRESS" : `LOCKS ${lockLabel(w.lockAt).toUpperCase()}`;
+  const title = `Week ${w.week}: real calls`;
+  const blurb = state==="open" ? (mine?"Your lineup is in. Change it until kickoff, or send it to a friend.":"Six start/sit calls from this Sunday's games. Scored Monday.")
+    : state==="locked" ? (mine?"Your lineup is locked. Results Monday morning.":"Picks closed at kickoff. See this week's calls.")
+    : (mine?"See how your calls did against the House.":"See how this week's calls played out.");
+  const cta = state==="open" ? (mine?"VIEW":"PICK") : state==="results"&&mine ? "RESULT" : "VIEW";
+  return (
+    <button onClick={onPlay} aria-label="Play Start/Sit Live" style={{width:"100%",maxWidth:"440px",textAlign:"left",color:"#fff",border:"none",
+      borderRadius:"14px",padding:"12px 16px",marginBottom:"12px",cursor:"pointer",display:"flex",alignItems:"center",gap:"12px",
+      background:"linear-gradient(135deg,#7F1D1D 0%,#B91C1C 100%)",boxShadow:"0 6px 18px rgba(127,29,29,.25)",WebkitTapHighlightColor:"transparent",touchAction:"manipulation"}}>
+      <span style={{flex:1,minWidth:0}}>
+        <span style={{display:"flex",alignItems:"center",gap:"8px",fontFamily:F,fontWeight:800,fontSize:"13px",letterSpacing:"1.2px"}}>
+          <span style={{background:"#fff",color:"#B91C1C",padding:"1px 7px",fontStyle:"italic"}}>{state==="locked"?"● LIVE":"LIVE"}</span>
+          <span style={{color:"#FECACA",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{kicker}</span></span>
+        <span style={{display:"block",fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"28px",lineHeight:1,textTransform:"uppercase",marginTop:"4px"}}>{title}</span>
+        <span style={{display:"block",fontSize:"14px",lineHeight:1.3,marginTop:"4px",color:"#FEE2E2"}}>{blurb}</span>
+      </span>
+      <span style={{fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"18px",background:"#fff",color:"#B91C1C",
+        padding:"8px 16px",clipPath:"polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)",whiteSpace:"nowrap"}}>{cta}</span>
+    </button>
+  );
+}
+
+function Landing({onPlay,onPlayLineup,onPlayLive,onPlayFeatured,onPractice,dark,mode}) {
   const isPractice=mode==="practice";
   const fd=loadStats(), streak=liveStreak(fd), fdDone=fd.lastPlayed===new Date().toDateString();
   const ls=loadLineupStats(), lsDone=playedLineupToday();
@@ -3163,6 +3196,8 @@ function Landing({onPlay,onPlayLineup,onPlayFeatured,onPractice,dark,mode}) {
         <span style={{fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"15px",letterSpacing:"1px",background:RED,color:"#fff",padding:"3px 10px"}}>{isPractice?"PRACTICE":"TODAY"}</span>
         <span style={{fontFamily:F,fontWeight:800,fontSize:"15px",letterSpacing:"1px",color:dark?"#A3ACBA":"#4B5563"}}>{day} · TWO NEW GAMES</span>
       </div>
+
+      {!isPractice&&onPlayLive&&<LiveBanner onPlay={onPlayLive}/>}
 
       {!isPractice&&tile("#2563EB",onPlayLineup,"Play Start/Sit",<>
         {head("DAILY FANTASY","Start/Sit","Set a lineup from a real NFL week. Beat the House.",<LineupIcon/>)}
@@ -3342,11 +3377,11 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
 // Shareable per-game links: playdraft.app/#/four-downs and /#/start-sit.
 // Hash routing needs no server rewrite, so these work today. Each game can be
 // posted separately, and referrers attributed separately.
-const ROUTES={"#/start-sit":"startsit","#/four-downs":"game","#/locker":"locker","#/how":"howto"};
+const ROUTES={"#/live":"live","#/start-sit":"startsit","#/four-downs":"game","#/locker":"locker","#/how":"howto"};
 // Ad platforms sometimes append their own tracking after the link, which lands
 // after the "#" (e.g. #/four-downs?rdt_cid=...). Match on the route alone.
 const routeFor=h=>ROUTES[String(h||"").split(/[?&]/)[0]]||"home";
-const SCREEN_HASH={startsit:"#/start-sit",game:"#/four-downs",locker:"#/locker",howto:"#/how",home:"#/"};
+const SCREEN_HASH={live:"#/live",startsit:"#/start-sit",game:"#/four-downs",locker:"#/locker",howto:"#/how",home:"#/"};
 
 export default function App() {
   // CRITICAL: Inject viewport meta tag for mobile rendering
@@ -3383,11 +3418,18 @@ export default function App() {
     try { return !localStorage.getItem("pd_onboarding_seen"); } catch { return true; }
   });
   const [screen,setScreen]=useState(()=>{
-    try{ return routeFor(window.location.hash); }catch{ return "home"; }
+    try{
+      if(window.location.pathname.replace(/\/+$/,"")==="/live") return "live";
+      return routeFor(window.location.hash);
+    }catch{ return "home"; }
   });
   useEffect(()=>{
     const h=SCREEN_HASH[screen]||"#/";
-    try{ if(window.location.hash!==h) window.history.replaceState(null,"",h); }catch{}
+    try{
+      // playdraft.app/live is a real path (shared links); once inside the app, fall back to "/" so Home doesn't reopen Live on reload.
+      const onLivePath=window.location.pathname.replace(/\/+$/,"")==="/live";
+      if(window.location.hash!==h||onLivePath) window.history.replaceState(null,"",(onLivePath?"/"+window.location.search:"")+h);
+    }catch{}
   },[screen]);
   useEffect(()=>{
     const onHash=()=>setScreen(routeFor(window.location.hash));
@@ -3470,11 +3512,12 @@ export default function App() {
       <Header dark={dark} onDark={()=>setDark(d=>!d)} onStats={()=>openHelp("locker")} onHome={()=>setScreen("home")} onHow={()=>openHelp("howto")} onScoring={()=>openHelp("scoring")} mode={mode} onMode={handleModeChange} showModes={screen==="game"&&mode!=="featured"}
         screen={screen} onStartSit={()=>setScreen("startsit")}
         onFourDowns={()=>{if(screen==="game")return;if(mode==="featured")setMode("daily");evFourDowns("opened",{mode:mode==="featured"?"daily":mode});setScreen("game");}}/>
-      {screen==="home"&&<Landing onPlay={()=>{if(mode==="featured")setMode("daily");evFourDowns("opened",{mode});setScreen("game");}} onPlayLineup={()=>setScreen("startsit")} onPlayFeatured={playFeatured} onPractice={()=>{handleModeChange("practice");setScreen("game");}} dark={dark} mode={mode==="featured"?"daily":mode}/>}
+      {screen==="home"&&<Landing onPlay={()=>{if(mode==="featured")setMode("daily");evFourDowns("opened",{mode});setScreen("game");}} onPlayLineup={()=>setScreen("startsit")} onPlayLive={()=>setScreen("live")} onPlayFeatured={playFeatured} onPractice={()=>{handleModeChange("practice");setScreen("game");}} dark={dark} mode={mode==="featured"?"daily":mode}/>}
       {screen==="game"&&<Game key={`${puzzle.id}-${mode}`} puzzle={puzzle} dark={dark} mode={mode} onFinish={handleFinish} onPlayFeatured={playFeatured}/>}
       {screen==="howto"&&<HowTo dark={dark} game={helpFor} onClose={closeHelp} onPlay={g=>{if(g==="startsit")setScreen("startsit");else{setMode("daily");setScreen("game");}}}/>}
       {screen==="scoring"&&<ScoringPage dark={dark} game={helpFor} onClose={closeHelp}/>}
       {screen==="locker"&&<LockerRoom dark={dark} game={helpFor} onClose={closeHelp} onPlay={()=>{setMode("daily");setScreen("game");}} onPlayLineup={()=>setScreen("startsit")}/>}
+      {screen==="live"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><StartSitLive dark={dark} onExit={()=>setScreen("home")} onClassic={()=>setScreen("startsit")}/></Suspense>}
       {screen==="startsit"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><StartSit dark={dark} onExit={()=>setScreen("home")} mode={playedLineupToday()?"practice":"daily"}/></Suspense>}
       {/* The tutorial explains Four Downs, so it waits until someone opens
           Four Downs. Showing it to a Start/Sit deep link (every ad click)

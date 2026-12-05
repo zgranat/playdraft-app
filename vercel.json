@@ -33,6 +33,10 @@
     {
       "source": "/c/:n",
       "destination": "/api/challenge?n=:n"
+    },
+    {
+      "source": "/live",
+      "destination": "/index.html"
     }
   ],
   "functions": {

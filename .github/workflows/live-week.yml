@@ -1,0 +1,45 @@
+# Start/Sit LIVE: builds each week's real start/sit calls and scores them
+# after the games, with no one touching it. scripts/live_week.py decides what
+# is due (idempotent), writes public/live-weeks/, and this job commits any change
+# to main so Vercel redeploys. The game also reads the same files from
+# raw.githubusercontent.com, so a skipped deploy never blocks it.
+name: Start/Sit live week
+on:
+  schedule:
+    - cron: "15 13 * * *"   # daily 8:15am EST: scores Monday's results, builds Tue-Sat
+    - cron: "15 16 * * 0"   # Sunday 11:15am EST: last chance to build before kickoff
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto, build or score"
+        default: auto
+permissions:
+  contents: write
+concurrency:
+  group: live-week
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy requests
+      - name: Build or score
+        run: |
+          case "${{ github.event.inputs.mode }}" in
+            build) python3 scripts/live_week.py --build ;;
+            score) python3 scripts/live_week.py --score ;;
+            *) python3 scripts/live_week.py ;;
+          esac
+      - name: Commit
+        run: |
+          git add public/live-weeks
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Start/Sit live: $(python3 -c 'import json;w=json.load(open("public/live-weeks/index.json"))["weeks"][0];print(w["id"], "scored" if w["scored"] else "calls")')"
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 10; done
+          exit 1

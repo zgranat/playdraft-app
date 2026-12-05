@@ -28,7 +28,7 @@ export default async function handler(req, res) {
     const score = Number(body.score);
     const id = String(body.id || '').slice(0, 64);
     const int = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(9, Math.round(Number(v)))) : 0);
-    if (!Number.isInteger(n) || n < 1 || n > 100000 || !Number.isFinite(score) || score < 0 || score > 1000 || !id) {
+    if (!Number.isInteger(n) || n < 1 || n > 1000000 || !Number.isFinite(score) || score < 0 || score > 1000 || !id) {
       return res.status(200).json({ ok: false, reason: 'bad input' });
     }
 
@@ -49,7 +49,9 @@ export default async function handler(req, res) {
     let joined = 0;
     if (!body.dry) {
       [joined] = await pipe([['ZADD', key, 'NX', s, id], ['EXPIRE', key, String(TTL)]]);
-      if (joined === 1) {
+      // LIVE weeks (n >= 500000) rank in their own field but stay out of the
+      // classic game's daily totals.
+      if (joined === 1 && n < 500000) {
         const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
         const day = `ls:day:${today}`;
         await pipe([
