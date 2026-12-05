@@ -48,6 +48,33 @@ else if (daysLeft < 0) problems.push(`Daily bank ran out on ${lastBankDay}; play
 else if (daysLeft < minDays) problems.push(`Daily bank has only ${daysLeft} fresh day(s) left (last fresh day ${lastBankDay}). Add rounds.`);
 else notes.push(`Daily bank: ${PUZZLES.length} rounds, fresh through ${lastBankDay} (${daysLeft} days left).`);
 
+// 1b. Start/Sit runway. The bank is one real NFL week per day from
+// 2026-09-07 and wraps to week #1 when it runs out, so it needs the same
+// warning. Regenerate with: python3 scripts/mine_rosters.py --days N (the
+// generator is seeded, so a larger N keeps every existing day unchanged).
+const lineupSrc = fs.readFileSync(path.join(root, "src/lineupBank.js"), "utf8");
+const lineupDays = (lineupSrc.match(/^\{"id":"ss2-/gm) || []).length;
+const SS_LAUNCH = "2026-09-07";
+const ssLast = key(utc(SS_LAUNCH) + (lineupDays - 1) * dayMs);
+const ssLeft = Math.round((utc(ssLast) - utc(today)) / dayMs);
+if (structureOnly) { /* skipped */ }
+else if (!lineupDays) problems.push("Could not count Start/Sit weeks in src/lineupBank.js.");
+else if (ssLeft < 0) problems.push(`Start/Sit bank ran out on ${ssLast}; players are getting repeat weeks.`);
+else if (ssLeft < minDays) problems.push(`Start/Sit bank has only ${ssLeft} fresh day(s) left (last ${ssLast}). Run scripts/mine_rosters.py with a larger --days.`);
+else notes.push(`Start/Sit bank: ${lineupDays} weeks, fresh through ${ssLast} (${ssLeft} days left).`);
+
+// 1c. Variety in the next week of dailies. Not a failure, a nudge for the
+// weekly puzzle agent: rounds built entirely from stock templates (Super Bowl
+// roster, draft class, jersey number, Hall of Fame class) read the same every
+// day and lean on obscure old players.
+const TEMPLATE = /SUPER BOWL .*-WINNING TEAM|FIRST ROUND OF THE \d{4}|^WORE NO\.|HALL OF FAME IN \d{4}/;
+if (!structureOnly) {
+  const todayIdx = Math.round((utc(today) - utc(LAUNCH)) / dayMs);
+  const next = PUZZLES.slice(todayIdx, todayIdx + 7);
+  const stock = next.filter(p => p.groups.filter(g => TEMPLATE.test(g.label)).length >= 3).map(p => `R${p.id}`);
+  if (stock.length) notes.push(`Variety: ${stock.length} of the next ${next.length} rounds use 3-4 stock template categories (${stock.join(", ")}). New rounds should mix in other category types.`);
+}
+
 // 2. Featured puzzle live this week. The site flips at 6am ET Tuesday, and the
 // action runs after that, so the plain date comparison is right here.
 const active = FEATURED.find(f => today >= f.activeFrom && today < f.activeUntil);

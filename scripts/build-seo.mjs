@@ -18,7 +18,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SITE = 'https://playdraft.app';
+// The live site serves from www (the apex redirects there), so canonicals,
+// og:url and the sitemap must name www, or Google sees every URL redirect.
+// If the Vercel primary domain is ever flipped to the apex, change this too.
+const SITE = 'https://www.playdraft.app';
 const FD_LAUNCH = '2026-07-03';   // App.js LAUNCH_DATE
 const SS_LAUNCH = '2026-09-07';   // lineupMeta.js LINEUP_LAUNCH
 
