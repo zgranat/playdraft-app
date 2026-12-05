@@ -15,7 +15,7 @@
 // ?dry=1 returns the post text without publishing.
 
 const GRAPH = 'https://graph.threads.net';
-const SITE = 'https://playdraft.app';
+const SITE = 'https://www.playdraft.app';
 const DAY = 86400000;
 
 const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
