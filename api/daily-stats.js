@@ -89,7 +89,7 @@ export default async function handler(req, res) {
     // ---- Per-day set counts for every event type, over the week ----
     const TYPES = ['fd_open', 'start', 'win', 'loss', 'share',
       'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share',
-      'lineup_challenge', 'lineup_subscribe'];
+      'lineup_challenge', 'lineup_subscribe', 'live_open', 'live_pick', 'live_result', 'live_share'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -247,7 +247,8 @@ export default async function handler(req, res) {
         ${tr2('Shared', wShared, `${show(pct(wShared, wFinished), '%')} of finishers`)}
         ${viaTxt ? tr2('Start/Sit share buttons', viaTxt) : ''}
         ${tr2('Challenge links opened', gw.ss.challenges, 'vault posts and friend links')}
-        ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}`;
+        ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}
+        ${tr2('Start/Sit LIVE (this week\'s real calls)', `${wk.ev.live_pick} locked picks`, `${wk.ev.live_open} opened · ${wk.ev.live_result} saw results · ${wk.ev.live_share} shared`)}`)}`;
 
     const backHtml = `
       ${h3('Coming back', 'Return rate counts only first visits 4–10 days old, which have had their full 3 days.')}
