@@ -161,7 +161,7 @@ export default function StartSitLive({ onExit, onClassic, dark = false }) {
   const share = (txt, via) => {
     ev("shared", { via });
     if (via === "sms") { window.location.href = `sms:?&body=${encodeURIComponent(txt)}`; return; }
-    if (via === "whatsapp") { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank", "noopener"); return; }
+    if (via === "threads") { window.open(`https://www.threads.com/intent/post?text=${encodeURIComponent(`${txt}\n@playdraftgame`)}`, "_blank", "noopener"); return; }
     if (via === "sheet" && navigator.share) { navigator.share({ text: txt }).catch(() => {}); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(flash).catch(() => {});
   };
@@ -172,7 +172,7 @@ export default function StartSitLive({ onExit, onClassic, dark = false }) {
       <button onClick={() => share(txt, "sheet")} style={s.primary}>{copied ? "COPIED" : "\u{1F4F2} SEND IT"}</button>
       <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
         {isPhone() && <button onClick={() => share(txt, "sms")} style={s.small}>Text</button>}
-        <button onClick={() => share(txt, "whatsapp")} style={s.small}>WhatsApp</button>
+        <button onClick={() => share(txt, "threads")} style={s.small}>Threads</button>
         <button onClick={() => share(txt, "copy")} style={s.small}>{copied ? "Copied" : "Copy"}</button>
       </div>
     </div>
