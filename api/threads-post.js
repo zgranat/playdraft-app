@@ -11,6 +11,7 @@
 // public. One post per ET day, guarded in Redis, so a retried or manually hit
 // cron cannot double-post. Any failure emails ALERT_EMAIL once per day.
 //
+// ?kind=vault (7pm ET cron) posts a vault card image instead of the teaser.
 // ?dry=1 returns the post text without publishing.
 
 const GRAPH = 'https://graph.threads.net';
@@ -43,9 +44,22 @@ export function buildPost(feed, today) {
   return { game: 'startsit', text, link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
 }
 
+// Evening post: a vault card image. Walks the cards biggest line first, one a
+// day, only weeks already released as a Start/Sit daily and never today's.
+export function buildVault(feed, today) {
+  const ssDay = daysBetween(feed.ssLaunch, today);
+  const todayWeek = (ssDay % feed.startSit.length) + 1;
+  const released = (n) => n <= ssDay && n !== todayWeek;
+  const list = (feed.vault || []).filter(v => released(v.n));
+  if (!list.length) return null;
+  const v = list[daysBetween('2026-12-05', today) % list.length];
+  return { game: 'vault', n: v.n, text: v.caption, image: `${SITE}/vault/${v.n}.jpg` };
+}
+
 export default async function handler(req, res) {
   const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL, THREADS_ACCESS_TOKEN, THREADS_APP_SECRET } = process.env;
   const dry = String((req.query || {}).dry || '') === '1';
+  const kind = String((req.query || {}).kind || '') === 'vault' ? 'vault' : 'teaser';
   const today = etToday();
 
   let feed;
@@ -56,7 +70,8 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(500).json({ error: `feed: ${e.message}` });
   }
-  const post = buildPost(feed, today);
+  const post = kind === 'vault' ? buildVault(feed, today) : buildPost(feed, today);
+  if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
   if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
 
   if (!THREADS_ACCESS_TOKEN) return res.status(200).json({ skipped: 'THREADS_ACCESS_TOKEN not set', today, preview: post });
@@ -70,11 +85,11 @@ export default async function handler(req, res) {
   };
   const alert = async (msg) => {
     if (!RESEND_API_KEY || !ALERT_EMAIL) return;
-    if (!(await redis('SET', `threads:alerted:${today}`, '1', 'NX', 'EX', 2 * 86400))) return;
+    if (!(await redis('SET', `threads:alerted:${kind}:${today}`, '1', 'NX', 'EX', 2 * 86400))) return;
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: Threads post failed ${today}`, html: `<p>The daily Threads post did not go out.</p><pre>${String(msg).replace(/</g, '&lt;').slice(0, 1500)}</pre>` }),
+      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: Threads ${kind} post failed ${today}`, html: `<p>The daily Threads post did not go out.</p><pre>${String(msg).replace(/</g, '&lt;').slice(0, 1500)}</pre>` }),
     }).catch(() => {});
   };
   const graph = async (pathAndQuery, method = 'GET') => {
@@ -85,7 +100,7 @@ export default async function handler(req, res) {
   };
 
   try {
-    if (await redis('GET', `threads:posted:${today}`)) return res.status(200).json({ skipped: 'already posted today', today });
+    if (await redis('GET', `threads:posted:${kind}:${today}`)) return res.status(200).json({ skipped: 'already posted today', today });
 
     // ---- token: stored long-lived token, else bootstrap from env ----
     let stored = null;
@@ -113,20 +128,31 @@ export default async function handler(req, res) {
     const tok = encodeURIComponent(stored.token);
 
     // ---- publish: create container, then publish it ----
-    if (!(await redis('SET', `threads:posted:${today}`, 'pending', 'NX', 'EX', 3 * 86400))) {
+    if (!(await redis('SET', `threads:posted:${kind}:${today}`, 'pending', 'NX', 'EX', 3 * 86400))) {
       return res.status(200).json({ skipped: 'already posted today', today });
     }
     let id;
     try {
-      const c = await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}&link_attachment=${encodeURIComponent(post.link)}&access_token=${tok}`, 'POST');
+      const c = post.image
+        ? await graph(`/me/threads?media_type=IMAGE&image_url=${encodeURIComponent(post.image)}&text=${encodeURIComponent(post.text)}&access_token=${tok}`, 'POST')
+        : await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}&link_attachment=${encodeURIComponent(post.link)}&access_token=${tok}`, 'POST');
+      if (post.image) {
+        // Meta fetches the image asynchronously; publish once it's FINISHED.
+        for (let i = 0; i < 10; i++) {
+          const st = await graph(`/${encodeURIComponent(c.id)}?fields=status,error_message&access_token=${tok}`);
+          if (st.status === 'FINISHED') break;
+          if (st.status === 'ERROR' || st.status === 'EXPIRED') throw new Error(`image container ${st.status}: ${st.error_message || ''}`);
+          await new Promise(r => setTimeout(r, 3000));
+        }
+      }
       const pub = await graph(`/me/threads_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${tok}`, 'POST');
       id = pub.id;
     } catch (e) {
-      await redis('DEL', `threads:posted:${today}`); // let a later run retry
+      await redis('DEL', `threads:posted:${kind}:${today}`); // let a later run retry
       throw e;
     }
-    await redis('SET', `threads:posted:${today}`, String(id), 'EX', 3 * 86400);
-    await redis('HSET', 'threads:log', today, JSON.stringify({ id, game: post.game }));
+    await redis('SET', `threads:posted:${kind}:${today}`, String(id), 'EX', 3 * 86400);
+    await redis('HSET', 'threads:log', `${kind}:${today}`, JSON.stringify({ id, game: post.game, n: post.n }));
     return res.status(200).json({ ok: true, today, id, game: post.game });
   } catch (e) {
     await alert(e.message).catch(() => {});

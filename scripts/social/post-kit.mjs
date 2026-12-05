@@ -15,7 +15,7 @@ import { LINEUP_BANK } from "../../src/lineupBank.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2] || "post-kit";
-const dry = process.argv.includes("--dry");
+const dry = process.argv.includes("--dry") || process.argv.includes("--n");
 fs.mkdirSync(out, { recursive: true });
 
 // Same day numbering as src/lineupMeta.js (launch Sep 7 2026), in ET.
@@ -35,9 +35,14 @@ for (let n = 1; n <= released; n++) {
   const hero = [...wk.tiles].sort((a, b) => b.pts - a.pts)[0];
   candidates.push({ n, wk, hero });
 }
-if (!candidates.length) { console.error("No unposted released weeks left."); process.exit(2); }
+if (!candidates.length && !process.argv.includes("--n")) { console.error("No unposted released weeks left."); process.exit(2); }
 candidates.sort((a, b) => b.hero.pts - a.hero.pts);
-const { n, wk, hero } = candidates[0];
+// --n <week> renders that week's card regardless of posted.json (implies --dry).
+const forced = process.argv.includes("--n") ? Number(process.argv[process.argv.indexOf("--n") + 1]) : 0;
+const pick = forced
+  ? { n: forced, wk: LINEUP_BANK[forced - 1], hero: [...LINEUP_BANK[forced - 1].tiles].sort((a, b) => b.pts - a.pts)[0] }
+  : candidates[0];
+const { n, wk, hero } = pick;
 
 const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
 function statParts(s = {}) {

@@ -74,6 +74,32 @@ const feed = {
     return { season: b.season, week: b.week, house: b.house, qbs, names: top };
   }),
 };
+// Vault cards (public/vault/<n>.jpg, rendered by scripts/social/post-kit.mjs
+// --n N): one per Start/Sit week, the week's biggest fantasy line. Same
+// caption logic as post-kit, ordered biggest line first.
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
+const statParts = (st = {}) => {
+  const parts = [];
+  if (st.pass) { const [c, a, y, td, i] = st.pass; parts.push(`${c}/${a}, ${y} yds${td ? `, ${td} TD` : ''}${i ? `, ${i} INT` : ''}`); }
+  if (st.rush && (st.rush[1] >= 20 || st.rush[2])) { const [c, y, td] = st.rush; parts.push(`${c} car, ${y} yds${td ? `, ${td} TD` : ''}`); }
+  if (st.rec) { const [r, , y, td] = st.rec; parts.push(`${r} rec, ${y} yds${td ? `, ${td} TD` : ''}`); }
+  return parts;
+};
+feed.vault = LINEUP_BANK.map((wk, i) => {
+  const n = i + 1;
+  if (!fs.existsSync(path.join(ROOT, `public/vault/${n}.jpg`))) return null;
+  const hero = [...wk.tiles].sort((a, b) => b.pts - a.pts)[0];
+  const caption = [
+    `Week ${wk.week}, ${wk.season}. ${hero.name} ${hero.home ? 'vs' : 'at'} ${hero.opp}.`,
+    `${statParts(hero.stats).join(' · ')}. ${f1(hero.pts)} fantasy points.`,
+    '',
+    'You know how this one ended. Can you call the other five?',
+    '',
+    `playdraft.app/t/${n}`,
+  ].join('\n');
+  return { n, pts: hero.pts, caption };
+}).filter(Boolean).sort((a, b) => b.pts - a.pts);
+
 fs.mkdirSync(path.join(ROOT, 'public/daily'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'public/daily/feed.json'), JSON.stringify(feed));
 
