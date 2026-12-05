@@ -216,9 +216,16 @@ export default function StartSitDraft({ onExit, dark = false }) {
   const puzzle = useMemo(() => bankFor(n), [n]);
   const calls = useMemo(() => buildCalls(puzzle), [puzzle]);
 
-  const [picks, setPicks] = useState([]);                 // tile ids, one per step
-  const [phase, setPhase] = useState("pick");             // pick | review | reveal | done
-  const [shown, setShown] = useState(0);                  // rows revealed
+  // Today's week already played on this device: reopen on the result (and its
+  // share buttons) instead of a replay. Saved by finish() as stats.today.
+  const [restored] = useState(() => {
+    const st = loadLineupStats(), t = st.today;
+    return !readChallenge() && st.lastNumber === todayN() && t && t.n === todayN()
+      && Array.isArray(t.picks) && t.picks.length === STEPS.length ? t.picks : null;
+  });
+  const [picks, setPicks] = useState(() => restored || []); // tile ids, one per step
+  const [phase, setPhase] = useState(restored ? "done" : "pick"); // pick | review | reveal | done
+  const [shown, setShown] = useState(restored ? STEPS.length : 0); // rows revealed
   const [field, setField] = useState(null);
   const [copied, setCopied] = useState(false);
   const timers = useRef([]);
@@ -227,6 +234,15 @@ export default function StartSitDraft({ onExit, dark = false }) {
   useEffect(() => {
     ev("opened", { n });
     if (challenge) { ev("challenge", { n }); clearChallengeFromUrl(); }
+    if (restored) {
+      // Same week's field for the "better than X%" line (ZADD NX: an existing entry never moves).
+      try {
+        const score = Math.round(calls.reduce((a, c, k) => a + (c.options.find(o => o.id === restored[k]) || { pts: 0 }).pts, 0) * 10) / 10;
+        fetch("/api/lineup-score", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ n, score, dry: isMe(), ...ident() }) })
+          .then(x => x.json()).then(j => { if (j && j.ok) setField(j); }).catch(() => {});
+      } catch {}
+    }
   }, []);
 
   const step = picks.length;
@@ -286,6 +302,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
       else if (r.outcome === "push") next.pushes = (next.pushes || 0) + 1;
       else next.streak = 0;
       next.lastNumber = n;
+      next.today = { n, picks };
       next.calls = (next.calls || 0) + r.hits;
       next.fades = (next.fades || 0) + r.fades;
       next.upsets = (next.upsets || 0) + r.fadeHits;
@@ -333,7 +350,9 @@ export default function StartSitDraft({ onExit, dark = false }) {
       : r.outcome === "won" ? `${r.hits}/6 on ${wk} and I beat the House by ${f1(r.diff)}. Your move.`
       : r.outcome === "lost" ? `The House got me on ${wk} (${r.hits}/6). Bet you do worse.`
       : `${r.hits}/6 on ${wk}. Tied the House. Break the tie.`;
-    const link = `https://playdraft.app/?c=${n}&s=${Math.round(r.score * 10)}&h=${r.hits}&utm_source=share#/start-sit`;
+    // /c/ serves a link preview naming the week and score, then opens the game
+    // with utm_source=share (api/challenge.js).
+    const link = `https://playdraft.app/c/${n}?s=${Math.round(r.score * 10)}&h=${r.hits}`;
     return `${line}\n${squares}\nSame 6 calls: ${link}`;
   };
   const flashCopied = () => { setCopied(true); timers.current.push(setTimeout(() => setCopied(false), 2000)); };
@@ -403,7 +422,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
           {"\u{1F94A}"} Your friend went {challenge.hits}/6{challenge.score != null ? ` with ${f1(challenge.score)} pts` : ""}. Beat it.
         </div>
       )}
-      {!counts && !challenge && n === todayN() && (
+      {!counts && !challenge && !restored && n === todayN() && (
         <div style={{ marginTop: 10, fontSize: 13, color: C.muted }}>You already played today. This replay won't change your record.</div>
       )}
     </div>
@@ -541,7 +560,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
               <span style={{ fontWeight: 500, color: C.muted }}> They went {challenge.hits}/6{challenge.score != null ? `, ${f1(challenge.score)} pts` : ""}.</span>
             </div>
           )}
-          {counts && <div style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>You're {lineupRecord(stats)} against the House this season.</div>}
+          {(counts || (restored && n === todayN())) && <div style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>You're {lineupRecord(stats)} against the House this season.</div>}
           <div style={{ marginTop: 12, background: C.panel, border: `2px solid ${C.ink}`, borderRadius: 14, padding: 14 }}>
             <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 24, lineHeight: 1.05 }}>{askHead}</div>
             <div style={{ fontSize: 14, color: C.muted, margin: "4px 0 12px" }}>

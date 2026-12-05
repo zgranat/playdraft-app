@@ -3167,7 +3167,7 @@ function Landing({onPlay,onPlayLineup,onPlayFeatured,onPractice,dark,mode}) {
       {!isPractice&&tile("#2563EB",onPlayLineup,"Play Start/Sit",<>
         {head("DAILY FANTASY","Start/Sit","Set a lineup from a real NFL week. Beat the House.",<LineupIcon/>)}
         {foot(<>{ls.played>0&&chip(`${lineupRecord(ls)} VS THE HOUSE`,true)}{lsDone&&chip("LOCKED IN")}{ls.perfects>0&&chip(`${ls.perfects} PERFECT`)}</>,
-          lsDone?"ARCHIVE":"PLAY","#2563EB")}
+          lsDone?"RESULT":"PLAY","#2563EB")}
       </>)}
 
       {tile("#F97316",onPlay,"Play Four Downs",<>

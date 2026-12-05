@@ -29,6 +29,10 @@
     {
       "source": "/t/:n",
       "destination": "/v.html"
+    },
+    {
+      "source": "/c/:n",
+      "destination": "/api/challenge?n=:n"
     }
   ],
   "functions": {
