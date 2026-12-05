@@ -35,13 +35,13 @@ export function buildPost(feed, today) {
       'Your group chat will get the first group. Nobody gets the fourth.',
     ];
     const text = `Four Downs #${n} 🏈\n\n${p.players.join(' · ')}\n\nFind the 4 hidden groups of 4. ${openers[n % openers.length]}\n\nFree, no signup:`;
-    return { game: 'fourdowns', text, link: `${SITE}/?utm_source=threads&utm_content=fd${n}#/four-downs` };
+    return { game: 'fourdowns', topic: 'NFL', text, link: `${SITE}/?utm_source=threads&utm_content=fd${n}#/four-downs` };
   }
   const n = ssDay + 1;
   const b = feed.startSit[ssDay % feed.startSit.length];
   const qb = b.qbs.length >= 2 ? `${b.qbs[0]} or ${b.qbs[1]} at QB?` : `${b.names[0]} or ${b.names[1]}?`;
   const text = `Start/Sit #${n} 📋\n\nIt's Week ${b.week}, ${b.season}. ${qb}\n\nYou get the real stats up to that week. Set 7 slots from 12 players and beat the House's ${b.house} points.\n\nPlay free:`;
-  return { game: 'startsit', text, link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
+  return { game: 'startsit', topic: 'Fantasy Football', text, link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
 }
 
 // Evening post: a vault card image. Walks the cards biggest line first, one a
@@ -53,7 +53,7 @@ export function buildVault(feed, today) {
   const list = (feed.vault || []).filter(v => released(v.n));
   if (!list.length) return null;
   const v = list[daysBetween('2026-12-05', today) % list.length];
-  return { game: 'vault', n: v.n, text: v.caption, image: `${SITE}/vault/${v.n}.jpg` };
+  return { game: 'vault', topic: 'Fantasy Football', n: v.n, text: v.caption, image: `${SITE}/vault/${v.n}.jpg` };
 }
 
 export default async function handler(req, res) {
@@ -133,9 +133,11 @@ export default async function handler(req, res) {
     }
     let id;
     try {
+      // One topic tag per post puts it in that topic's feed (Threads' version of a hashtag).
+      const tag = post.topic ? `&topic_tag=${encodeURIComponent(post.topic)}` : '';
       const c = post.image
-        ? await graph(`/me/threads?media_type=IMAGE&image_url=${encodeURIComponent(post.image)}&text=${encodeURIComponent(post.text)}&access_token=${tok}`, 'POST')
-        : await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}&link_attachment=${encodeURIComponent(post.link)}&access_token=${tok}`, 'POST');
+        ? await graph(`/me/threads?media_type=IMAGE&image_url=${encodeURIComponent(post.image)}&text=${encodeURIComponent(post.text)}${tag}&access_token=${tok}`, 'POST')
+        : await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}&link_attachment=${encodeURIComponent(post.link)}${tag}&access_token=${tok}`, 'POST');
       if (post.image) {
         // Meta fetches the image asynchronously; publish once it's FINISHED.
         for (let i = 0; i < 10; i++) {
