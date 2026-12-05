@@ -1,0 +1,161 @@
+// Daily Threads post (Vercel cron, 10am ET). No one posts by hand.
+//
+// Alternates games by day: even days tease today's Four Downs (the 16 names,
+// never the answers), odd days tease today's Start/Sit week. Links carry
+// utm_source=threads so the stats email credits the traffic.
+//
+// Off until THREADS_ACCESS_TOKEN is set in Vercel. Token handling is
+// automatic: the first run swaps a short-lived token for a 60-day one (needs
+// THREADS_APP_SECRET), stores it in Upstash, and every run renews it once it
+// is more than 30 days old, so it never lapses as long as the profile is
+// public. One post per ET day, guarded in Redis, so a retried or manually hit
+// cron cannot double-post. Any failure emails ALERT_EMAIL once per day.
+//
+// ?kind=vault (7pm ET cron) posts a vault card image instead of the teaser.
+// ?dry=1 returns the post text without publishing.
+
+const GRAPH = 'https://graph.threads.net';
+const SITE = 'https://playdraft.app';
+const DAY = 86400000;
+
+const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
+
+export function buildPost(feed, today) {
+  const fdDay = daysBetween(feed.fdLaunch, today);
+  const ssDay = daysBetween(feed.ssLaunch, today);
+  const useFourDowns = fdDay % 2 === 0 || !feed.startSit.length;
+  if (useFourDowns) {
+    const n = fdDay + 1;
+    const p = feed.fourDowns[fdDay % feed.fourDowns.length];
+    const openers = [
+      'One group is a gimme. One is a trap.',
+      'Nobody gets the last group clean.',
+      'Somebody in here is not who you think.',
+      'Your group chat will get the first group. Nobody gets the fourth.',
+    ];
+    const text = `Four Downs #${n} 🏈\n\n${p.players.join(' · ')}\n\nFind the 4 hidden groups of 4. ${openers[n % openers.length]}\n\nFree, no signup:`;
+    return { game: 'fourdowns', text, link: `${SITE}/?utm_source=threads&utm_content=fd${n}#/four-downs` };
+  }
+  const n = ssDay + 1;
+  const b = feed.startSit[ssDay % feed.startSit.length];
+  const qb = b.qbs.length >= 2 ? `${b.qbs[0]} or ${b.qbs[1]} at QB?` : `${b.names[0]} or ${b.names[1]}?`;
+  const text = `Start/Sit #${n} 📋\n\nIt's Week ${b.week}, ${b.season}. ${qb}\n\nYou get the real stats up to that week. Set 7 slots from 12 players and beat the House's ${b.house} points.\n\nPlay free:`;
+  return { game: 'startsit', text, link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
+}
+
+// Evening post: a vault card image. Walks the cards biggest line first, one a
+// day, only weeks already released as a Start/Sit daily and never today's.
+export function buildVault(feed, today) {
+  const ssDay = daysBetween(feed.ssLaunch, today);
+  const todayWeek = (ssDay % feed.startSit.length) + 1;
+  const released = (n) => n <= ssDay && n !== todayWeek;
+  const list = (feed.vault || []).filter(v => released(v.n));
+  if (!list.length) return null;
+  const v = list[daysBetween('2026-12-05', today) % list.length];
+  return { game: 'vault', n: v.n, text: v.caption, image: `${SITE}/vault/${v.n}.jpg` };
+}
+
+export default async function handler(req, res) {
+  const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL, THREADS_ACCESS_TOKEN, THREADS_APP_SECRET } = process.env;
+  const dry = String((req.query || {}).dry || '') === '1';
+  const kind = String((req.query || {}).kind || '') === 'vault' ? 'vault' : 'teaser';
+  const today = etToday();
+
+  let feed;
+  try {
+    const r = await fetch(`${SITE}/daily/feed.json`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`feed ${r.status}`);
+    feed = await r.json();
+  } catch (e) {
+    return res.status(500).json({ error: `feed: ${e.message}` });
+  }
+  const post = kind === 'vault' ? buildVault(feed, today) : buildPost(feed, today);
+  if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
+  if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
+
+  if (!THREADS_ACCESS_TOKEN) return res.status(200).json({ skipped: 'THREADS_ACCESS_TOKEN not set', today, preview: post });
+  if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
+
+  const base = UPSTASH_REDIS_REST_URL.replace(/\/+$/, '');
+  const redis = async (...cmd) => {
+    const r = await fetch(base, { method: 'POST', headers: { Authorization: `Bearer ${UPSTASH_REDIS_REST_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
+    if (!r.ok) throw new Error(`upstash ${r.status}`);
+    return (await r.json()).result;
+  };
+  const alert = async (msg) => {
+    if (!RESEND_API_KEY || !ALERT_EMAIL) return;
+    if (!(await redis('SET', `threads:alerted:${kind}:${today}`, '1', 'NX', 'EX', 2 * 86400))) return;
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: Threads ${kind} post failed ${today}`, html: `<p>The daily Threads post did not go out.</p><pre>${String(msg).replace(/</g, '&lt;').slice(0, 1500)}</pre>` }),
+    }).catch(() => {});
+  };
+  const graph = async (pathAndQuery, method = 'GET') => {
+    const r = await fetch(`${GRAPH}${pathAndQuery}`, { method });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(`threads ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
+    return j;
+  };
+
+  try {
+    if (await redis('GET', `threads:posted:${kind}:${today}`)) return res.status(200).json({ skipped: 'already posted today', today });
+
+    // ---- token: stored long-lived token, else bootstrap from env ----
+    let stored = null;
+    try { stored = JSON.parse((await redis('GET', 'threads:token')) || 'null'); } catch {}
+    if (!stored || stored.seed !== THREADS_ACCESS_TOKEN.slice(-12)) {
+      // New or changed env token: try to make it long-lived. If it already
+      // is one, the exchange fails and we keep it as-is.
+      let token = THREADS_ACCESS_TOKEN;
+      if (THREADS_APP_SECRET) {
+        try {
+          const ex = await graph(`/access_token?grant_type=th_exchange_token&client_secret=${encodeURIComponent(THREADS_APP_SECRET)}&access_token=${encodeURIComponent(token)}`);
+          if (ex.access_token) token = ex.access_token;
+        } catch {}
+      }
+      stored = { token, at: Date.now(), seed: THREADS_ACCESS_TOKEN.slice(-12) };
+      await redis('SET', 'threads:token', JSON.stringify(stored));
+    }
+    if (Date.now() - stored.at > 30 * DAY) {
+      const rf = await graph(`/refresh_access_token?grant_type=th_refresh_token&access_token=${encodeURIComponent(stored.token)}`);
+      if (rf.access_token) {
+        stored = { ...stored, token: rf.access_token, at: Date.now() };
+        await redis('SET', 'threads:token', JSON.stringify(stored));
+      }
+    }
+    const tok = encodeURIComponent(stored.token);
+
+    // ---- publish: create container, then publish it ----
+    if (!(await redis('SET', `threads:posted:${kind}:${today}`, 'pending', 'NX', 'EX', 3 * 86400))) {
+      return res.status(200).json({ skipped: 'already posted today', today });
+    }
+    let id;
+    try {
+      const c = post.image
+        ? await graph(`/me/threads?media_type=IMAGE&image_url=${encodeURIComponent(post.image)}&text=${encodeURIComponent(post.text)}&access_token=${tok}`, 'POST')
+        : await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}&link_attachment=${encodeURIComponent(post.link)}&access_token=${tok}`, 'POST');
+      if (post.image) {
+        // Meta fetches the image asynchronously; publish once it's FINISHED.
+        for (let i = 0; i < 10; i++) {
+          const st = await graph(`/${encodeURIComponent(c.id)}?fields=status,error_message&access_token=${tok}`);
+          if (st.status === 'FINISHED') break;
+          if (st.status === 'ERROR' || st.status === 'EXPIRED') throw new Error(`image container ${st.status}: ${st.error_message || ''}`);
+          await new Promise(r => setTimeout(r, 3000));
+        }
+      }
+      const pub = await graph(`/me/threads_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${tok}`, 'POST');
+      id = pub.id;
+    } catch (e) {
+      await redis('DEL', `threads:posted:${kind}:${today}`); // let a later run retry
+      throw e;
+    }
+    await redis('SET', `threads:posted:${kind}:${today}`, String(id), 'EX', 3 * 86400);
+    await redis('HSET', 'threads:log', `${kind}:${today}`, JSON.stringify({ id, game: post.game, n: post.n }));
+    return res.status(200).json({ ok: true, today, id, game: post.game });
+  } catch (e) {
+    await alert(e.message).catch(() => {});
+    return res.status(500).json({ error: e.message, today });
+  }
+}

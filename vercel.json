@@ -11,12 +11,29 @@
     {
       "path": "/api/daily-reminder",
       "schedule": "30 13 * * *"
+    },
+    {
+      "path": "/api/threads-post",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/threads-post?kind=vault",
+      "schedule": "0 0 * * *"
     }
   ],
   "rewrites": [
     {
       "source": "/v/:n",
       "destination": "/v.html"
+    },
+    {
+      "source": "/t/:n",
+      "destination": "/v.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/threads-post.js": {
+      "maxDuration": 60
+    }
+  }
 }

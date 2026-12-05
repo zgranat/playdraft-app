@@ -5,8 +5,10 @@
 // Short vault-post links: /v/42 -> week 42 as a Start/Sit challenge, tagged
 // as X traffic so the stats email credits it to x/history.
 (function () {
-  var m = location.pathname.match(/\/v\/(\d{1,4})/);
-  var q = m ? "?c=" + m[1] + "&utm_source=x&utm_content=history" : "?utm_source=x&utm_content=history";
+  // /t/42 is the same link from the Threads vault posts.
+  var m = location.pathname.match(/\/[vt]\/(\d{1,4})/);
+  var tag = /^\/t\//.test(location.pathname) ? "utm_source=threads&utm_content=vault" : "utm_source=x&utm_content=history";
+  var q = m ? "?c=" + m[1] + "&" + tag : "?" + tag;
   location.replace("/" + q + "#/start-sit");
 })();
 </script></head><body></body></html>

@@ -321,9 +321,24 @@ export default async function handler(req, res) {
       weeklySubject = `PlayDraft week of ${week[6]}: ${wk.visitors} visitors (${delta(wk.visitors, prev.visitors)}) · Start/Sit ${gw.ss.finished} finished · Four Downs ${gw.fd.finished} finished · ${wShared} shared${flags.length ? ` · ${flags.length} to look at` : ''}`;
     }
 
+    // Growth alert: the inbox should only shout when something is actually
+    // catching on. Quiet days stay quiet. Thresholds are deliberately high
+    // against a ~5 visitors/day baseline so a lucky day does not fire.
+    const growth = [];
+    const avg7 = wk.visitors / 7;
+    if (y.visitors >= 20 && y.visitors >= avg7 * 3) growth.push(`${y.visitors} visitors yesterday vs ${avg7.toFixed(1)}/day this week`);
+    const hotSources = Object.entries(srcNew).filter(([k, v]) => k !== 'direct' && v >= 10);
+    if (hotSources.length) growth.push(`7-day new visitors from ${hotSources.map(([k, v]) => `${k} (${v})`).join(', ')}`);
+    if (yShared >= 5) growth.push(`${yShared} shares yesterday`);
+    if (fromShareNew >= 5) growth.push(`${fromShareNew} new players from shared links this week`);
+    const growthHtml = growth.length
+      ? `<p style="${F}background:#FEF3C7;border:1px solid #F59E0B;border-radius:6px;padding:10px;font-size:14px;margin:8px 0;"><b>Growth alert:</b><br>${growth.map(g => `· ${g}`).join('<br>')}</p>`
+      : '';
+
     const html = `
       <div style="max-width:480px;${F}color:#111;">
         <h2 style="${F}margin:0 0 2px;">PlayDraft ${prev ? 'weekly summary' : 'daily readout'}</h2>
+        ${growthHtml}
         ${weeklyHtml}
         ${yesterdayHtml}
         ${loopHtml}
@@ -332,7 +347,7 @@ export default async function handler(req, res) {
         ${sourcesHtml}
       </div>`;
 
-    const subject = weeklySubject || `PlayDraft ${yesterday}: ${y.visitors} visitors · ${yFinished} game${yFinished === 1 ? '' : 's'} finished · ${yShared} shared`;
+    const subject = (growth.length ? '🚀 GROWTH · ' : '') + (weeklySubject || `PlayDraft ${yesterday}: ${y.visitors} visitors · ${yFinished} game${yFinished === 1 ? '' : 's'} finished · ${yShared} shared`);
 
     const emailRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -349,7 +364,7 @@ export default async function handler(req, res) {
       week: { visitors: wk.visitors, new: wk.newV, returning: wk.retV, games: gw, finished: wFinished, shared: wShared,
         via, fromShareNew, fromShareFin, startsit: ls },
       returns: { rate: pct(retTotal.b, retTotal.n), back: retTotal.b, of: retTotal.n, bySource: ret },
-      subscribers: Number(subCount) || 0, featured, sources,
+      subscribers: Number(subCount) || 0, featured, sources, growth,
     });
   } catch (err) {
     return res.status(500).json({ error: String(err).slice(0, 300) });
