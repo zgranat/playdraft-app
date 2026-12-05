@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SITE = 'https://playdraft.app';
+const SITE = 'https://www.playdraft.app'; // apex redirects to www; canonicals must not point at a redirect
 const FD_LAUNCH = '2026-07-03';   // App.js LAUNCH_DATE
 const SS_LAUNCH = '2026-09-07';   // lineupMeta.js LINEUP_LAUNCH
 
