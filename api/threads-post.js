@@ -57,7 +57,12 @@ export function buildVault(feed, today) {
 }
 
 export default async function handler(req, res) {
-  const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL, THREADS_ACCESS_TOKEN, THREADS_APP_SECRET } = process.env;
+  const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL, THREADS_APP_SECRET, THREADS_ACCESS_SECRET } = process.env;
+  // The token was first saved in Vercel as THREADS_ACCESS_SECRET. Accept it there
+  // too, but only when the value looks like a Threads user token (they start "TH"),
+  // so an app secret saved under that name is never sent as a token.
+  const THREADS_ACCESS_TOKEN = process.env.THREADS_ACCESS_TOKEN
+    || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
   const dry = String((req.query || {}).dry || '') === '1';
   const kind = String((req.query || {}).kind || '') === 'vault' ? 'vault' : 'teaser';
   const today = etToday();
@@ -74,7 +79,7 @@ export default async function handler(req, res) {
   if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
   if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
 
-  if (!THREADS_ACCESS_TOKEN) return res.status(200).json({ skipped: 'THREADS_ACCESS_TOKEN not set', today, preview: post });
+  if (!THREADS_ACCESS_TOKEN) return res.status(200).json({ skipped: 'THREADS_ACCESS_TOKEN not set', tokenUnderOtherName: !!THREADS_ACCESS_SECRET, today, preview: post });
   if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
 
   const base = UPSTASH_REDIS_REST_URL.replace(/\/+$/, '');
