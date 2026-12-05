@@ -139,7 +139,7 @@ function ComeBack({ C, nextWeek, streak }) {
   return (
     <div style={{ margin: "12px 16px 0", background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: "14px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".08em", color: C.muted }}>TOMORROW AT MIDNIGHT ET</div>
+        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".08em", color: C.muted }}>TOMORROW AT MIDNIGHT</div>
         {streak >= 2 && <div style={{ fontSize: 13, fontWeight: 700 }}>{"\u{1F525}"} {streak}-day streak</div>}
       </div>
       <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 24, lineHeight: 1.1, marginTop: 2 }}>

@@ -1743,7 +1743,7 @@ const evFourDowns = (name, props={}) => {
 
 // ONLY daily results touch stats — practice must never affect the streak.
 // Also guards against double-counting when the same day's puzzle is replayed.
-const recordDailyResult = (won, timeStr, ms, wrongCount) => {
+const recordDailyResult = (won, timeStr, ms, wrongCount, solvedIds=[]) => {
   const st=loadStats();
   const today=new Date().toDateString(), yest=new Date(Date.now()-86400000).toDateString();
   if(st.lastPlayed===today) return st;
@@ -1759,6 +1759,9 @@ const recordDailyResult = (won, timeStr, ms, wrongCount) => {
   st.bestStreak=Math.max(st.streak,st.bestStreak||0);
   st.lastPlayed=today;
   st.history=[...(st.history||[]),{d:today,won:!!won,ms:won?ms:null,wrong:wrongCount||0}].slice(-180);
+  // Today's finished board, so reopening Four Downs shows the result instead
+  // of a fresh board that replays (and re-reports) the same puzzle.
+  st.board={d:today,n:getTodaysPuzzleNumber(),won:!!won,ms:ms||0,wrong:wrongCount||0,solved:solvedIds};
   saveStats(st);
   evFourDowns(won?"solved":"failed",{wrong:wrongCount||0,streak:st.streak});
   return st;
@@ -2214,7 +2217,7 @@ const getTodaysPuzzle = () => {
   today.setHours(0,0,0,0);
   const launch = new Date(LAUNCH_DATE);
   launch.setHours(0,0,0,0);
-  const daysSinceLaunch = Math.max(0, Math.floor((today - launch) / 86400000));
+  const daysSinceLaunch = Math.max(0, Math.round((today - launch) / 86400000));
   return PUZZLES[daysSinceLaunch % PUZZLES.length];
 };
 const getTodaysPuzzleNumber = () => {
@@ -2222,7 +2225,7 @@ const getTodaysPuzzleNumber = () => {
   today.setHours(0,0,0,0);
   const launch = new Date(LAUNCH_DATE);
   launch.setHours(0,0,0,0);
-  return Math.max(0, Math.floor((today - launch) / 86400000)) + 1;
+  return Math.max(0, Math.round((today - launch) / 86400000)) + 1;
 };
 const getPuzzle = (mode, idx) => mode==="featured" ? getFeaturedPuzzle() : (mode==="daily" ? getTodaysPuzzle() : PUZZLES[idx % PUZZLES.length]);
 
@@ -2234,7 +2237,7 @@ const getPuzzle = (mode, idx) => mode==="featured" ? getFeaturedPuzzle() : (mode
 const getReleasedPuzzles = () => {
   const today = new Date(); today.setHours(0,0,0,0);
   const launch = new Date(LAUNCH_DATE); launch.setHours(0,0,0,0);
-  const days = Math.max(0, Math.floor((today - launch) / 86400000));
+  const days = Math.max(0, Math.round((today - launch) / 86400000));
   return PUZZLES.slice(0, Math.min(days, PUZZLES.length));
 };
 const hasPracticeArchive = () => getReleasedPuzzles().length > 0;
@@ -2552,8 +2555,8 @@ function SolvedRow({group}) {
 // ============================================================
 // TIMER
 // ============================================================
-function Timer({running,onTick,dark}) {
-  const [elapsed,setElapsed]=useState(0);
+function Timer({running,onTick,dark,initial=0}) {
+  const [elapsed,setElapsed]=useState(initial);
   const startRef=useRef(null),frameRef=useRef(null);
   useEffect(()=>{
     if(running){startRef.current=Date.now()-elapsed;const tick=()=>{const e=Date.now()-startRef.current;setElapsed(e);onTick(e);frameRef.current=requestAnimationFrame(tick);};frameRef.current=requestAnimationFrame(tick);}
@@ -2641,7 +2644,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
   };
   const copy=()=>{navigator.clipboard.writeText(shareText).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2200);});fireShareEvent();};
   const shareToX=()=>{window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`,"_blank");fireShareEvent();};
-  const nativeShare=()=>{ if(navigator.share){navigator.share({title:"DRAFT",text:shareText,url:"https://playdraft.app"});}else{copy();} fireShareEvent(); };
+  const nativeShare=()=>{ if(navigator.share){navigator.share({title:"PlayDraft",text:shareText});}else{copy();} fireShareEvent(); };
 
   return (
     <div style={{background:bg,borderRadius:"12px",padding:"24px 18px 28px",width:"100%",maxWidth:"460px",margin:"16px auto 0",border:`2px solid ${won?"#B45309":"#8B1A2A"}`,animation:"fadeUp 0.5s ease"}}>
@@ -3186,23 +3189,33 @@ function Landing({onPlay,onPlayLineup,onPlayFeatured,onPractice,dark,mode}) {
 // ============================================================
 // GAME — mobile optimized
 // ============================================================
+// Today's daily, already finished on this device: the saved board, or null.
+const savedDailyBoard = puzzle => {
+  const b=loadStats().board;
+  if(!b || b.d!==new Date().toDateString() || b.n!==getTodaysPuzzleNumber()) return null;
+  const solved=puzzle.groups.filter(g=>(b.solved||[]).includes(g.id));
+  return {...b, solvedGroups:solved, revealed:puzzle.groups.filter(g=>!solved.includes(g)).sort((x,y)=>x.difficulty-y.difficulty)};
+};
+
 function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
+  // A daily already played today reopens on its result, not a fresh board.
+  const [done]=useState(()=>mode==="daily"?savedDailyBoard(puzzle):null);
   const [tiles,setTiles]=useState(()=>shuffle(puzzle.players));
   const [selected,setSelected]=useState([]);
-  const [solved,setSolved]=useState([]);
-  const [wrong,setWrong]=useState(0);
-  const [timeMs,setTimeMs]=useState(0);
-  const [timerOn,setTimerOn]=useState(true);
-  const [over,setOver]=useState(false);
+  const [solved,setSolved]=useState(()=>done?done.solvedGroups:[]);
+  const [wrong,setWrong]=useState(()=>done?done.wrong:0);
+  const [timeMs,setTimeMs]=useState(()=>done?done.ms:0);
+  const [timerOn,setTimerOn]=useState(!done);
+  const [over,setOver]=useState(!!done);
   const [shaking,setShaking]=useState([]);
   const [toast,setToast]=useState(null);
-  const [showResult,setShowResult]=useState(false);
-  const [revealedGroups,setRevealedGroups]=useState([]);  // Auto-reveal on loss
+  const [showResult,setShowResult]=useState(!!done);
+  const [revealedGroups,setRevealedGroups]=useState(()=>done?done.revealed:[]);  // Auto-reveal on loss
   const [triedCombos,setTriedCombos]=useState([]);  // Track previously tried combinations
   const toastRef=useRef(null);
   const bg=dark?"#0B0F19":"#F3F4F6";
 
-  useEffect(()=>{ if(mode==="daily") trackEvent('start'); else if(mode==="featured") trackEvent('featured_start',{featured:puzzle.id}); },[]);
+  useEffect(()=>{ if(done) return; if(mode==="daily") trackEvent('start'); else if(mode==="featured") trackEvent('featured_start',{featured:puzzle.id}); },[]);
 
   const showToast=(msg,dur=1800)=>{clearTimeout(toastRef.current);setToast(typeof msg==="string"?{title:msg}:msg);toastRef.current=setTimeout(()=>setToast(null),dur);};
   const handleTile=name=>{if(over)return;setSelected(prev=>prev.includes(name)?prev.filter(p=>p!==name):prev.length<4?[...prev,name]:prev);};
@@ -3223,7 +3236,7 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
         setTimerOn(false);setOver(true);
         // Show result panel after last category lock-in animation completes
         setTimeout(()=>setShowResult(true),900);
-        if(mode==="daily"){ recordDailyResult(true, fmt(timeMs), timeMs, wrong); trackEvent('win',{wrong}); }
+        if(mode==="daily"){ recordDailyResult(true, fmt(timeMs), timeMs, wrong, ns.map(g=>g.id)); trackEvent('win',{wrong}); }
         else if(mode==="featured"){ recordFeaturedResult(puzzle, true, timeMs, wrong); trackEvent('featured_win',{wrong,featured:puzzle.id}); }
       }
     } else {
@@ -3250,7 +3263,7 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
         });
         // Show result panel after all reveals complete
         setTimeout(()=>setShowResult(true),700+(remaining.length*600)+400);
-        if(mode==="daily"){ recordDailyResult(false, null, null, nw); trackEvent('loss',{wrong:nw}); }
+        if(mode==="daily"){ recordDailyResult(false, null, timeMs, nw, solved.map(g=>g.id)); trackEvent('loss',{wrong:nw}); }
         else if(mode==="featured"){ recordFeaturedResult(puzzle, false, null, nw); trackEvent('featured_loss',{wrong:nw,featured:puzzle.id}); }
       }
     }
@@ -3268,7 +3281,7 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
         {/* Top bar */}
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"12px"}}>
           <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"1px",color:dark?"#666":"#999"}}>{puzzle.title}</div>
-          <Timer running={timerOn} onTick={setTimeMs} dark={dark}/>
+          <Timer running={timerOn} onTick={setTimeMs} dark={dark} initial={timeMs}/>
           <div style={{textAlign:"right"}}>
             <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"8px",letterSpacing:"0.7px",color:dark?"#444":"#aaa"}}>DOWNS</div>
             <div style={{display:"flex",gap:"4px",justifyContent:"flex-end",marginTop:"2px"}}>
