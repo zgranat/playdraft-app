@@ -2645,7 +2645,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
     else if(mode==="featured") trackEvent('featured_share',{featured:puzzle.id});
   };
   const copy=()=>{navigator.clipboard.writeText(shareText).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2200);});fireShareEvent();};
-  const shareToX=()=>{window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`,"_blank");fireShareEvent();};
+  const shareToThreads=()=>{window.open(`https://www.threads.com/intent/post?text=${encodeURIComponent(`${shareText}\n@playdraftgame`)}`,"_blank","noopener");fireShareEvent();};
   const nativeShare=()=>{ if(navigator.share){navigator.share({title:"PlayDraft",text:shareText});}else{copy();} fireShareEvent(); };
 
   return (
@@ -2703,8 +2703,8 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
             📲 SHARE YOUR RESULT
           </button>
           <div style={{display:"flex",gap:"8px"}}>
-            <button onClick={shareToX} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.7px",padding:"11px",background:"#000",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer"}}>
-              𝕏 POST
+            <button onClick={shareToThreads} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.7px",padding:"11px",background:"#000",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer"}}>
+              THREADS
             </button>
             <button onClick={copy} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.7px",padding:"11px",background:copied?"#2E6B3E":(dark?"#222":"#F3F4F6"),color:copied?"#fff":(dark?"#888":"#999"),border:"none",borderRadius:"8px",cursor:"pointer",transition:"background 0.2s"}}>
               {copied?"✓ COPIED":"COPY"}

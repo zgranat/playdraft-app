@@ -303,7 +303,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
     const channel = via === "sheet" && !navigator.share ? "copy" : via;
     ev("shared", { n, hits: r.hits, via: channel });
     if (channel === "sms") { window.location.href = `sms:?&body=${encodeURIComponent(txt)}`; return; }
-    if (channel === "whatsapp") { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank", "noopener"); return; }
+    if (channel === "threads") { window.open(`https://www.threads.com/intent/post?text=${encodeURIComponent(`${txt}\n@playdraftgame`)}`, "_blank", "noopener"); return; }
     if (channel === "sheet") { navigator.share({ text: txt }).catch(() => {}); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(flashCopied).catch(() => {});
   };
@@ -511,7 +511,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
               {copied ? "LINK COPIED" : "\u{1F4F2} CHALLENGE A FRIEND"}</button>
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               {isPhone() && <button onClick={() => share(r, "sms")} style={smallBtn}>Text</button>}
-              <button onClick={() => share(r, "whatsapp")} style={smallBtn}>WhatsApp</button>
+              <button onClick={() => share(r, "threads")} style={smallBtn}>Threads</button>
               <button onClick={() => share(r, "copy")} style={smallBtn}>{copied ? "Copied" : "Copy"}</button>
             </div>
           </div>
