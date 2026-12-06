@@ -18,6 +18,9 @@ const GRAPH = 'https://graph.threads.net';
 const SITE = 'https://www.playdraft.app';
 const DAY = 86400000;
 const IG_GRAPH = 'https://graph.instagram.com/v23.0';
+const FB_GRAPH = 'https://graph.facebook.com/v23.0';
+// @playdraftgame's Instagram user id (from the Meta app dashboard).
+const IG_USER_ID = process.env.IG_USER_ID || '17841424730982363';
 
 // Official team accounts on Threads, each checked by hand on 2026-12-05 (the
 // profile loads and is the club's own). Old codes map to today's club. A wrong
@@ -161,7 +164,7 @@ export default async function handler(req, res) {
       stored = { token, at: Date.now(), seed: THREADS_ACCESS_TOKEN.slice(-12) };
       await redis('SET', 'threads:token', JSON.stringify(stored));
     }
-    if (Date.now() - stored.at > 30 * DAY) {
+    if (igToken && Date.now() - stored.at > 30 * DAY) {
       const rf = await graph(`/refresh_access_token?grant_type=th_refresh_token&access_token=${encodeURIComponent(stored.token)}`);
       if (rf.access_token) {
         stored = { ...stored, token: rf.access_token, at: Date.now() };
@@ -208,8 +211,14 @@ export default async function handler(req, res) {
 async function postInstagram({ redis, today, post, envToken }) {
   const key = `ig:posted:${today}`;
   if (await redis('GET', key)) return { skipped: 'already posted today' };
+  // Instagram-login tokens (IG...) use graph.instagram.com and /me; Facebook
+  // system-user tokens (EAA...) from the Unified login setup use
+  // graph.facebook.com with the IG user id, and never expire.
+  const igToken = /^IG/.test(envToken);
+  const host = igToken ? IG_GRAPH : FB_GRAPH;
+  const me = igToken ? 'me' : IG_USER_ID;
   const call = async (pathAndQuery, method = 'GET') => {
-    const r = await fetch(`${IG_GRAPH}${pathAndQuery}`, { method });
+    const r = await fetch(`${host}${pathAndQuery}`, { method });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(`instagram ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
     return j;
@@ -221,7 +230,7 @@ async function postInstagram({ redis, today, post, envToken }) {
     stored = { token: envToken, at: Date.now(), seed: envToken.slice(-12) };
     await redis('SET', 'ig:token', JSON.stringify(stored));
   }
-  if (Date.now() - stored.at > 30 * DAY) {
+  if (igToken && Date.now() - stored.at > 30 * DAY) {
     const rf = await call(`/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(stored.token)}`);
     if (rf.access_token) {
       stored = { ...stored, token: rf.access_token, at: Date.now() };
@@ -231,14 +240,14 @@ async function postInstagram({ redis, today, post, envToken }) {
   const tok = encodeURIComponent(stored.token);
   if (!(await redis('SET', key, 'pending', 'NX', 'EX', 3 * 86400))) return { skipped: 'already posted today' };
   try {
-    const c = await call(`/me/media?image_url=${encodeURIComponent(post.image)}&caption=${encodeURIComponent(igCaption(post.text))}&access_token=${tok}`, 'POST');
+    const c = await call(`/${me}/media?image_url=${encodeURIComponent(post.image)}&caption=${encodeURIComponent(igCaption(post.text))}&access_token=${tok}`, 'POST');
     for (let i = 0; i < 10; i++) {
       const st = await call(`/${encodeURIComponent(c.id)}?fields=status_code&access_token=${tok}`);
       if (st.status_code === 'FINISHED') break;
       if (st.status_code === 'ERROR' || st.status_code === 'EXPIRED') throw new Error(`image container ${st.status_code}`);
       await new Promise(r => setTimeout(r, 3000));
     }
-    const pub = await call(`/me/media_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${tok}`, 'POST');
+    const pub = await call(`/${me}/media_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${tok}`, 'POST');
     await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
     return { ok: true, id: pub.id };
   } catch (e) {
