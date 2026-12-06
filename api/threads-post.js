@@ -164,7 +164,7 @@ export default async function handler(req, res) {
       stored = { token, at: Date.now(), seed: THREADS_ACCESS_TOKEN.slice(-12) };
       await redis('SET', 'threads:token', JSON.stringify(stored));
     }
-    if (igToken && Date.now() - stored.at > 30 * DAY) {
+    if (Date.now() - stored.at > 30 * DAY) {
       const rf = await graph(`/refresh_access_token?grant_type=th_refresh_token&access_token=${encodeURIComponent(stored.token)}`);
       if (rf.access_token) {
         stored = { ...stored, token: rf.access_token, at: Date.now() };
