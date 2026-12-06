@@ -70,8 +70,9 @@ const feed = {
   fourDowns: PUZZLES.map((p, i) => ({ n: i + 1, players: seeded(p.players, i + 1).map(nice) })),
   startSit: LINEUP_BANK.map(b => {
     const qbs = b.tiles.filter(t => t.pos === 'QB').map(t => t.name);
+    const qbTeams = b.tiles.filter(t => t.pos === 'QB').map(t => t.team);
     const top = [...b.tiles].sort((x, y) => (y.avg || 0) - (x.avg || 0)).slice(0, 4).map(t => t.name);
-    return { season: b.season, week: b.week, house: b.house, qbs, names: top };
+    return { season: b.season, week: b.week, house: b.house, qbs, qbTeams, names: top };
   }),
 };
 // Vault cards (public/vault/<n>.jpg, rendered by scripts/social/post-kit.mjs
@@ -97,7 +98,7 @@ feed.vault = LINEUP_BANK.map((wk, i) => {
     '',
     `playdraft.app/t/${n}`,
   ].join('\n');
-  return { n, pts: hero.pts, caption };
+  return { n, pts: hero.pts, team: hero.team, caption };
 }).filter(Boolean).sort((a, b) => b.pts - a.pts);
 
 fs.mkdirSync(path.join(ROOT, 'public/daily'), { recursive: true });

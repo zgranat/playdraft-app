@@ -18,6 +18,25 @@ const GRAPH = 'https://graph.threads.net';
 const SITE = 'https://www.playdraft.app';
 const DAY = 86400000;
 
+// Official team accounts on Threads, each checked by hand on 2026-12-05 (the
+// profile loads and is the club's own). Old codes map to today's club. A wrong
+// tag is worse than none, so a team missing here is simply not tagged.
+export const TEAM_HANDLES = {
+  ARI: 'azcardinals', ATL: 'atlantafalcons', BAL: 'ravens', BUF: 'buffalobills',
+  CAR: 'panthers', CHI: 'chicagobears', CIN: 'bengals', CLE: 'clevelandbrowns',
+  DAL: 'dallascowboys', DEN: 'broncos', DET: 'detroitlionsnfl', GB: 'packers',
+  HOU: 'houstontexans', IND: 'colts', JAX: 'jaguars', KC: 'chiefs',
+  LAC: 'chargers', SD: 'chargers', LAR: 'rams', STL: 'rams', LV: 'raiders', OAK: 'raiders',
+  MIA: 'miamidolphins', MIN: 'vikings', NE: 'patriots', NO: 'saints',
+  NYG: 'nygiants', NYJ: 'nyjets', PHI: 'philadelphiaeagles', PIT: 'steelers',
+  SEA: 'seahawks', SF: '49ers', TB: 'buccaneers', TEN: 'titans', WAS: 'commanders',
+};
+// At most two tags a post, so a new account doesn't read as tag spam.
+export const tagLine = (teams = []) => {
+  const handles = [...new Set(teams.map(t => TEAM_HANDLES[t]).filter(Boolean))].slice(0, 2);
+  return handles.length ? handles.map(h => `@${h}`).join(' ') : '';
+};
+
 const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
 
@@ -40,7 +59,7 @@ export function buildPost(feed, today) {
   const n = ssDay + 1;
   const b = feed.startSit[ssDay % feed.startSit.length];
   const qb = b.qbs.length >= 2 ? `${b.qbs[0]} or ${b.qbs[1]} at QB?` : `${b.names[0]} or ${b.names[1]}?`;
-  const text = `Start/Sit #${n} 📋\n\nIt's Week ${b.week}, ${b.season}. ${qb}\n\nYou get the real stats up to that week. Set 7 slots from 12 players and beat the House's ${b.house} points.\n\nPlay free:`;
+  const text = `Start/Sit #${n} 📋\n\nIt's Week ${b.week}, ${b.season}. ${qb}\n\nYou get the real stats up to that week. Set 7 slots from 12 players and beat the House's ${b.house} points.${b.qbTeams && b.qbs.length >= 2 && tagLine(b.qbTeams) ? `\n\n${tagLine(b.qbTeams)}` : ''}\n\nPlay free:`;
   return { game: 'startsit', topic: 'Fantasy Football', text, link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
 }
 
@@ -53,7 +72,10 @@ export function buildVault(feed, today) {
   const list = (feed.vault || []).filter(v => released(v.n));
   if (!list.length) return null;
   const v = list[daysBetween('2026-12-05', today) % list.length];
-  return { game: 'vault', topic: 'Fantasy Football', n: v.n, text: v.caption, image: `${SITE}/vault/${v.n}.jpg` };
+  const tag = tagLine([v.team]);
+  // Tag goes on the line before the link: the caption ends with the /t/N link.
+  const text = tag ? v.caption.replace(/\n\n(playdraft\.app\/t\/\d+)$/, `\n\n${tag}\n$1`) : v.caption;
+  return { game: 'vault', topic: 'Fantasy Football', n: v.n, text, image: `${SITE}/vault/${v.n}.jpg` };
 }
 
 export default async function handler(req, res) {
