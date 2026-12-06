@@ -17,6 +17,7 @@
 const GRAPH = 'https://graph.threads.net';
 const SITE = 'https://www.playdraft.app';
 const DAY = 86400000;
+const IG_GRAPH = 'https://graph.instagram.com/v23.0';
 
 // Official team accounts on Threads, each checked by hand on 2026-12-05 (the
 // profile loads and is the club's own). Old codes map to today's club. A wrong
@@ -36,6 +37,11 @@ export const tagLine = (teams = []) => {
   const handles = [...new Set(teams.map(t => TEAM_HANDLES[t]).filter(Boolean))].slice(0, 2);
   return handles.length ? handles.map(h => `@${h}`).join(' ') : '';
 };
+
+// Instagram caption for a vault card: links aren't clickable there, so the
+// /t/N line becomes "link in bio". Team tags are the same handles (the clubs
+// use one handle across Threads and Instagram).
+export const igCaption = (text) => text.replace(/playdraft\.app\/t\/\d+$/, 'Play free: link in bio 🏈\n\n#fantasyfootball #nfl');
 
 const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
@@ -79,7 +85,7 @@ export function buildVault(feed, today) {
 }
 
 export default async function handler(req, res) {
-  const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL, THREADS_APP_SECRET, THREADS_ACCESS_SECRET } = process.env;
+  const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL, THREADS_APP_SECRET, THREADS_ACCESS_SECRET, IG_ACCESS_TOKEN } = process.env;
   // The token was first saved in Vercel as THREADS_ACCESS_SECRET. Accept it there
   // too, but only when the value looks like a Threads user token (they start "TH"),
   // so an app secret saved under that name is never sent as a token.
@@ -127,7 +133,17 @@ export default async function handler(req, res) {
   };
 
   try {
-    if (await redis('GET', `threads:posted:${kind}:${today}`)) return res.status(200).json({ skipped: 'already posted today', today });
+    // ---- Instagram: the evening vault card also goes to Instagram, with its
+    // own once-a-day guard so a Threads retry never double-posts it ----
+    let ig = null;
+    if (kind === 'vault' && post.image && IG_ACCESS_TOKEN) {
+      ig = await postInstagram({ redis, today, post, envToken: IG_ACCESS_TOKEN }).catch(async (e) => {
+        await alert(`Instagram: ${e.message}`).catch(() => {});
+        return { error: e.message };
+      });
+    }
+
+    if (await redis('GET', `threads:posted:${kind}:${today}`)) return res.status(200).json({ skipped: 'already posted today', today, ig });
 
     // ---- token: stored long-lived token, else bootstrap from env ----
     let stored = null;
@@ -182,9 +198,51 @@ export default async function handler(req, res) {
     }
     await redis('SET', `threads:posted:${kind}:${today}`, String(id), 'EX', 3 * 86400);
     await redis('HSET', 'threads:log', `${kind}:${today}`, JSON.stringify({ id, game: post.game, n: post.n }));
-    return res.status(200).json({ ok: true, today, id, game: post.game });
+    return res.status(200).json({ ok: true, today, id, game: post.game, ig });
   } catch (e) {
     await alert(e.message).catch(() => {});
     return res.status(500).json({ error: e.message, today });
+  }
+}
+
+async function postInstagram({ redis, today, post, envToken }) {
+  const key = `ig:posted:${today}`;
+  if (await redis('GET', key)) return { skipped: 'already posted today' };
+  const call = async (pathAndQuery, method = 'GET') => {
+    const r = await fetch(`${IG_GRAPH}${pathAndQuery}`, { method });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(`instagram ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
+    return j;
+  };
+  // Token: dashboard tokens are long-lived (60 days); renew every ~30 days.
+  let stored = null;
+  try { stored = JSON.parse((await redis('GET', 'ig:token')) || 'null'); } catch {}
+  if (!stored || stored.seed !== envToken.slice(-12)) {
+    stored = { token: envToken, at: Date.now(), seed: envToken.slice(-12) };
+    await redis('SET', 'ig:token', JSON.stringify(stored));
+  }
+  if (Date.now() - stored.at > 30 * DAY) {
+    const rf = await call(`/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(stored.token)}`);
+    if (rf.access_token) {
+      stored = { ...stored, token: rf.access_token, at: Date.now() };
+      await redis('SET', 'ig:token', JSON.stringify(stored));
+    }
+  }
+  const tok = encodeURIComponent(stored.token);
+  if (!(await redis('SET', key, 'pending', 'NX', 'EX', 3 * 86400))) return { skipped: 'already posted today' };
+  try {
+    const c = await call(`/me/media?image_url=${encodeURIComponent(post.image)}&caption=${encodeURIComponent(igCaption(post.text))}&access_token=${tok}`, 'POST');
+    for (let i = 0; i < 10; i++) {
+      const st = await call(`/${encodeURIComponent(c.id)}?fields=status_code&access_token=${tok}`);
+      if (st.status_code === 'FINISHED') break;
+      if (st.status_code === 'ERROR' || st.status_code === 'EXPIRED') throw new Error(`image container ${st.status_code}`);
+      await new Promise(r => setTimeout(r, 3000));
+    }
+    const pub = await call(`/me/media_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${tok}`, 'POST');
+    await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
+    return { ok: true, id: pub.id };
+  } catch (e) {
+    await redis('DEL', key);
+    throw e;
   }
 }
