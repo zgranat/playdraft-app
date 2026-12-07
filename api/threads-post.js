@@ -119,13 +119,14 @@ export default async function handler(req, res) {
     if (!r.ok) throw new Error(`upstash ${r.status}`);
     return (await r.json()).result;
   };
-  const alert = async (msg) => {
+  const alert = async (msg, app = 'Threads') => {
     if (!RESEND_API_KEY || !ALERT_EMAIL) return;
-    if (!(await redis('SET', `threads:alerted:${kind}:${today}`, '1', 'NX', 'EX', 2 * 86400))) return;
+    const tag = app === 'Threads' ? '' : `${app.toLowerCase()}:`;
+    if (!(await redis('SET', `threads:alerted:${tag}${kind}:${today}`, '1', 'NX', 'EX', 2 * 86400))) return;
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: Threads ${kind} post failed ${today}`, html: `<p>The daily Threads post did not go out.</p><pre>${String(msg).replace(/</g, '&lt;').slice(0, 1500)}</pre>` }),
+      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: ${app} ${kind} post failed ${today}`, html: `<p>The daily ${app} post did not go out.</p><pre>${String(msg).replace(/</g, '&lt;').slice(0, 1500)}</pre>` }),
     }).catch(() => {});
   };
   const graph = async (pathAndQuery, method = 'GET') => {
@@ -141,9 +142,13 @@ export default async function handler(req, res) {
     let ig = null;
     if (kind === 'vault' && post.image && IG_ACCESS_TOKEN) {
       ig = await postInstagram({ redis, today, post, envToken: IG_ACCESS_TOKEN }).catch(async (e) => {
-        await alert(`Instagram: ${e.message}`).catch(() => {});
+        await alert(e.message, 'Instagram').catch(() => {});
         return { error: e.message };
       });
+    } else if (IG_ACCESS_TOKEN) {
+      // A vault card whose Instagram publish timed out last night is retried
+      // on the next run (containers stay publishable for 24 hours).
+      ig = await publishPendingInstagram({ redis, envToken: IG_ACCESS_TOKEN }).catch((e) => ({ error: e.message }));
     }
 
     if (await redis('GET', `threads:posted:${kind}:${today}`)) return res.status(200).json({ skipped: 'already posted today', today, ig });
@@ -208,9 +213,7 @@ export default async function handler(req, res) {
   }
 }
 
-async function postInstagram({ redis, today, post, envToken }) {
-  const key = `ig:posted:${today}`;
-  if (await redis('GET', key)) return { skipped: 'already posted today' };
+async function igClient({ redis, envToken }) {
   // Instagram-login tokens (IG...) use graph.instagram.com and /me; Facebook
   // system-user tokens (EAA...) from the Unified login setup use
   // graph.facebook.com with the IG user id, and never expire.
@@ -238,20 +241,57 @@ async function postInstagram({ redis, today, post, envToken }) {
     }
   }
   const tok = encodeURIComponent(stored.token);
-  if (!(await redis('SET', key, 'pending', 'NX', 'EX', 3 * 86400))) return { skipped: 'already posted today' };
-  try {
-    const c = await call(`/${me}/media?image_url=${encodeURIComponent(post.image)}&caption=${encodeURIComponent(igCaption(post.text))}&access_token=${tok}`, 'POST');
-    for (let i = 0; i < 10; i++) {
-      const st = await call(`/${encodeURIComponent(c.id)}?fields=status_code&access_token=${tok}`);
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  // Publish a container, waiting for it to finish processing. "Media ID is
+  // not available" (code 9007) means it is still processing: wait and retry.
+  const publish = async (cid) => {
+    for (let i = 0; i < 12; i++) {
+      const st = await call(`/${encodeURIComponent(cid)}?fields=status_code&access_token=${tok}`);
       if (st.status_code === 'FINISHED') break;
       if (st.status_code === 'ERROR' || st.status_code === 'EXPIRED') throw new Error(`image container ${st.status_code}`);
-      await new Promise(r => setTimeout(r, 3000));
+      await sleep(3000);
     }
-    const pub = await call(`/${me}/media_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${tok}`, 'POST');
+    for (let i = 0; ; i++) {
+      try {
+        return await call(`/${me}/media_publish?creation_id=${encodeURIComponent(cid)}&access_token=${tok}`, 'POST');
+      } catch (e) {
+        if (i >= 3 || !/9007|not ready|not available/i.test(e.message)) throw e;
+        await sleep(5000);
+      }
+    }
+  };
+  return { call, me, tok, publish };
+}
+
+async function postInstagram({ redis, today, post, envToken }) {
+  const key = `ig:posted:${today}`;
+  if (await redis('GET', key)) return { skipped: 'already posted today' };
+  const { call, me, tok, publish } = await igClient({ redis, envToken });
+  if (!(await redis('SET', key, 'pending', 'NX', 'EX', 3 * 86400))) return { skipped: 'already posted today' };
+  let cid = null;
+  try {
+    const c = await call(`/${me}/media?image_url=${encodeURIComponent(post.image)}&caption=${encodeURIComponent(igCaption(post.text))}&access_token=${tok}`, 'POST');
+    cid = c.id;
+    const pub = await publish(cid);
     await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
     return { ok: true, id: pub.id };
   } catch (e) {
     await redis('DEL', key);
+    // Keep the container so the next run can publish it instead.
+    if (cid) await redis('SET', 'ig:pending', JSON.stringify({ cid, date: today }), 'EX', 20 * 3600).catch(() => {});
     throw e;
   }
+}
+
+async function publishPendingInstagram({ redis, envToken }) {
+  let pending = null;
+  try { pending = JSON.parse((await redis('GET', 'ig:pending')) || 'null'); } catch {}
+  if (!pending) return null;
+  const key = `ig:posted:${pending.date}`;
+  if (await redis('GET', key)) { await redis('DEL', 'ig:pending'); return { skipped: 'already posted' }; }
+  const { publish } = await igClient({ redis, envToken });
+  const pub = await publish(pending.cid);
+  await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
+  await redis('DEL', 'ig:pending');
+  return { ok: true, id: pub.id, retried: pending.date };
 }
