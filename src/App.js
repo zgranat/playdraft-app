@@ -1679,6 +1679,76 @@ const PUZZLES = [
       { id:"C", players:["HINES WARD", "ZACH ERTZ", "ANTONIO FREEMAN", "DALTON SCHULTZ"], label:"WORE NO. 86 IN THE NFL", color:"#1B4F8A", difficulty:3 },
       { id:"D", players:["JOHN ELWAY", "BARRY SANDERS", "BOB BROWN", "CARL ELLER"], label:"INDUCTED INTO THE PRO FOOTBALL HALL OF FAME IN 2004", color:"#8B1A2A", difficulty:4 }
     ]
+  },
+  {
+    id: 168, title: "ROUND 168",
+    players: ["TRAVIS KELCE", "JASON KELCE", "TIKI BARBER", "RONDE BARBER", "STEFON DIGGS", "TYREEK HILL", "DAVANTE ADAMS", "A.J. BROWN", "KURT WARNER", "STEVE McNAIR", "LaDAINIAN TOMLINSON", "SHAUN ALEXANDER", "NICK FOLES", "MITCHELL TRUBISKY", "KHALIL MACK", "CODY PARKEY"],
+    groups: [
+      { id:"A", players:["TRAVIS KELCE", "JASON KELCE", "TIKI BARBER", "RONDE BARBER"], label:"ONE OF THE KELCE OR BARBER BROTHERS", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["STEFON DIGGS", "TYREEK HILL", "DAVANTE ADAMS", "A.J. BROWN"], label:"TRADED FOR A FIRST-ROUND PICK IN THE 2020s", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["KURT WARNER", "STEVE McNAIR", "LaDAINIAN TOMLINSON", "SHAUN ALEXANDER"], label:"WON NFL MVP IN THE 2000s", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["NICK FOLES", "MITCHELL TRUBISKY", "KHALIL MACK", "CODY PARKEY"], label:"PLAYED IN THE \"DOUBLE DOINK\" PLAYOFF GAME", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 169, title: "ROUND 169",
+    players: ["NICK BOSA", "JOEY BOSA", "J.J. WATT", "T.J. WATT", "TONY ROMO", "TROY AIKMAN", "CRIS COLLINSWORTH", "TOM BRADY", "CHASE YOUNG", "MICAH PARSONS", "SAUCE GARDNER", "WILL ANDERSON JR.", "DEEBO SAMUEL", "DAK PRESCOTT", "CeeDEE LAMB", "BO JACKSON"],
+    groups: [
+      { id:"A", players:["NICK BOSA", "JOEY BOSA", "J.J. WATT", "T.J. WATT"], label:"A MEMBER OF THE BOSA OR WATT FAMILY", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["TONY ROMO", "TROY AIKMAN", "CRIS COLLINSWORTH", "TOM BRADY"], label:"WORKED AS A NETWORK'S LEAD NFL GAME ANALYST", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["CHASE YOUNG", "MICAH PARSONS", "SAUCE GARDNER", "WILL ANDERSON JR."], label:"WON DEFENSIVE ROOKIE OF THE YEAR IN THE 2020s", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["DEEBO SAMUEL", "DAK PRESCOTT", "CeeDEE LAMB", "BO JACKSON"], label:"GOES BY A NICKNAME, NOT HIS FIRST NAME OR INITIALS", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 170, title: "ROUND 170",
+    players: ["AARON RODGERS", "PATRICK MAHOMES", "LAMAR JACKSON", "JOSH ALLEN", "MATT RYAN", "LARRY FITZGERALD", "SAM DARNOLD", "ANDRE JOHNSON", "JOE FLACCO", "CARSON WENTZ", "JIMMY GAROPPOLO", "KURT WARNER", "ERIC DICKERSON", "CALVIN JOHNSON", "MICHAEL THOMAS", "PEYTON MANNING"],
+    groups: [
+      { id:"A", players:["AARON RODGERS", "PATRICK MAHOMES", "LAMAR JACKSON", "JOSH ALLEN"], label:"WON NFL MVP IN THE 2020s", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["MATT RYAN", "LARRY FITZGERALD", "SAM DARNOLD", "ANDRE JOHNSON"], label:"SELECTED NO. 3 OVERALL IN THE NFL DRAFT", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["JOE FLACCO", "CARSON WENTZ", "JIMMY GAROPPOLO", "KURT WARNER"], label:"STARTING NFL QB WHO PLAYED COLLEGE FOOTBALL AT AN FCS SCHOOL", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["ERIC DICKERSON", "CALVIN JOHNSON", "MICHAEL THOMAS", "PEYTON MANNING"], label:"HOLDS THE NFL SINGLE-SEASON RECORD FOR RUSH YARDS, REC YARDS, CATCHES OR TD PASSES", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 171, title: "ROUND 171",
+    players: ["VON MILLER", "JULIAN EDELMAN", "COOPER KUPP", "JALEN HURTS", "MIKE EVANS", "CHRIS GODWIN", "ANTONIO BROWN", "LEONARD FOURNETTE", "SAQUON BARKLEY", "ALVIN KAMARA", "TODD GURLEY", "ADRIAN PETERSON", "NICK FOLES", "BRANDIN COOKS", "DANNY AMENDOLA", "LeGARRETTE BLOUNT"],
+    groups: [
+      { id:"A", players:["VON MILLER", "JULIAN EDELMAN", "COOPER KUPP", "JALEN HURTS"], label:"WON SUPER BOWL MVP SINCE 2015", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["MIKE EVANS", "CHRIS GODWIN", "ANTONIO BROWN", "LEONARD FOURNETTE"], label:"PLAYED WITH TOM BRADY IN TAMPA BAY", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["SAQUON BARKLEY", "ALVIN KAMARA", "TODD GURLEY", "ADRIAN PETERSON"], label:"WON OFFENSIVE ROOKIE OF THE YEAR AS A RUNNING BACK", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["NICK FOLES", "BRANDIN COOKS", "DANNY AMENDOLA", "LeGARRETTE BLOUNT"], label:"PLAYED IN SUPER BOWL LII (EAGLES VS. PATRIOTS)", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 172, title: "ROUND 172",
+    players: ["MATT RYAN", "BEN ROETHLISBERGER", "PEYTON MANNING", "DREW BREES", "CAM NEWTON", "DERRICK HENRY", "BAKER MAYFIELD", "KYLER MURRAY", "JA'MARR CHASE", "STEVE SMITH SR.", "JERRY RICE", "STERLING SHARPE", "MARK SANCHEZ", "TOM BRADY", "WES WELKER", "VINCE WILFORK"],
+    groups: [
+      { id:"A", players:["MATT RYAN", "BEN ROETHLISBERGER", "PEYTON MANNING", "DREW BREES"], label:"KNOWN AS \"MATTY ICE\", \"BIG BEN\", \"THE SHERIFF\" OR \"BREESUS\"", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["CAM NEWTON", "DERRICK HENRY", "BAKER MAYFIELD", "KYLER MURRAY"], label:"WON THE HEISMAN TROPHY IN THE 2010s", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["JA'MARR CHASE", "STEVE SMITH SR.", "JERRY RICE", "STERLING SHARPE"], label:"WON THE NFL RECEIVING TRIPLE CROWN", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["MARK SANCHEZ", "TOM BRADY", "WES WELKER", "VINCE WILFORK"], label:"PLAYED IN THE 2012 THANKSGIVING \"BUTT FUMBLE\" GAME", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 173, title: "ROUND 173",
+    players: ["PATRICK MAHOMES", "JOE BURROW", "BROCK PURDY", "JALEN HURTS", "JUSTIN JEFFERSON", "AMON-RA ST. BROWN", "GEORGE KITTLE", "DEEBO SAMUEL", "FERNANDO MENDOZA", "ANTWAAN RANDLE EL", "TEVIN COLEMAN", "JORDAN HOWARD", "RUSSELL WILSON", "DESHAUN WATSON", "JARED GOFF", "CARSON WENTZ"],
+    groups: [
+      { id:"A", players:["PATRICK MAHOMES", "JOE BURROW", "BROCK PURDY", "JALEN HURTS"], label:"STARTED AT QB IN A SUPER BOWL IN THE 2020s", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["JUSTIN JEFFERSON", "AMON-RA ST. BROWN", "GEORGE KITTLE", "DEEBO SAMUEL"], label:"FEATURED IN NETFLIX'S \"RECEIVER\" SERIES", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["FERNANDO MENDOZA", "ANTWAAN RANDLE EL", "TEVIN COLEMAN", "JORDAN HOWARD"], label:"PLAYED COLLEGE FOOTBALL AT INDIANA", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["RUSSELL WILSON", "DESHAUN WATSON", "JARED GOFF", "CARSON WENTZ"], label:"QUARTERBACK TRADED TO A NEW TEAM IN THE 2020s", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: 174, title: "ROUND 174",
+    players: ["AARON RODGERS", "BRETT FAVRE", "DAVANTE ADAMS", "RANDALL COBB", "JUSTIN TUCKER", "ADAM VINATIERI", "SEBASTIAN JANIKOWSKI", "BRANDON AUBREY", "EDGERRIN JAMES", "RICKY WILLIAMS", "CURTIS MARTIN", "CHRIS JOHNSON", "AQIB TALIB", "CHRIS HARRIS JR.", "T.J. WARD", "BRADLEY ROBY"],
+    groups: [
+      { id:"A", players:["AARON RODGERS", "BRETT FAVRE", "DAVANTE ADAMS", "RANDALL COBB"], label:"PLAYED FOR BOTH THE PACKERS AND THE JETS", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["JUSTIN TUCKER", "ADAM VINATIERI", "SEBASTIAN JANIKOWSKI", "BRANDON AUBREY"], label:"MADE THE PRO BOWL AS A KICKER", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["EDGERRIN JAMES", "RICKY WILLIAMS", "CURTIS MARTIN", "CHRIS JOHNSON"], label:"LED THE NFL IN RUSHING IN A SEASON DURING THE 2000s", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["AQIB TALIB", "CHRIS HARRIS JR.", "T.J. WARD", "BRADLEY ROBY"], label:"PLAYED IN THE 2015 BRONCOS' \"NO FLY ZONE\" SECONDARY", color:"#8B1A2A", difficulty:4 }
+    ]
   }
 ];
 const DIFF_LABELS = ["","1ST & EASY","2ND DOWN","3RD & LONG","4TH & GOAL"];
@@ -2146,6 +2216,27 @@ const FEATURED_PUZZLES = [
       { id:"B", players:["JOE BURROW", "KIRK COUSINS", "TREVOR LAWRENCE", "JARED GOFF"], label:"STARTING QB FOR A TEAM THAT'S 8-3", color:"#2E6B3E", difficulty:2 },
       { id:"C", players:["JAHMYR GIBBS", "RHAMONDRE STEVENSON", "DeVONTA SMITH", "JONATHAN TAYLOR"], label:"SCORED TWO OR MORE TOUCHDOWNS IN WEEK 12", color:"#1B4F8A", difficulty:3 },
       { id:"D", players:["DESHAUN WATSON", "SAQUON BARKLEY", "WILL ANDERSON JR.", "BRENTON STRANGE"], label:"LEFT HIS WEEK 12 GAME WITH AN INJURY", color:"#8B1A2A", difficulty:4 }
+    ]
+  },
+  {
+    id: "wk-2026-12-08",
+    weekLabel: "WEEK OF DEC 8",
+    themeTitle: "WEEK 13 REWIND",
+    themeBlurb: "A Thursday grinder at SoFi, a 219-yard day in Minnesota, and a rough Sunday for left tackles and quarterbacks. Everyone here made Week 13's box score.",
+    activeFrom: "2026-12-08",
+    activeUntil: "2026-12-15",
+    title: "FEATURED · WEEK 13 REWIND",
+    players: [
+      "PATRICK MAHOMES","MATTHEW STAFFORD","TRAVIS KELCE","KENNETH WALKER III",
+      "BROCK PURDY","CALEB WILLIAMS","BO NIX","JORDAN LOVE",
+      "JUSTIN JEFFERSON","JA'MARR CHASE","ROME ODUNZE","CARNELL TATE",
+      "JAYDEN DANIELS","PENEI SEWELL","MICHAEL PENIX JR.","JAHMYR GIBBS"
+    ],
+    groups: [
+      { id:"A", players:["PATRICK MAHOMES", "MATTHEW STAFFORD", "TRAVIS KELCE", "KENNETH WALKER III"], label:"PLAYED IN THURSDAY NIGHT'S CHIEFS-RAMS GAME", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["BROCK PURDY", "CALEB WILLIAMS", "BO NIX", "JORDAN LOVE"], label:"THREW 3+ TOUCHDOWN PASSES IN WEEK 13", color:"#2E6B3E", difficulty:2 },
+      { id:"C", players:["JUSTIN JEFFERSON", "JA'MARR CHASE", "ROME ODUNZE", "CARNELL TATE"], label:"HAD 100+ RECEIVING YARDS IN WEEK 13", color:"#1B4F8A", difficulty:3 },
+      { id:"D", players:["JAYDEN DANIELS", "PENEI SEWELL", "MICHAEL PENIX JR.", "JAHMYR GIBBS"], label:"LEFT HIS WEEK 13 GAME WITH AN INJURY", color:"#8B1A2A", difficulty:4 }
     ]
   }
 ];
