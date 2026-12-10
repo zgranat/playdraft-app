@@ -44,6 +44,7 @@ FIRST, CACHE = 2002, Path(".cache/handoff")
 OUT = Path("public/handoff")
 N_OFF, N_DEF = 2200, 900          # guessable pool: best-known offense + defense
 FAMOUS_OFF, FAMOUS_DEF = 170, 25  # who can be a start or end point
+KNOWN_OFF, KNOWN_DEF = 320, 70    # who counts as a recognizable link in the middle
 NO_REPEAT_DAYS = 21               # an endpoint doesn't come back for three weeks
 FIX = {"BLT": "BAL", "HST": "HOU", "ARZ": "ARI", "CLV": "CLE", "SL": "STL"}
 
@@ -103,6 +104,10 @@ def build(roster, coach, off, deff, people, keep=frozenset()):
     # never breaks a day that someone may be playing or has shared.
     ids += [p for p in sorted(keep) if p not in set(ids) and p in on_roster and p in people.index]
     famous = set(off_ids[:FAMOUS_OFF] + def_ids[:FAMOUS_DEF])
+    # One fame scale for both sides: an offensive rank, or a defensive rank
+    # stretched to the same length. Lower is better known.
+    rank = {p: i for i, p in enumerate(off_ids)}
+    rank.update({p: round(i * KNOWN_OFF / KNOWN_DEF) for i, p in enumerate(def_ids)})
     stints = roster[roster.gsis_id.isin(ids)].groupby("gsis_id").apply(lambda g: sorted(zip(g.team, g.season)))
     # players.csv lists transfers as "Tennessee; Hutchinson CC; Alabama": any of them counts.
     schools = lambda v: [x.strip() for x in v.split(";") if x.strip()] if isinstance(v, str) else []
@@ -119,7 +124,8 @@ def build(roster, coach, off, deff, people, keep=frozenset()):
         st = [f"{t}{s % 100:02d}" for t, s in stints[p]]
         index[p] = len(players)
         players.append({"id": p, "n": name, "p": row.position if isinstance(row.position, str) else "",
-                        "c": [cidx[c] for c in schools(row.college_name)], "s": st, "h": shot, "f": 1 if p in famous else 0})
+                        "c": [cidx[c] for c in schools(row.college_name)], "s": st, "h": shot, "f": 1 if p in famous else 0,
+                        "r": rank.get(p, 9999)})
     teams = {f"{t}{s % 100:02d}": sorted(c) for (s, t), c in coach.items()}
     return {"since": FIRST, "colleges": colleges, "coaches": teams, "players": players}, index
 
@@ -218,35 +224,54 @@ def era(p):
     return (min(ys) + max(ys)) / 2
 
 
-# Monday easy, Sunday hard. With this pool almost any two well-known players
-# are two links apart (one shared teammate), so difficulty comes from how many
-# shortest routes exist: Monday's pair shares a crowd of teammates, Saturday's
-# share one or two. Each rule: (par range, min routes, max routes, min era gap).
+# Every puzzle is two links: start -> connector -> end. With a ~3,100-player
+# pool almost any two stars share someone, so the puzzle is finding that
+# someone. A connector only counts if a casual fan could know him (fame rank
+# under KNOWN_OFF); obscure connectors are still accepted in play but never
+# make a day solvable on paper. Difficulty = how many KNOWN connectors exist.
+# Each rule: (min known, max known, wild): wild False = a known teammate-only
+# route must exist; True = every known route needs the wild card; None = either.
 DAY_RULES = {
-    0: ((2, 2), 15, 10**9, 0), 1: ((2, 2), 9, 30, 0), 2: ((2, 2), 6, 15, 2),
-    3: ((2, 2), 4, 9, 3), 4: ((2, 2), 3, 6, 4), 5: ((2, 2), 1, 3, 4), 6: ((2, 3), 1, 4, 6),
+    0: (6, 10**9, False), 1: (4, 12, False), 2: (3, 8, False), 3: (2, 5, False),
+    4: (1, 3, False), 5: (1, 2, None), 6: (1, 2, True),
 }
 
 
+def connectors(g, a, b):
+    """Players who link a to b in two steps: {u: needs_wild}."""
+    out = {}
+    for u in g.mates[a] | g.mates[b]:
+        if u in (a, b):
+            continue
+        ta, tb = u in g.mates[a], u in g.mates[b]
+        if ta and tb:
+            out[u] = False
+        elif (ta and g.wild_ok(u, b)) or (tb and g.wild_ok(a, u)):
+            out[u] = True
+    return out
+
+
 def make_puzzle(g, famous, rng, date, recent):
-    par_rng, lo, hi, gap = DAY_RULES[date.weekday()]
-    for _ in range(4000):
+    lo, hi, need_wild = DAY_RULES[date.weekday()]
+    known_cap = KNOWN_OFF
+    for _ in range(6000):
         a, b = rng.sample(famous, 2)
         if a in recent or b in recent or b in g.mates[a] or g.wild_ok(a, b):
             continue
-        if abs(era(g.P[a]) - era(g.P[b])) < gap:
+        con = connectors(g, a, b)
+        known = sorted((u for u in con if g.P[u]["r"] < known_cap), key=lambda u: g.P[u]["r"])
+        if not (lo <= len(known) <= hi):
             continue
-        r = g.solve(a, b)
-        if not r:
+        plain = [u for u in known if not con[u]]
+        if need_wild is False and not plain:
             continue
-        links, routes, path, wild = r
-        if wild and date.weekday() < 4:   # early in the week the teammate route alone makes par
+        if need_wild is True and plain:
             continue
-        if links == 2 and not wild:       # show the best-known shared teammate as the answer
-            path = [a, min(g.mates[a] & g.mates[b]), b]
-        if par_rng[0] <= links <= par_rng[1] and lo <= routes <= hi:
-            return {"a": g.P[a]["id"], "b": g.P[b]["id"], "par": links, "routes": min(routes, 999),
-                    "route": [g.P[i]["id"] for i in path], "wild": wild}
+        best = (plain or known)[0]
+        alts = (plain + [u for u in known if con[u]])[:5]
+        return {"a": g.P[a]["id"], "b": g.P[b]["id"], "par": 2, "routes": len(con), "known": len(known),
+                "route": [g.P[a]["id"], g.P[best]["id"], g.P[b]["id"]], "alts": [g.P[u]["id"] for u in alts],
+                "wild": bool(con[best])}
     raise SystemExit(f"no puzzle found for {date}")
 
 
@@ -255,13 +280,16 @@ def main():
     ap.add_argument("--days", type=int, default=120)
     ap.add_argument("--start", default=None, help="first date to fill (YYYY-MM-DD), default today ET")
     ap.add_argument("--refresh", action="store_true", help="re-download this season's files")
+    ap.add_argument("--rebuild-from", default=None, help="discard and remake every puzzle on or after this date")
     args = ap.parse_args()
 
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=-5))).date()
     season = today.year if today.month >= 9 else today.year - 1
     pfile = OUT / "puzzles.json"
     puzzles = json.loads(pfile.read_text()) if pfile.exists() else {}
-    keep = {x for pz in puzzles.values() for x in pz["route"]}
+    if args.rebuild_from:
+        puzzles = {d: v for d, v in puzzles.items() if d < args.rebuild_from}
+    keep = {x for pz in puzzles.values() for x in pz["route"] + pz.get("alts", [])}
     data, index = build(*load(season, args.refresh), keep=keep)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "players.json").write_text(json.dumps(data, separators=(",", ":")))
@@ -273,7 +301,7 @@ def main():
     start = dt.date.fromisoformat(args.start) if args.start else today
     for d in list(puzzles):
         pz = puzzles[d]
-        if dt.date.fromisoformat(d) >= start and not all(x in index for x in pz["route"]):
+        if dt.date.fromisoformat(d) >= start and not all(x in index for x in pz["route"] + pz.get("alts", [])):
             del puzzles[d]
     added = 0
     for k in range(args.days):
@@ -295,7 +323,7 @@ def main():
     for key in list(puzzles)[-3:] if added else []:
         pz = puzzles[key]
         names = " > ".join(data["players"][index[x]]["n"] for x in pz["route"])
-        print(f"  {key}: par {pz['par']}, {pz['routes']} routes{', wild card' if pz['wild'] else ''}: {names}")
+        print(f"  {key}: {pz['known']} known of {pz['routes']} links{', wild card' if pz['wild'] else ''}: {names}")
 
 
 if __name__ == "__main__":

@@ -134,6 +134,11 @@ try {
     const kinds = r.slice(1).map((p, i) => link(r[i], p));
     if (kinds.includes(null)) { problems.push(`Handoff ${d}: route has a broken link.`); bad++; }
     if (kinds.filter(k => k === "wild").length > 1) { problems.push(`Handoff ${d}: route needs more than one wild card.`); bad++; }
+    for (const id of pz.alts || []) {
+      const u = byId.get(id);
+      const k = u && [link(byId.get(pz.a), u), link(u, byId.get(pz.b))];
+      if (!u || k.includes(null) || k.every(x => x === "wild")) { problems.push(`Handoff ${d}: listed par player ${id} does not link the pair.`); bad++; }
+    }
   }
   const days = Object.keys(HP).sort();
   const hLast = days[days.length - 1];
