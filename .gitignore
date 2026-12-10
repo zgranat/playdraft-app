@@ -10,3 +10,4 @@ __pycache__/
 /public/puzzles/
 /public/sitemap.xml
 /public/robots.txt
+.cache/

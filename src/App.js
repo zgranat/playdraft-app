@@ -5,6 +5,7 @@ import { loadLiveIndex, liveStatus, lockLabel } from "./liveMeta";
 // The lineup bank is big, so Start/Sit loads only when someone opens it.
 const StartSit = lazy(() => import("./StartSitDraft"));
 const StartSitLive = lazy(() => import("./StartSitLive"));
+const Handoff = lazy(() => import("./Handoff"));
 
 // ============================================================
 // PUZZLE DATA
@@ -2363,7 +2364,7 @@ const buildShare = (puzzle, solvedOnly, wrong, ms, streak, mode, won) => {
 // ============================================================
 // HEADER
 // ============================================================
-function Header({dark,onDark,onStats,onHome,onHow,onScoring,mode,onMode,showModes=true,screen,onStartSit,onFourDowns}) {
+function Header({dark,onDark,onStats,onHome,onHow,onScoring,mode,onMode,showModes=true,screen,onStartSit,onFourDowns,onHandoff}) {
   // No archive on launch day, so offering PRACTICE would just replay the daily.
   const modes = hasPracticeArchive() ? ["daily","practice"] : ["daily"];
   const F="'Barlow Condensed','Arial Narrow',sans-serif";
@@ -2394,12 +2395,12 @@ function Header({dark,onDark,onStats,onHome,onHow,onScoring,mode,onMode,showMode
     </header>
     {/* Games bar: always one tap to home or either game. */}
     <nav aria-label="Games" style={{display:"flex",background:"#16223F",borderBottom:"3px solid #E11D2E",height:"40px"}}>
-      {[["home","HOME",onHome],["startsit","START/SIT",onStartSit],["game","FOUR DOWNS",onFourDowns]].map(([id,label,go])=>{
+      {[["home","HOME",onHome],["startsit","START/SIT",onStartSit],["game","FOUR DOWNS",onFourDowns],["handoff","HANDOFF",onHandoff]].map(([id,label,go])=>{
         const on=screen===id;
         return (
           <button key={id} onClick={go} aria-current={on?"page":undefined}
-            style={{flex:1,background:"none",border:"none",cursor:"pointer",fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"15px",letterSpacing:"0.8px",
-              color:on?"#fff":"#A3B3D9",boxShadow:on?`inset 0 -3px 0 ${id==="startsit"?"#3B82F6":id==="game"?"#F97316":"#fff"}`:"none"}}>
+            style={{flex:1,background:"none",border:"none",cursor:"pointer",fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"14px",letterSpacing:"0.5px",padding:0,whiteSpace:"nowrap",
+              color:on?"#fff":"#A3B3D9",boxShadow:on?`inset 0 -3px 0 ${id==="startsit"?"#3B82F6":id==="game"?"#F97316":id==="handoff"?"#16A34A":"#fff"}`:"none"}}>
             {label}
           </button>
         );
@@ -3193,6 +3194,17 @@ function LineupIcon(){
     </svg>
   );
 }
+// Handoff: today's puzzle finished on this device (see src/Handoff.js).
+const handoffDone=()=>{try{const s=JSON.parse(localStorage.getItem("pd_handoff_v1"))||{};return !!s.done&&s.day===new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(new Date());}catch{return false;}};
+function ChainIcon(){
+  return (
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <circle cx="12" cy="16" r="8" fill="#16A34A"/><circle cx="44" cy="40" r="8" fill="#16A34A"/>
+      <circle cx="30" cy="26" r="6" fill="none" stroke="#fff" strokeWidth="3"/>
+      <path d="M18 19l7 4M35 30l4 5" stroke="#fff" strokeWidth="3" strokeLinecap="round"/>
+    </svg>
+  );
+}
 function GridIcon(){
   // four groups of four: one found
   return (
@@ -3236,7 +3248,7 @@ function LiveBanner({onPlay}) {
   );
 }
 
-function Landing({onPlay,onPlayLineup,onPlayLive,onPlayFeatured,onPractice,dark,mode}) {
+function Landing({onPlay,onPlayLineup,onPlayLive,onPlayHandoff,onPlayFeatured,onPractice,dark,mode}) {
   const isPractice=mode==="practice";
   const fd=loadStats(), streak=liveStreak(fd), fdDone=fd.lastPlayed===new Date().toDateString();
   const ls=loadLineupStats(), lsDone=playedLineupToday();
@@ -3285,7 +3297,7 @@ function Landing({onPlay,onPlayLineup,onPlayLive,onPlayFeatured,onPractice,dark,
     <div style={{background:dark?"#0B0F19":"#EEF1F6",display:"flex",flexDirection:"column",alignItems:"center",padding:"0 16px 24px",minHeight:"calc(100vh - 99px)"}}>
       <div style={{width:"100%",maxWidth:"440px",display:"flex",alignItems:"center",gap:"10px",margin:"14px 0 12px"}}>
         <span style={{fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"15px",letterSpacing:"1px",background:RED,color:"#fff",padding:"3px 10px"}}>{isPractice?"PRACTICE":"TODAY"}</span>
-        <span style={{fontFamily:F,fontWeight:800,fontSize:"15px",letterSpacing:"1px",color:dark?"#A3ACBA":"#4B5563"}}>{day} · TWO NEW GAMES</span>
+        <span style={{fontFamily:F,fontWeight:800,fontSize:"15px",letterSpacing:"1px",color:dark?"#A3ACBA":"#4B5563"}}>{day} · THREE DAILY GAMES</span>
       </div>
 
       {!isPractice&&onPlayLive&&<LiveBanner onPlay={onPlayLive}/>}
@@ -3300,6 +3312,11 @@ function Landing({onPlay,onPlayLineup,onPlayLive,onPlayFeatured,onPractice,dark,
         {head("DAILY NFL PUZZLE","Four Downs","Sixteen players. Four hidden groups. Four downs.",<GridIcon/>)}
         {foot(<>{!isPractice&&streak>0&&chip(`${streak}-DAY STREAK`,true)}{!isPractice&&fdDone&&chip("SOLVED")}</>,
           fdDone&&!isPractice?"SOLVED":"PLAY","#F97316")}
+      </>)}
+
+      {!isPractice&&onPlayHandoff&&tile("#16A34A",onPlayHandoff,"Play Handoff",<>
+        {head("OFF-SEASON DAILY","Handoff","Two players who never shared a locker room. Connect them through teammates.",<ChainIcon/>)}
+        {foot(<>{handoffDone()&&chip("PLAYED")}</>,handoffDone()?"RESULT":"PLAY","#16A34A")}
       </>)}
 
       {!isPractice&&<div style={{width:"100%",maxWidth:"440px"}}><FeaturedBanner dark={dark} onPlay={onPlayFeatured}/></div>}
@@ -3468,11 +3485,11 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
 // Shareable per-game links: playdraft.app/#/four-downs and /#/start-sit.
 // Hash routing needs no server rewrite, so these work today. Each game can be
 // posted separately, and referrers attributed separately.
-const ROUTES={"#/live":"live","#/start-sit":"startsit","#/four-downs":"game","#/locker":"locker","#/how":"howto"};
+const ROUTES={"#/handoff":"handoff","#/live":"live","#/start-sit":"startsit","#/four-downs":"game","#/locker":"locker","#/how":"howto"};
 // Ad platforms sometimes append their own tracking after the link, which lands
 // after the "#" (e.g. #/four-downs?rdt_cid=...). Match on the route alone.
 const routeFor=h=>ROUTES[String(h||"").split(/[?&]/)[0]]||"home";
-const SCREEN_HASH={live:"#/live",startsit:"#/start-sit",game:"#/four-downs",locker:"#/locker",howto:"#/how",home:"#/"};
+const SCREEN_HASH={handoff:"#/handoff",live:"#/live",startsit:"#/start-sit",game:"#/four-downs",locker:"#/locker",howto:"#/how",home:"#/"};
 
 export default function App() {
   // CRITICAL: Inject viewport meta tag for mobile rendering
@@ -3602,12 +3619,14 @@ export default function App() {
       `}</style>
       <Header dark={dark} onDark={()=>setDark(d=>!d)} onStats={()=>openHelp("locker")} onHome={()=>setScreen("home")} onHow={()=>openHelp("howto")} onScoring={()=>openHelp("scoring")} mode={mode} onMode={handleModeChange} showModes={screen==="game"&&mode!=="featured"}
         screen={screen} onStartSit={()=>setScreen("startsit")}
-        onFourDowns={()=>{if(screen==="game")return;if(mode==="featured")setMode("daily");evFourDowns("opened",{mode:mode==="featured"?"daily":mode});setScreen("game");}}/>
-      {screen==="home"&&<Landing onPlay={()=>{if(mode==="featured")setMode("daily");evFourDowns("opened",{mode});setScreen("game");}} onPlayLineup={()=>setScreen("startsit")} onPlayLive={()=>setScreen("live")} onPlayFeatured={playFeatured} onPractice={()=>{handleModeChange("practice");setScreen("game");}} dark={dark} mode={mode==="featured"?"daily":mode}/>}
+        onFourDowns={()=>{if(screen==="game")return;if(mode==="featured")setMode("daily");evFourDowns("opened",{mode:mode==="featured"?"daily":mode});setScreen("game");}}
+        onHandoff={()=>setScreen("handoff")}/>
+      {screen==="home"&&<Landing onPlay={()=>{if(mode==="featured")setMode("daily");evFourDowns("opened",{mode});setScreen("game");}} onPlayLineup={()=>setScreen("startsit")} onPlayLive={()=>setScreen("live")} onPlayHandoff={()=>setScreen("handoff")} onPlayFeatured={playFeatured} onPractice={()=>{handleModeChange("practice");setScreen("game");}} dark={dark} mode={mode==="featured"?"daily":mode}/>}
       {screen==="game"&&<Game key={`${puzzle.id}-${mode}`} puzzle={puzzle} dark={dark} mode={mode} onFinish={handleFinish} onPlayFeatured={playFeatured}/>}
       {screen==="howto"&&<HowTo dark={dark} game={helpFor} onClose={closeHelp} onPlay={g=>{if(g==="startsit")setScreen("startsit");else{setMode("daily");setScreen("game");}}}/>}
       {screen==="scoring"&&<ScoringPage dark={dark} game={helpFor} onClose={closeHelp}/>}
       {screen==="locker"&&<LockerRoom dark={dark} game={helpFor} onClose={closeHelp} onPlay={()=>{setMode("daily");setScreen("game");}} onPlayLineup={()=>setScreen("startsit")}/>}
+      {screen==="handoff"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><Handoff dark={dark} onExit={()=>setScreen("home")}/></Suspense>}
       {screen==="live"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><StartSitLive dark={dark} onExit={()=>setScreen("home")} onClassic={()=>setScreen("startsit")}/></Suspense>}
       {screen==="startsit"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><StartSit dark={dark} onExit={()=>setScreen("home")} mode={playedLineupToday()?"practice":"daily"}/></Suspense>}
       {/* The tutorial explains Four Downs, so it waits until someone opens

@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""
+Build the data for Handoff, PlayDraft's off-season connections game.
+
+    python3 scripts/mine_handoff.py            # refresh players, add puzzles to cover the next 120 days
+    python3 scripts/mine_handoff.py --days 60  # only make sure the next 60 days exist
+
+THE GAME
+Each day names two NFL players who never shared a locker room. Build a chain
+between them, one player at a time. Every link must be real:
+
+  teammates   both were on the active game-day roster for the same team in the
+              same season (practice squad, IR and camp bodies don't count)
+  wild card   once per puzzle, a link may instead be a shared head coach or a
+              shared college
+
+Par is the shortest chain possible with at most one wild card. Fewer links is
+better; three wrong guesses (fumbles) ends the day.
+
+WHAT THIS WRITES
+  public/handoff/players.json   every guessable player, their team-seasons,
+                                college, and each team-season's head coach(es)
+  public/handoff/puzzles.json   date -> puzzle. Existing dates are never
+                                changed, so a day's puzzle is stable once
+                                published; new days are appended.
+
+The game loads both files at runtime (not bundled), so a refresh is a data
+commit and nothing else.
+
+DATA
+nflverse-data releases (free, public): weekly rosters (2002 on), schedules for
+head coaches, season stats for fame, players.csv for colleges and headshots.
+
+Requires: pandas, requests.
+"""
+import argparse, collections, datetime as dt, io, json, random, sys
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+REL = "https://github.com/nflverse/nflverse-data/releases/download/"
+FIRST, CACHE = 2002, Path(".cache/handoff")
+OUT = Path("public/handoff")
+N_OFF, N_DEF = 2200, 900          # guessable pool: best-known offense + defense
+FAMOUS_OFF, FAMOUS_DEF = 170, 25  # who can be a start or end point
+NO_REPEAT_DAYS = 21               # an endpoint doesn't come back for three weeks
+FIX = {"BLT": "BAL", "HST": "HOU", "ARZ": "ARI", "CLV": "CLE", "SL": "STL"}
+
+
+def get(name, url, refresh=False):
+    CACHE.mkdir(parents=True, exist_ok=True)
+    p = CACHE / name
+    if refresh or not p.exists():
+        r = requests.get(url, timeout=120)
+        r.raise_for_status()
+        p.write_bytes(r.content)
+    return pd.read_csv(p, low_memory=False)
+
+
+def load(last_season, refresh):
+    weeks = []
+    for y in range(FIRST, last_season + 1):
+        try:
+            w = get(f"rw{y}.csv", f"{REL}weekly_rosters/roster_weekly_{y}.csv", refresh and y >= last_season - 1)
+        except requests.HTTPError:
+            print(f"no weekly roster for {y}", file=sys.stderr); continue
+        w = w[(w.status == "ACT") & (w.game_type == "REG") & w.gsis_id.notna()]
+        weeks.append(w[["season", "team", "gsis_id"]].drop_duplicates())
+    roster = pd.concat(weeks).drop_duplicates()
+    roster["team"] = roster.team.replace(FIX)
+
+    games = get("games.csv", f"{REL}schedules/games.csv", refresh)
+    games = games[(games.game_type == "REG") & (games.season >= FIRST)]
+    coach = collections.defaultdict(set)
+    for side in ("home", "away"):
+        for s, t, c in games[["season", f"{side}_team", f"{side}_coach"]].dropna().itertuples(index=False):
+            coach[(int(s), FIX.get(t, t))].add(c)
+
+    off = get("off.csv", f"{REL}player_stats/player_stats_season.csv", refresh)
+    off = off[off.season_type == "REG"].groupby("player_id").fantasy_points_ppr.sum()
+    for y in range(2025, last_season + 1):  # the season file stops at 2024; newer years come per season
+        try:
+            n = get(f"off{y}.csv", f"{REL}stats_player/stats_player_reg_{y}.csv", refresh)
+            off = off.add(n.groupby("player_id").fantasy_points_ppr.sum(), fill_value=0)
+        except requests.HTTPError:
+            pass
+    d = get("def.csv", f"{REL}player_stats/player_stats_def_season.csv", refresh)
+    d = d[d.season_type == "REG"].fillna(0)
+    d["score"] = d.def_tackles + 4 * d.def_sacks + 6 * d.def_interceptions + 4 * d.def_fumbles_forced + 2 * d.def_pass_defended
+    deff = d.groupby("player_id").score.sum()
+
+    people = get("players.csv", f"{REL}players/players.csv", refresh).set_index("gsis_id")
+    return roster, coach, off, deff, people
+
+
+def build(roster, coach, off, deff, people, keep=frozenset()):
+    on_roster = set(roster.gsis_id)
+    off_ids = [p for p in off.sort_values(ascending=False).index if p in on_roster and p in people.index][:N_OFF]
+    def_ids = [p for p in deff.sort_values(ascending=False).index if p in on_roster and p in people.index and p not in set(off_ids)][:N_DEF]
+    ids = off_ids + def_ids
+    # Anyone in an already-published puzzle stays in the pool, so a refresh
+    # never breaks a day that someone may be playing or has shared.
+    ids += [p for p in sorted(keep) if p not in set(ids) and p in on_roster and p in people.index]
+    famous = set(off_ids[:FAMOUS_OFF] + def_ids[:FAMOUS_DEF])
+    stints = roster[roster.gsis_id.isin(ids)].groupby("gsis_id").apply(lambda g: sorted(zip(g.team, g.season)))
+    # players.csv lists transfers as "Tennessee; Hutchinson CC; Alabama": any of them counts.
+    schools = lambda v: [x.strip() for x in v.split(";") if x.strip()] if isinstance(v, str) else []
+    colleges = sorted({c for p in ids for c in schools(people.at[p, "college_name"])})
+    cidx = {c: i for i, c in enumerate(colleges)}
+    players, index = [], {}
+    # Stable order: most famous first, so ids in puzzles.json survive refreshes
+    # only by name (see below); the index is rebuilt each run.
+    for p in ids:
+        row = people.loc[p]
+        name = row.display_name
+        shot = row.headshot if isinstance(row.headshot, str) else ""
+        shot = shot.split("/image/", 1)[1] if "/image/" in shot else ""
+        st = [f"{t}{s % 100:02d}" for t, s in stints[p]]
+        index[p] = len(players)
+        players.append({"id": p, "n": name, "p": row.position if isinstance(row.position, str) else "",
+                        "c": [cidx[c] for c in schools(row.college_name)], "s": st, "h": shot, "f": 1 if p in famous else 0})
+    teams = {f"{t}{s % 100:02d}": sorted(c) for (s, t), c in coach.items()}
+    return {"since": FIRST, "colleges": colleges, "coaches": teams, "players": players}, index
+
+
+class Graph:
+    def __init__(self, data):
+        P = data["players"]
+        self.P = P
+        self.by_ts = collections.defaultdict(list)
+        self.by_coach = collections.defaultdict(set)
+        self.by_col = collections.defaultdict(list)
+        self.coaches = []
+        for i, p in enumerate(P):
+            cs = set()
+            for ts in p["s"]:
+                self.by_ts[ts].append(i)
+                cs.update(data["coaches"].get(ts, []))
+            self.coaches.append(cs)
+            for c in cs:
+                self.by_coach[c].add(i)
+            for c in p["c"]:
+                self.by_col[c].append(i)
+        self.mates = [set(j for ts in p["s"] for j in self.by_ts[ts]) - {i} for i, p in enumerate(P)]
+
+    def wild_ok(self, a, b):
+        """True when a and b share a head coach or a college."""
+        return bool(self.coaches[a] & self.coaches[b]) or bool(set(self.P[a]["c"]) & set(self.P[b]["c"]))
+
+    def bfs(self, a):
+        dist, cnt, prev = {a: 0}, {a: 1}, {}
+        q = collections.deque([a])
+        while q:
+            u = q.popleft()
+            for v in self.mates[u]:
+                if v not in dist:
+                    dist[v] = dist[u] + 1; cnt[v] = cnt[u]; prev[v] = u; q.append(v)
+                elif dist[v] == dist[u] + 1:
+                    cnt[v] += cnt[u]
+        return dist, cnt, prev
+
+    def groups(self):
+        for c, ps in self.by_coach.items():
+            yield ps
+        for c, ps in self.by_col.items():
+            yield ps
+
+    def solve(self, a, b):
+        """Shortest chain a..b with at most one wild-card link (shared coach or
+        college). Teammate BFS from both ends; a wild link joins any player u
+        to any v in the same coach or college group, so the best chain using it
+        is min over groups of (nearest-to-a in group) + 1 + (nearest-to-b).
+        Returns (links, routes, path, uses_wild); routes is a difficulty
+        estimate (wild routes through two groups can be counted twice)."""
+        dA, cA, pA = self.bfs(a)
+        dB, cB, pB = self.bfs(b)
+        best = dA.get(b, 99)
+        routes = cA.get(b, 0)
+        pick = None
+        wild_best, wild_routes = 99, 0
+        for ps in self.groups():
+            ia = [u for u in ps if u in dA]
+            ib = [v for v in ps if v in dB]
+            if not ia or not ib:
+                continue
+            ma = min(dA[u] for u in ia); mb = min(dB[v] for v in ib)
+            L = ma + mb + 1
+            if L > wild_best:
+                continue
+            ua = [u for u in ia if dA[u] == ma]; vb = [v for v in ib if dB[v] == mb]
+            n = sum(cA[u] for u in ua) * sum(cB[v] for v in vb)
+            if L < wild_best:
+                wild_best, wild_routes, pick = L, n, (ua[0], vb[0])
+            else:
+                wild_routes += n
+        if best == 99 and wild_best == 99:
+            return None
+        if wild_best < best:
+            u, v = pick
+            left = [u]
+            while left[-1] != a:
+                left.append(pA[left[-1]])
+            right = [v]
+            while right[-1] != b:
+                right.append(pB[right[-1]])
+            return wild_best, wild_routes, left[::-1] + right, True
+        if wild_best == best:
+            routes += wild_routes
+        path = [b]
+        while path[-1] != a:
+            path.append(pA[path[-1]])
+        return best, routes, path[::-1], False
+
+
+def era(p):
+    ys = [int(s[-2:]) for s in p["s"]]
+    return (min(ys) + max(ys)) / 2
+
+
+# Monday easy, Sunday hard. With this pool almost any two well-known players
+# are two links apart (one shared teammate), so difficulty comes from how many
+# shortest routes exist: Monday's pair shares a crowd of teammates, Saturday's
+# share one or two. Each rule: (par range, min routes, max routes, min era gap).
+DAY_RULES = {
+    0: ((2, 2), 15, 10**9, 0), 1: ((2, 2), 9, 30, 0), 2: ((2, 2), 6, 15, 2),
+    3: ((2, 2), 4, 9, 3), 4: ((2, 2), 3, 6, 4), 5: ((2, 2), 1, 3, 4), 6: ((2, 3), 1, 4, 6),
+}
+
+
+def make_puzzle(g, famous, rng, date, recent):
+    par_rng, lo, hi, gap = DAY_RULES[date.weekday()]
+    for _ in range(4000):
+        a, b = rng.sample(famous, 2)
+        if a in recent or b in recent or b in g.mates[a] or g.wild_ok(a, b):
+            continue
+        if abs(era(g.P[a]) - era(g.P[b])) < gap:
+            continue
+        r = g.solve(a, b)
+        if not r:
+            continue
+        links, routes, path, wild = r
+        if wild and date.weekday() < 4:   # early in the week the teammate route alone makes par
+            continue
+        if links == 2 and not wild:       # show the best-known shared teammate as the answer
+            path = [a, min(g.mates[a] & g.mates[b]), b]
+        if par_rng[0] <= links <= par_rng[1] and lo <= routes <= hi:
+            return {"a": g.P[a]["id"], "b": g.P[b]["id"], "par": links, "routes": min(routes, 999),
+                    "route": [g.P[i]["id"] for i in path], "wild": wild}
+    raise SystemExit(f"no puzzle found for {date}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--days", type=int, default=120)
+    ap.add_argument("--start", default=None, help="first date to fill (YYYY-MM-DD), default today ET")
+    ap.add_argument("--refresh", action="store_true", help="re-download this season's files")
+    args = ap.parse_args()
+
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=-5))).date()
+    season = today.year if today.month >= 9 else today.year - 1
+    pfile = OUT / "puzzles.json"
+    puzzles = json.loads(pfile.read_text()) if pfile.exists() else {}
+    keep = {x for pz in puzzles.values() for x in pz["route"]}
+    data, index = build(*load(season, args.refresh), keep=keep)
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "players.json").write_text(json.dumps(data, separators=(",", ":")))
+
+    g = Graph(data)
+    famous = [i for i, p in enumerate(data["players"]) if p["f"]]
+    # A published puzzle must stay solvable as the pool shifts: drop any whose
+    # players fell out of the pool (only possible for days not yet played).
+    start = dt.date.fromisoformat(args.start) if args.start else today
+    for d in list(puzzles):
+        pz = puzzles[d]
+        if dt.date.fromisoformat(d) >= start and not all(x in index for x in pz["route"]):
+            del puzzles[d]
+    added = 0
+    for k in range(args.days):
+        date = start + dt.timedelta(days=k)
+        key = date.isoformat()
+        if key in puzzles:
+            continue
+        recent = set()
+        for j in range(1, NO_REPEAT_DAYS + 1):
+            old = puzzles.get((date - dt.timedelta(days=j)).isoformat())
+            if old:
+                recent |= {index.get(old["a"]), index.get(old["b"])}
+        rng = random.Random(f"handoff-{key}")
+        puzzles[key] = make_puzzle(g, famous, rng, date, recent)
+        added += 1
+    puzzles = dict(sorted(puzzles.items()))
+    pfile.write_text(json.dumps(puzzles, indent=0, separators=(",", ":")) + "\n")
+    print(f"{len(data['players'])} players, {len(famous)} famous; {added} puzzles added, {len(puzzles)} total")
+    for key in list(puzzles)[-3:] if added else []:
+        pz = puzzles[key]
+        names = " > ".join(data["players"][index[x]]["n"] for x in pz["route"])
+        print(f"  {key}: par {pz['par']}, {pz['routes']} routes{', wild card' if pz['wild'] else ''}: {names}")
+
+
+if __name__ == "__main__":
+    main()
