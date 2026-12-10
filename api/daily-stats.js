@@ -89,7 +89,8 @@ export default async function handler(req, res) {
     // ---- Per-day set counts for every event type, over the week ----
     const TYPES = ['fd_open', 'start', 'win', 'loss', 'share',
       'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share',
-      'lineup_challenge', 'lineup_subscribe', 'live_open', 'live_pick', 'live_result', 'live_share'];
+      'lineup_challenge', 'lineup_subscribe', 'live_open', 'live_pick', 'live_result', 'live_share',
+      'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -116,11 +117,11 @@ export default async function handler(req, res) {
 
     // Visitors who never opened either game yesterday. Sets are tiny at this
     // traffic level, so pulling members is cheaper than another key scheme.
-    const [vMembers, fdMembers, ssMembers, subCount] = await pipe([
+    const [vMembers, fdMembers, ssMembers, subCount, hoMembers] = await pipe([
       ['SMEMBERS', `visitors:${yesterday}`], ['SMEMBERS', `evt:fd_open:${yesterday}`],
-      ['SMEMBERS', `evt:lineup_open:${yesterday}`], ['HLEN', 'subscribers'],
+      ['SMEMBERS', `evt:lineup_open:${yesterday}`], ['HLEN', 'subscribers'], ['SMEMBERS', `evt:handoff_open:${yesterday}`],
     ]);
-    const openers = new Set([...(fdMembers || []), ...(ssMembers || [])]);
+    const openers = new Set([...(fdMembers || []), ...(ssMembers || []), ...(hoMembers || [])]);
     const bounced = (vMembers || []).filter(id => !openers.has(id)).length;
 
     const sum = (f) => days.reduce((a, x) => a + f(x), 0);
@@ -143,18 +144,20 @@ export default async function handler(req, res) {
       fd: { opened: e.fd_open, played: e.start, finished: e.win + e.loss, won: e.win, shared: e.share },
       ss: { opened: e.lineup_open, played: e.lineup_start, finished: e.lineup_win + e.lineup_loss + e.lineup_push,
         won: e.lineup_win, shared: e.lineup_share, challenges: e.lineup_challenge, subs: e.lineup_subscribe },
+      ho: { opened: e.handoff_open, played: e.handoff_start, finished: e.handoff_win + e.handoff_loss, won: e.handoff_win,
+        par: e.handoff_par, shared: e.handoff_share },
     });
     const gy = games(y.ev);
     const gw = games(wk.ev);
-    const yFinished = gy.fd.finished + gy.ss.finished;
-    const yShared = gy.fd.shared + gy.ss.shared;
-    const wFinished = gw.fd.finished + gw.ss.finished;
-    const wShared = gw.fd.shared + gw.ss.shared;
+    const yFinished = gy.fd.finished + gy.ss.finished + gy.ho.finished;
+    const yShared = gy.fd.shared + gy.ss.shared + gy.ho.shared;
+    const wFinished = gw.fd.finished + gw.ss.finished + gw.ho.finished;
+    const wShared = gw.fd.shared + gw.ss.shared + gw.ho.shared;
 
     // Players who arrived through a shared challenge link (utm_source=share,
     // from 2026-10-30 on) and what they did.
     const fromShareNew = srcNew.share || 0;
-    const fromShareFin = (srcFin['startsit|share'] || 0) + (srcFin['fourdowns|share'] || 0);
+    const fromShareFin = (srcFin['startsit|share'] || 0) + (srcFin['fourdowns|share'] || 0) + (srcFin['handoff|share'] || 0);
 
     // ---- Weekly review (Mondays, or ?weekly=1) ----
     const yDow = new Date(`${yesterday}T12:00:00Z`).getUTCDay(); // 0 = Sunday
@@ -205,13 +208,14 @@ export default async function handler(req, res) {
 
     // ---- Sources, last 7 days ----
     const sources = {};
-    const bump = (s, f, n) => { sources[s] = sources[s] || { new: 0, back: 0, fd: 0, ss: 0 }; sources[s][f] += n; };
+    const bump = (s, f, n) => { sources[s] = sources[s] || { new: 0, back: 0, fd: 0, ss: 0, ho: 0 }; sources[s][f] += n; };
     Object.entries(srcNew).forEach(([s, v]) => bump(s, 'new', v));
     Object.entries(srcRet).forEach(([s, v]) => bump(s, 'back', v));
     Object.entries(srcFin).forEach(([k, v]) => {
       const [g, ...rest] = k.split('|');
       if (g === 'fourdowns') bump(rest.join('|') || 'unknown', 'fd', v);
       if (g === 'startsit') bump(rest.join('|') || 'unknown', 'ss', v);
+      if (g === 'handoff') bump(rest.join('|') || 'unknown', 'ho', v);
     });
     const sourceRows = Object.entries(sources).sort((a, b) => (b[1].new + b[1].back) - (a[1].new + a[1].back)).slice(0, 10);
 
@@ -222,9 +226,9 @@ export default async function handler(req, res) {
     const dim = 'color:#999;font-weight:normal;';
     const h3 = (t, sub) => `<h3 style="${F}margin:22px 0 2px;font-size:16px;">${t}</h3>${sub ? `<p style="${F}color:#888;margin:0 0 6px;font-size:12px;">${sub}</p>` : ''}`;
     const table = (rows) => `<table style="width:100%;border-collapse:collapse;border:1px solid #eee;">${rows}</table>`;
-    const tr3 = (label, a, b, c = '') => `<tr><td style="${td}color:#555;">${label}</td><td style="${num}">${a}</td><td style="${num}">${b}</td><td style="${num}">${c}</td></tr>`;
+    const tr3 = (label, a, b, h, c = '') => `<tr><td style="${td}color:#555;">${label}</td><td style="${num}">${a}</td><td style="${num}">${b}</td><td style="${num}">${h}</td><td style="${num}">${c}</td></tr>`;
     const tr2 = (label, v, sub = '') => `<tr><td style="${td}color:#555;">${label}</td><td style="${num}">${v}${sub ? ` <span style="${dim}">${sub}</span>` : ''}</td></tr>`;
-    const head3 = `<tr><td style="${td}"></td><td style="${td}text-align:right;color:#888;">Four Downs</td><td style="${td}text-align:right;color:#888;">Start/Sit</td><td style="${td}text-align:right;color:#888;">Total</td></tr>`;
+    const head3 = `<tr><td style="${td}"></td><td style="${td}text-align:right;color:#888;">Four Downs</td><td style="${td}text-align:right;color:#888;">Start/Sit</td><td style="${td}text-align:right;color:#888;">Handoff</td><td style="${td}text-align:right;color:#888;">Total</td></tr>`;
 
     const yesterdayHtml = `
       ${h3(`Yesterday · ${yesterday}`)}
@@ -233,11 +237,11 @@ export default async function handler(req, res) {
         ${tr2('Never opened a game', bounced, show(pct(bounced, y.visitors), '% of visitors'))}`)}
       <div style="height:8px"></div>
       ${table(`${head3}
-        ${tr3('Opened', gy.fd.opened, gy.ss.opened, gy.fd.opened + gy.ss.opened)}
-        ${tr3('Finished', gy.fd.finished, gy.ss.finished, yFinished)}
-        ${tr3('Won', `${gy.fd.won} <span style="${dim}">solved</span>`, `${gy.ss.won} <span style="${dim}">beat House</span>`, '')}
-        ${tr3('Shared', gy.fd.shared, gy.ss.shared, yShared)}
-        ${tr3('Challenge links opened', '', gy.ss.challenges, '')}`)}`;
+        ${tr3('Opened', gy.fd.opened, gy.ss.opened, gy.ho.opened, gy.fd.opened + gy.ss.opened + gy.ho.opened)}
+        ${tr3('Finished', gy.fd.finished, gy.ss.finished, gy.ho.finished, yFinished)}
+        ${tr3('Won', `${gy.fd.won} <span style="${dim}">solved</span>`, `${gy.ss.won} <span style="${dim}">beat House</span>`, `${gy.ho.won} <span style="${dim}">${gy.ho.par} at par</span>`, '')}
+        ${tr3('Shared', gy.fd.shared, gy.ss.shared, gy.ho.shared, yShared)}
+        ${tr3('Challenge links opened', '', gy.ss.challenges, '', '')}`)}`;
 
     const viaTxt = Object.entries(via).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
     const loopHtml = `
@@ -265,23 +269,24 @@ export default async function handler(req, res) {
     const detailHtml = `
       ${h3('Games · last 7 days')}
       ${table(`${head3}
-        ${tr3('Opened', gw.fd.opened, gw.ss.opened, gw.fd.opened + gw.ss.opened)}
-        ${tr3('Started', gw.fd.played, gw.ss.played, gw.fd.played + gw.ss.played)}
-        ${tr3('Finished', gw.fd.finished, gw.ss.finished, wFinished)}
-        ${tr3('Won', gw.fd.won, gw.ss.won, '')}`)}
+        ${tr3('Opened', gw.fd.opened, gw.ss.opened, gw.ho.opened, gw.fd.opened + gw.ss.opened + gw.ho.opened)}
+        ${tr3('Started', gw.fd.played, gw.ss.played, gw.ho.played, gw.fd.played + gw.ss.played + gw.ho.played)}
+        ${tr3('Finished', gw.fd.finished, gw.ss.finished, gw.ho.finished, wFinished)}
+        ${tr3('Won', gw.fd.won, gw.ss.won, gw.ho.won, '')}`)}
       <p style="${F}color:#555;font-size:13px;line-height:1.5;margin:8px 0 0;">
         <b>Start/Sit:</b> ${ls.players || 0} scored games, avg ${show(ssCalls)}/6 right calls.
         Took the underdog ${show(avg(ls.fades || 0, ls.players || 0))} times a game and was right ${show(pct(ls.fadeHits || 0, ls.fades || 0), '%')} of the time.<br>
         <b>Four Downs:</b> solve rate ${show(pct(gw.fd.won, gw.fd.finished), '%')},
-        ${show(avg(wk.wrongSum, gw.fd.finished))} wrong guesses per game, ${show(pct(wk.clean, gw.fd.won), '%')} clean.
+        ${show(avg(wk.wrongSum, gw.fd.finished))} wrong guesses per game, ${show(pct(wk.clean, gw.fd.won), '%')} clean.<br>
+        <b>Handoff:</b> solve rate ${show(pct(gw.ho.won, gw.ho.finished), '%')}, ${show(pct(gw.ho.par, gw.ho.won), '%')} of solves at par.
         ${featured ? `<br><b>Featured ${featured.id}:</b> ${featured.started} started, ${featured.finished} finished, ${featured.won} solved, ${featured.shared} shared${featured.idSource === 'fallback' ? ' <i>(no window for this date, showing the latest)</i>' : ''}.` : ''}
       </p>`;
 
     const sourcesHtml = `
       ${h3('Where players came from · last 7 days', 'First-touch source: utm_source/utm_content, else referrer, else direct. x/history = vault posts, share = friend challenge links.')}
       ${sourceRows.length ? table(`
-        <tr><td style="${td}color:#888;">Source</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Back</td><td style="${td}text-align:right;color:#888;">FD fin.</td><td style="${td}text-align:right;color:#888;">S/S fin.</td></tr>
-        ${sourceRows.map(([s, v]) => `<tr><td style="${td}">${s}</td><td style="${num}">${v.new}</td><td style="${num}">${v.back}</td><td style="${num}">${v.fd}</td><td style="${num}">${v.ss}</td></tr>`).join('')}`)
+        <tr><td style="${td}color:#888;">Source</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Back</td><td style="${td}text-align:right;color:#888;">FD fin.</td><td style="${td}text-align:right;color:#888;">S/S fin.</td><td style="${td}text-align:right;color:#888;">HO fin.</td></tr>
+        ${sourceRows.map(([s, v]) => `<tr><td style="${td}">${s}</td><td style="${num}">${v.new}</td><td style="${num}">${v.back}</td><td style="${num}">${v.fd}</td><td style="${num}">${v.ss}</td><td style="${num}">${v.ho}</td></tr>`).join('')}`)
         : `<p style="${F}color:#888;font-size:13px;">No source data.</p>`}
       <p style="${F}color:#888;font-size:12px;margin-top:6px;">7-day visitors: ${wk.visitors} (${wk.newV} new).</p>`;
 
@@ -289,8 +294,8 @@ export default async function handler(req, res) {
     let weeklySubject = '';
     if (prev) {
       const gp = games(prev.ev);
-      const pFinished = gp.fd.finished + gp.ss.finished;
-      const pShared = gp.fd.shared + gp.ss.shared;
+      const pFinished = gp.fd.finished + gp.ss.finished + gp.ho.finished;
+      const pShared = gp.fd.shared + gp.ss.shared + gp.ho.shared;
       const delta = (a, b) => (b > 0 ? `${a >= b ? '+' : ''}${Math.round(((a - b) / b) * 100)}%` : (a > 0 ? 'new' : 'flat'));
       const trW = (label, a, b) => `<tr><td style="${td}color:#555;">${label}</td><td style="${num}">${a}</td><td style="${num}color:#888;font-weight:normal;">${b}</td><td style="${num}color:#888;font-weight:normal;">${delta(a, b)}</td></tr>`;
       // Flags: only things worth a human's attention. No flag = nothing changed.
@@ -315,11 +320,14 @@ export default async function handler(req, res) {
         ${trW('Start/Sit shared', gw.ss.shared, gp.ss.shared)}
         ${trW('Four Downs opened', gw.fd.opened, gp.fd.opened)}
         ${trW('Four Downs finished', gw.fd.finished, gp.fd.finished)}
-        ${trW('Four Downs shared', gw.fd.shared, gp.fd.shared)}`)}
+        ${trW('Four Downs shared', gw.fd.shared, gp.fd.shared)}
+        ${trW('Handoff opened', gw.ho.opened, gp.ho.opened)}
+        ${trW('Handoff finished', gw.ho.finished, gp.ho.finished)}
+        ${trW('Handoff shared', gw.ho.shared, gp.ho.shared)}`)}
       <p style="${F}color:#111;font-size:14px;line-height:1.5;margin:10px 0 0;">${flags.length
         ? `<b>Worth a look:</b><br>${flags.map(f => `· ${f}`).join('<br>')}`
         : '<b>Nothing changed that needs you.</b> 3-day return ' + show(rr, '%') + ', ' + (Number(subCount) || 0) + ' reminder subscriber' + ((Number(subCount) || 0) === 1 ? '' : 's') + '.'}</p>`;
-      weeklySubject = `PlayDraft week of ${week[6]}: ${wk.visitors} visitors (${delta(wk.visitors, prev.visitors)}) · Start/Sit ${gw.ss.finished} finished · Four Downs ${gw.fd.finished} finished · ${wShared} shared${flags.length ? ` · ${flags.length} to look at` : ''}`;
+      weeklySubject = `PlayDraft week of ${week[6]}: ${wk.visitors} visitors (${delta(wk.visitors, prev.visitors)}) · Start/Sit ${gw.ss.finished} finished · Four Downs ${gw.fd.finished} finished · Handoff ${gw.ho.finished} finished · ${wShared} shared${flags.length ? ` · ${flags.length} to look at` : ''}`;
     }
 
     // Growth alert: the inbox should only shout when something is actually

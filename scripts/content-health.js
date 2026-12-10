@@ -107,6 +107,45 @@ for (let i = 29; i < PUZZLES.length; i++) {
   if (rep.length) problems.push(`R${PUZZLES[i - 1].id} -> R${PUZZLES[i].id} repeat a player on consecutive days: ${rep.join(", ")}.`);
 }
 
+// 5. Handoff (off-season connections game). Puzzles are dated and live in
+// public/handoff/; the handoff-puzzles workflow refills them weekly. Every
+// par route must be real: consecutive teammates, at most one wild card
+// (shared head coach or college), and its length must equal par.
+try {
+  const H = JSON.parse(fs.readFileSync(path.join(root, "public/handoff/players.json"), "utf8"));
+  const HP = JSON.parse(fs.readFileSync(path.join(root, "public/handoff/puzzles.json"), "utf8"));
+  const byId = new Map(H.players.map(p => [p.id, p]));
+  const coaches = p => new Set(p.s.flatMap(s => H.coaches[s] || []));
+  const link = (a, b) => {
+    const sb = new Set(b.s);
+    if (a.s.some(s => sb.has(s))) return "team";
+    const cb = coaches(b);
+    if ([...coaches(a)].some(c => cb.has(c))) return "wild";
+    if (a.c.some(c => b.c.includes(c))) return "wild";
+    return null;
+  };
+  let bad = 0;
+  for (const [d, pz] of Object.entries(HP)) {
+    const r = pz.route.map(id => byId.get(id));
+    if (r.some(x => !x) || !byId.get(pz.a) || !byId.get(pz.b)) { problems.push(`Handoff ${d}: a player is missing from players.json.`); bad++; continue; }
+    if (pz.route[0] !== pz.a || pz.route[pz.route.length - 1] !== pz.b) { problems.push(`Handoff ${d}: route does not run from a to b.`); bad++; }
+    if (pz.route.length - 1 !== pz.par) { problems.push(`Handoff ${d}: route has ${pz.route.length - 1} links but par is ${pz.par}.`); bad++; }
+    if (link(byId.get(pz.a), byId.get(pz.b))) { problems.push(`Handoff ${d}: the two ends are already linked.`); bad++; }
+    const kinds = r.slice(1).map((p, i) => link(r[i], p));
+    if (kinds.includes(null)) { problems.push(`Handoff ${d}: route has a broken link.`); bad++; }
+    if (kinds.filter(k => k === "wild").length > 1) { problems.push(`Handoff ${d}: route needs more than one wild card.`); bad++; }
+  }
+  const days = Object.keys(HP).sort();
+  const hLast = days[days.length - 1];
+  const hLeft = hLast ? Math.round((utc(hLast) - utc(today)) / dayMs) : -1;
+  if (structureOnly) { /* skipped */ }
+  else if (!HP[today]) problems.push(`Handoff has no puzzle for ${today}; the game is replaying ${days.filter(k => k <= today).pop() || "nothing"}. Run the "Handoff puzzles" workflow.`);
+  else if (hLeft < Math.max(minDays, 14)) problems.push(`Handoff has only ${hLeft} day(s) of puzzles left (last ${hLast}). Run the "Handoff puzzles" workflow.`);
+  else notes.push(`Handoff: ${days.length} puzzles, ${H.players.length} players, through ${hLast} (${hLeft} days left)${bad ? "" : ", every par route checks out"}.`);
+} catch (e) {
+  problems.push(`Handoff data could not be read: ${String(e.message || e).slice(0, 200)}`);
+}
+
 const ok = problems.length === 0;
 console.log(`## PlayDraft content health, ${today}\n`);
 console.log(ok ? "All checks pass.\n" : "**Needs attention:**\n\n" + problems.map(p => `- ${p}`).join("\n") + "\n");

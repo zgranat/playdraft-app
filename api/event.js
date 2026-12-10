@@ -11,11 +11,14 @@ const FEATURED_TYPES = new Set(['featured_start', 'featured_win', 'featured_loss
 // like the daily Four Downs events.
 const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share', 'lineup_challenge', 'lineup_subscribe',
   // Start/Sit LIVE (this week's real calls): opened, locked picks, saw results, shared.
-  'live_open', 'live_pick', 'live_result', 'live_share']);
+  'live_open', 'live_pick', 'live_result', 'live_share',
+  // Handoff (off-season connections game): opened, first guess, finished, finished at par, shared.
+  'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share']);
 const ALLOWED = new Set([...DAILY_TYPES, ...FEATURED_TYPES, ...COMPARE_TYPES]);
 // Finishing a game, per game. Credited to the player's first-touch source so
 // an ad variant can be judged on finished games, not clicks.
-const FINISH_GAME = { win: 'fourdowns', loss: 'fourdowns', lineup_win: 'startsit', lineup_loss: 'startsit', lineup_push: 'startsit' };
+const FINISH_GAME = { win: 'fourdowns', loss: 'fourdowns', lineup_win: 'startsit', lineup_loss: 'startsit', lineup_push: 'startsit',
+  handoff_win: 'handoff', handoff_loss: 'handoff' };
 const cleanSrc = s => String(s || 'unknown').toLowerCase().replace(/[^a-z0-9._/-]/g, '').slice(0, 60) || 'unknown';
 
 export default async function handler(req, res) {
