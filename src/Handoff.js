@@ -134,7 +134,10 @@ function Shell({ C, children }) {
 
 function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   const saved = load();
-  const fresh = saved.day === puzzle.key ? saved : null;
+  // A saved board only belongs to this exact pair: if a day's puzzle is ever
+  // replaced, players start it fresh instead of seeing the old chain.
+  const pid = `${puzzle.a}|${puzzle.b}`;
+  const fresh = saved.day === puzzle.key && saved.pid === pid ? saved : null;
   // chain: ids from A (exclusive) onward; plays: what each guess did, for the share grid
   const [chain, setChain] = useState(fresh ? fresh.chain : []);
   const [plays, setPlays] = useState(fresh ? fresh.plays : []);
@@ -157,8 +160,8 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   useEffect(() => {
     const s = load();
     const stats = s.stats || { played: 0, won: 0, par: 0, streak: 0, best: 0, last: null };
-    save({ ...s, seen: true, day: puzzle.key, chain, plays, fumbles, done, stats });
-  }, [chain, plays, fumbles, done, puzzle.key]);
+    save({ ...s, seen: true, day: puzzle.key, pid, chain, plays, fumbles, done, stats });
+  }, [chain, plays, fumbles, done, puzzle.key, pid]);
 
   const flash = (msg, bad) => { setToast({ msg, bad }); setTimeout(() => setToast(null), 2600); };
 
@@ -167,7 +170,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
     setHowOpen(false);
     const s = load();
     const st = s.stats || { played: 0, won: 0, par: 0, streak: 0, best: 0, last: null };
-    if (st.last !== puzzle.key) {
+    if (st.last !== puzzle.key || st.lastPid !== pid) {
       st.played += 1;
       if (result === "won") {
         st.won += 1;
@@ -178,6 +181,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
         st.best = Math.max(st.best, st.streak);
       } else st.streak = 0;
       st.last = puzzle.key;
+      st.lastPid = pid;
       save({ ...s, stats: st });
     }
     ev(result === "won" ? "win" : "loss", { links: nLinks, par: puzzle.par });
@@ -255,6 +259,8 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   };
 
   const answer = puzzle.route.map(id => byId.get(id)).filter(Boolean);
+  // Other well-known players who also make par (the generator lists them best-known first).
+  const alsoPar = (puzzle.alts || []).filter(id => id !== puzzle.route[1]).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
   const stats = (load().stats) || {};
   const v = done ? verdict(totalLinks, puzzle.par, done === "won") : null;
 
@@ -358,7 +364,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
             {copied ? "COPIED!" : "SHARE"}
           </button>
           <div style={{ marginTop: "16px", textAlign: "left" }}>
-            <div style={label}>THE PAR ROUTE · {puzzle.routes > 1 ? `${puzzle.routes} routes make par` : "the only route at par"}</div>
+            <div style={label}>THE PAR ROUTE</div>
             <div style={{ marginTop: "6px", fontSize: "15px", fontWeight: 600 }}>
               {answer.map((p, i) => <span key={p.id}>{i > 0 && <span style={{ color: C.dim }}> ➜ </span>}{p.n}</span>)}
             </div>
@@ -366,6 +372,11 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
               const l = linker(answer[i], p);
               return l ? <div key={p.id} style={{ fontSize: "13px", color: C.muted, marginTop: "2px" }}>{answer[i].n} ➜ {p.n}: {l.kind === "team" ? l.label : `🃏 ${l.label}`}</div> : null;
             })}
+            {alsoPar.length > 0 && (
+              <div style={{ fontSize: "13px", color: C.muted, marginTop: "8px" }}>
+                <b style={{ color: C.fg }}>Also par:</b> {alsoPar.map(p => p.n).join(", ")}
+              </div>
+            )}
           </div>
           <div style={{ display: "flex", justifyContent: "space-around", marginTop: "16px", borderTop: `1px solid ${C.line}`, paddingTop: "12px" }}>
             {[["PLAYED", stats.played || 0], ["SOLVED", stats.won || 0], ["AT PAR", stats.par || 0], ["STREAK", stats.streak || 0]].map(([k, n]) => (
