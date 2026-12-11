@@ -43,8 +43,12 @@ REL = "https://github.com/nflverse/nflverse-data/releases/download/"
 FIRST, CACHE = 2002, Path(".cache/handoff")
 OUT = Path("public/handoff")
 N_OFF, N_DEF = 2200, 900          # guessable pool: best-known offense + defense
-FAMOUS_OFF, FAMOUS_DEF = 170, 25  # who can be a start or end point
-KNOWN_OFF, KNOWN_DEF = 320, 70    # who counts as a recognizable link in the middle
+FAMOUS_OFF, FAMOUS_DEF = 110, 15  # who can be a start or end point
+KNOWN_OFF, KNOWN_DEF = 220, 45    # who counts as a recognizable link in the middle
+# Fame is career production faded by how long ago a player last suited up:
+# full weight if he played in the last RECENT seasons, then FADE per year.
+# A casual fan knows Jalen Hurts and Tom Brady, not a 2005 Jaguars receiver.
+RECENT, FADE = 5, 0.8
 NO_REPEAT_DAYS = 21               # an endpoint doesn't come back for three weeks
 FIX = {"BLT": "BAL", "HST": "HOU", "ARZ": "ARI", "CLV": "CLE", "SL": "STL"}
 
@@ -88,7 +92,7 @@ def load(last_season, refresh):
             pass
     d = get("def.csv", f"{REL}player_stats/player_stats_def_season.csv", refresh)
     d = d[d.season_type == "REG"].fillna(0)
-    d["score"] = d.def_tackles + 4 * d.def_sacks + 6 * d.def_interceptions + 4 * d.def_fumbles_forced + 2 * d.def_pass_defended
+    d["score"] = 0.5 * d.def_tackles + 8 * d.def_sacks + 8 * d.def_interceptions + 4 * d.def_fumbles_forced + 2 * d.def_pass_defended
     deff = d.groupby("player_id").score.sum()
 
     people = get("players.csv", f"{REL}players/players.csv", refresh).set_index("gsis_id")
@@ -103,11 +107,16 @@ def build(roster, coach, off, deff, people, keep=frozenset()):
     # Anyone in an already-published puzzle stays in the pool, so a refresh
     # never breaks a day that someone may be playing or has shared.
     ids += [p for p in sorted(keep) if p not in set(ids) and p in on_roster and p in people.index]
-    famous = set(off_ids[:FAMOUS_OFF] + def_ids[:FAMOUS_DEF])
+    last = roster.groupby("gsis_id").season.max()
+    now = int(roster.season.max())
+    spot = lambda score, p: score * FADE ** max(0, now - RECENT - int(last.get(p, FIRST)))
+    off_spot = sorted(off_ids, key=lambda p: -spot(off[p], p))
+    def_spot = sorted(def_ids, key=lambda p: -spot(deff[p], p))
+    famous = set(off_spot[:FAMOUS_OFF] + def_spot[:FAMOUS_DEF])
     # One fame scale for both sides: an offensive rank, or a defensive rank
     # stretched to the same length. Lower is better known.
-    rank = {p: i for i, p in enumerate(off_ids)}
-    rank.update({p: round(i * KNOWN_OFF / KNOWN_DEF) for i, p in enumerate(def_ids)})
+    rank = {p: i for i, p in enumerate(off_spot)}
+    rank.update({p: round(i * KNOWN_OFF / KNOWN_DEF) for i, p in enumerate(def_spot)})
     stints = roster[roster.gsis_id.isin(ids)].groupby("gsis_id").apply(lambda g: sorted(zip(g.team, g.season)))
     # players.csv lists transfers as "Tennessee; Hutchinson CC; Alabama": any of them counts.
     schools = lambda v: [x.strip() for x in v.split(";") if x.strip()] if isinstance(v, str) else []
