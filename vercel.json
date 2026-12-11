@@ -31,6 +31,10 @@
       "destination": "/v.html"
     },
     {
+      "source": "/h/:n",
+      "destination": "/h.html"
+    },
+    {
       "source": "/c/:n",
       "destination": "/api/challenge?n=:n"
     },

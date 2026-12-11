@@ -1,7 +1,8 @@
 // Daily Threads post (Vercel cron, 10am ET). No one posts by hand.
 //
-// Alternates games by day: even days tease today's Four Downs (the 16 names,
-// never the answers), odd days tease today's Start/Sit week. Links carry
+// Rotates games by day: Four Downs (the 16 names, never the answers), then
+// Start/Sit (today's week), then Handoff (today's two players and par, with
+// its card image, which Instagram also gets). Links carry
 // utm_source=threads so the stats email credits the traffic.
 //
 // Off until THREADS_ACCESS_TOKEN is set in Vercel. Token handling is
@@ -30,7 +31,7 @@ export const TEAM_HANDLES = {
   CAR: 'panthers', CHI: 'chicagobears', CIN: 'bengals', CLE: 'clevelandbrowns',
   DAL: 'dallascowboys', DEN: 'broncos', DET: 'detroitlionsnfl', GB: 'packers',
   HOU: 'houstontexans', IND: 'colts', JAX: 'jaguars', KC: 'chiefs',
-  LAC: 'chargers', SD: 'chargers', LAR: 'rams', STL: 'rams', LV: 'raiders', OAK: 'raiders',
+  LAC: 'chargers', SD: 'chargers', LA: 'rams', LAR: 'rams', STL: 'rams', LV: 'raiders', OAK: 'raiders',
   MIA: 'miamidolphins', MIN: 'vikings', NE: 'patriots', NO: 'saints',
   NYG: 'nygiants', NYJ: 'nyjets', PHI: 'philadelphiaeagles', PIT: 'steelers',
   SEA: 'seahawks', SF: '49ers', TB: 'buccaneers', TEN: 'titans', WAS: 'commanders',
@@ -44,15 +45,30 @@ export const tagLine = (teams = []) => {
 // Instagram caption for a vault card: links aren't clickable there, so the
 // /t/N line becomes "link in bio". Team tags are the same handles (the clubs
 // use one handle across Threads and Instagram).
-export const igCaption = (text) => text.replace(/playdraft\.app\/t\/\d+$/, 'Play free: link in bio 🏈\n\n#fantasyfootball #nfl');
+export const igCaption = (text) => text.replace(/playdraft\.app\/[th]\/\d+$/, 'Play free: link in bio 🏈\n\n#fantasyfootball #nfl');
 
 const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
 
+export function buildHandoff(feed, today) {
+  const h = (feed.handoff || []).find(x => x.date === today);
+  if (!h) return null;
+  const tags = tagLine(h.tags || []);
+  const head = `Handoff #${h.n} 🔗\n\n${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par is ${h.par}, and you get one wild card (a shared coach or college).${tags ? `\n\n${tags}` : ''}`;
+  const link = `${SITE}/?utm_source=threads&utm_content=ho${h.n}#/handoff`;
+  if (h.card) return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}\n\nplaydraft.app/h/${h.n}`, image: `${SITE}/handoff/cards/${h.date}.jpg`, link };
+  return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}\n\nPlay free:`, link };
+}
+
 export function buildPost(feed, today) {
   const fdDay = daysBetween(feed.fdLaunch, today);
   const ssDay = daysBetween(feed.ssLaunch, today);
-  const useFourDowns = fdDay % 2 === 0 || !feed.startSit.length;
+  const slot = ((fdDay % 3) + 3) % 3;
+  if (slot === 2) {
+    const h = buildHandoff(feed, today);
+    if (h) return h;
+  }
+  const useFourDowns = slot === 0 || (slot === 2 && fdDay % 2 === 0) || !feed.startSit.length;
   if (useFourDowns) {
     const n = fdDay + 1;
     const p = feed.fourDowns[fdDay % feed.fourDowns.length];
@@ -137,19 +153,22 @@ export default async function handler(req, res) {
   };
 
   try {
-    // ---- Instagram: the evening vault card also goes to Instagram, with its
-    // own once-a-day guard so a Threads retry never double-posts it ----
-    let ig = null;
-    if (kind === 'vault' && post.image && IG_ACCESS_TOKEN) {
-      ig = await postInstagram({ redis, today, post, envToken: IG_ACCESS_TOKEN }).catch(async (e) => {
+    // ---- Instagram: the evening vault card and the Handoff card also go to
+    // Instagram, each with its own once-a-day guard so a Threads retry never
+    // double-posts them. A card whose publish timed out on an earlier run is
+    // published first (containers stay publishable for 24 hours). ----
+    let ig = null, igRetry = null;
+    if (IG_ACCESS_TOKEN) {
+      igRetry = await publishPendingInstagram({ redis, envToken: IG_ACCESS_TOKEN }).catch((e) => ({ error: e.message }));
+    }
+    if (post.image && IG_ACCESS_TOKEN && (kind === 'vault' || post.game === 'handoff')) {
+      const key = kind === 'vault' ? `ig:posted:${today}` : `ig:posted:${post.game}:${today}`;
+      ig = await postInstagram({ redis, key, today, post, envToken: IG_ACCESS_TOKEN }).catch(async (e) => {
         await alert(e.message, 'Instagram').catch(() => {});
         return { error: e.message };
       });
-    } else if (IG_ACCESS_TOKEN) {
-      // A vault card whose Instagram publish timed out last night is retried
-      // on the next run (containers stay publishable for 24 hours).
-      ig = await publishPendingInstagram({ redis, envToken: IG_ACCESS_TOKEN }).catch((e) => ({ error: e.message }));
     }
+    if (igRetry) ig = { ...(ig || {}), retry: igRetry };
 
     if (await redis('GET', `threads:posted:${kind}:${today}`)) return res.status(200).json({ skipped: 'already posted today', today, ig });
 
@@ -263,8 +282,7 @@ async function igClient({ redis, envToken }) {
   return { call, me, tok, publish };
 }
 
-async function postInstagram({ redis, today, post, envToken }) {
-  const key = `ig:posted:${today}`;
+async function postInstagram({ redis, key, today, post, envToken }) {
   if (await redis('GET', key)) return { skipped: 'already posted today' };
   const { call, me, tok, publish } = await igClient({ redis, envToken });
   if (!(await redis('SET', key, 'pending', 'NX', 'EX', 3 * 86400))) return { skipped: 'already posted today' };
@@ -278,7 +296,7 @@ async function postInstagram({ redis, today, post, envToken }) {
   } catch (e) {
     await redis('DEL', key);
     // Keep the container so the next run can publish it instead.
-    if (cid) await redis('SET', 'ig:pending', JSON.stringify({ cid, date: today }), 'EX', 20 * 3600).catch(() => {});
+    if (cid) await redis('SET', 'ig:pending', JSON.stringify({ cid, date: today, key }), 'EX', 23 * 3600).catch(() => {});
     throw e;
   }
 }
@@ -287,7 +305,7 @@ async function publishPendingInstagram({ redis, envToken }) {
   let pending = null;
   try { pending = JSON.parse((await redis('GET', 'ig:pending')) || 'null'); } catch {}
   if (!pending) return null;
-  const key = `ig:posted:${pending.date}`;
+  const key = pending.key || `ig:posted:${pending.date}`;
   if (await redis('GET', key)) { await redis('DEL', 'ig:pending'); return { skipped: 'already posted' }; }
   const { publish } = await igClient({ redis, envToken });
   const pub = await publish(pending.cid);

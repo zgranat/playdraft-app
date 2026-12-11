@@ -101,6 +101,36 @@ feed.vault = LINEUP_BANK.map((wk, i) => {
   return { n, pts: hero.pts, team: hero.team, caption };
 }).filter(Boolean).sort((a, b) => b.pts - a.pts);
 
+// Handoff (public/handoff/*.json, built by scripts/mine_handoff.py): one
+// puzzle per ET date. The feed carries only the two names, par and the card
+// image; the par route stays out of it (it is on the Google page once the day
+// is over). A player is tagged only by a team he is on this season.
+const HO_PUZZLES = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/handoff/puzzles.json'), 'utf8'));
+const HO_DATA = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/handoff/players.json'), 'utf8'));
+const hoById = new Map(HO_DATA.players.map(p => [p.id, p]));
+const hoKeys = Object.keys(HO_PUZZLES).sort();
+const hoTeams = p => {
+  const out = [];
+  for (const s of [...p.s].sort((a, b) => Number(a.slice(-2)) - Number(b.slice(-2)))) { const t = s.slice(0, -2); if (out[out.length - 1] !== t) out.push(t); }
+  return out;
+};
+const hoSeason = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 3 ? 1 : 0);
+const hoCurrent = p => {
+  const last = [...p.s].sort((a, b) => Number(a.slice(-2)) - Number(b.slice(-2))).pop();
+  return last && 2000 + Number(last.slice(-2)) >= hoSeason ? last.slice(0, -2) : null;
+};
+feed.handoff = hoKeys.map((date, i) => {
+  const pz = HO_PUZZLES[date];
+  const A = hoById.get(pz.a), B = hoById.get(pz.b);
+  if (!A || !B) return null;
+  return {
+    date, n: i + 1, par: pz.par, a: A.n, b: B.n,
+    aTeams: hoTeams(A), bTeams: hoTeams(B),
+    tags: [hoCurrent(A), hoCurrent(B)].filter(Boolean),
+    card: fs.existsSync(path.join(ROOT, `public/handoff/cards/${date}.jpg`)),
+  };
+}).filter(Boolean);
+
 fs.mkdirSync(path.join(ROOT, 'public/daily'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'public/daily/feed.json'), JSON.stringify(feed));
 
@@ -161,13 +191,37 @@ ${cta(slug)}
   listItems.unshift(`<li><a href="/puzzles/${slug}.html">#${n} · ${date}</a> · ${esc(labels.join(' · '))}</li>`);
 }
 
+// ---- Handoff pages: one per finished day (never today's), with the par route ----
+const hoList = [];
+const hoDone = feed.handoff.filter(h => h.date < today);
+hoDone.forEach((h, idx) => {
+  const pz = HO_PUZZLES[h.date];
+  const route = (pz.route || []).map(id => hoById.get(id)).filter(Boolean);
+  const slug = `handoff-${h.n}`;
+  const hcta = `<a class="cta" style="background:#16A34A" href="/?utm_source=google&utm_content=${slug}#/handoff">PLAY TODAY'S HANDOFF FREE →</a>`;
+  const title = `Handoff #${h.n}: How to Connect ${h.a} to ${h.b} | NFL Teammates Puzzle`;
+  const desc = `Handoff #${h.n} (${h.date}): link ${h.a} to ${h.b} through NFL teammates in ${h.par} links. See the par route, then play today's free daily puzzle.`;
+  const prev = hoDone[idx - 1], next = hoDone[idx + 1];
+  const body = `<div class="k">PlayDraft · Handoff #${h.n} · ${h.date}</div>
+<h1>${esc(h.a)} to ${esc(h.b)} in ${h.par} links</h1>
+<p>Handoff is a free daily NFL puzzle: connect two players who never shared a locker room, one real teammate at a time. Par for #${h.n} was ${h.par}.</p>
+<ul><li><b>${esc(h.a)}</b>: ${esc(h.aTeams.join(', '))}</li><li><b>${esc(h.b)}</b>: ${esc(h.bTeams.join(', '))}</li></ul>
+${hcta}
+<details><summary>Show a par route</summary><p>${route.map(p => `<b>${esc(p.n)}</b>`).join(' → ')}</p></details>
+${hcta}
+<nav>${prev ? `<a href="/puzzles/handoff-${prev.n}.html">← #${prev.n}</a>` : '<span></span>'}<a href="/puzzles/">All puzzles</a>${next ? `<a href="/puzzles/handoff-${next.n}.html">#${next.n} →</a>` : '<span></span>'}</nav>`;
+  fs.writeFileSync(path.join(outDir, `${slug}.html`), page({ title, desc, canonical: `${SITE}/puzzles/${slug}.html`, body }));
+  urls.push({ loc: `${SITE}/puzzles/${slug}.html`, lastmod: h.date });
+  hoList.unshift(`<li><a href="/puzzles/${slug}.html">Handoff #${h.n} · ${h.date}</a> · ${esc(h.a)} to ${esc(h.b)}</li>`);
+});
+
 fs.writeFileSync(path.join(outDir, 'index.html'), page({
   title: 'Four Downs Archive: Every NFL Connections Puzzle & Answer | PlayDraft',
   desc: `All ${released} Four Downs rounds so far: a free daily NFL connections puzzle. 16 football names, 4 hidden groups. Answers for every past round.`,
   canonical: `${SITE}/puzzles/`,
   body: `<div class="k">PlayDraft</div><h1>Four Downs archive</h1>
 <p>Every past round of Four Downs, the free daily NFL connections puzzle, with all the answers. A new round drops every day.</p>
-${cta('archive')}<ul>${listItems.join('')}</ul>`,
+${cta('archive')}${hoList.length ? `<h2 style="font-size:20px">Handoff</h2><ul>${hoList.join('')}</ul><h2 style="font-size:20px">Four Downs</h2>` : ''}<ul>${listItems.join('')}</ul>`,
 }));
 urls.unshift({ loc: `${SITE}/puzzles/`, lastmod: today });
 urls.unshift({ loc: `${SITE}/`, lastmod: today });
@@ -176,4 +230,4 @@ fs.writeFileSync(path.join(ROOT, 'public/sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(ROOT, 'public/robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE}/sitemap.xml\n`);
 
-console.log(`build-seo: ${released} puzzle pages, feed with ${feed.fourDowns.length} Four Downs + ${feed.startSit.length} Start/Sit rounds (ET ${today})`);
+console.log(`build-seo: ${released} puzzle pages + ${hoDone.length} Handoff pages, feed with ${feed.fourDowns.length} Four Downs + ${feed.startSit.length} Start/Sit rounds (ET ${today})`);
