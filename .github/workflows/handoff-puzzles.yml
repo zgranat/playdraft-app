@@ -47,9 +47,15 @@ jobs:
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           node scripts/social/handoff-cards.mjs
+      - name: Reels for the next 10 days
+        # api/threads-post.js posts public/handoff/reels/<date>.mp4 as an
+        # Instagram Reel daily and as the Threads video on Handoff days.
+        run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          node scripts/social/handoff-reels.mjs --days 10
       - name: Commit
         run: |
-          git add public/handoff
+          git add -A public/handoff
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

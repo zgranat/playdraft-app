@@ -13,7 +13,10 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // Start/Sit LIVE (this week's real calls): opened, locked picks, saw results, shared.
   'live_open', 'live_pick', 'live_result', 'live_share',
   // Handoff (off-season connections game): opened, first guess, finished, finished at par, shared.
-  'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share']);
+  'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share', 'handoff_subscribe',
+  // Return hooks: tapped "play next" on a result screen (src/NextUp.js), and
+  // Handoff's game-day bonus pair (#/handoff?a=..&b=..) opened / solved.
+  'nextup_startsit', 'nextup_fourdowns', 'nextup_handoff', 'bonus_open', 'bonus_win', 'bonus_share']);
 const ALLOWED = new Set([...DAILY_TYPES, ...FEATURED_TYPES, ...COMPARE_TYPES]);
 // Finishing a game, per game. Credited to the player's first-touch source so
 // an ad variant can be judged on finished games, not clicks.

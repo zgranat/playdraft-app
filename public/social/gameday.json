@@ -1,0 +1,123 @@
+{
+ "games": [
+  {
+   "id": "2026_14_KC_CIN",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "slot": "Sunday",
+   "away": "KC",
+   "home": "CIN",
+   "label": "KC @ CIN",
+   "qbA": {
+    "id": "00-0033873",
+    "n": "Patrick Mahomes"
+   },
+   "qbB": {
+    "id": "00-0036442",
+    "n": "Joe Burrow"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_14_BUF_GB",
+   "kickoff": "2026-12-13T20:20:00-05:00",
+   "slot": "SNF",
+   "away": "BUF",
+   "home": "GB",
+   "label": "BUF @ GB",
+   "qbA": {
+    "id": "00-0034857",
+    "n": "Josh Allen"
+   },
+   "qbB": {
+    "id": "00-0036264",
+    "n": "Jordan Love"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_14_PIT_JAX",
+   "kickoff": "2026-12-14T20:15:00-05:00",
+   "slot": "MNF",
+   "away": "PIT",
+   "home": "JAX",
+   "label": "PIT @ JAX",
+   "qbA": {
+    "id": "00-0034771",
+    "n": "Mason Rudolph"
+   },
+   "qbB": {
+    "id": "00-0036971",
+    "n": "Trevor Lawrence"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_15_SF_LAC",
+   "kickoff": "2026-12-17T20:15:00-05:00",
+   "slot": "TNF",
+   "away": "SF",
+   "home": "LAC",
+   "label": "SF @ LAC",
+   "qbA": {
+    "id": "00-0037834",
+    "n": "Brock Purdy"
+   },
+   "qbB": {
+    "id": "00-0036355",
+    "n": "Justin Herbert"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_15_SEA_PHI",
+   "kickoff": "2026-12-19T17:00:00-05:00",
+   "slot": "Saturday",
+   "away": "SEA",
+   "home": "PHI",
+   "label": "SEA @ PHI",
+   "qbA": {
+    "id": "00-0034869",
+    "n": "Sam Darnold"
+   },
+   "qbB": {
+    "id": "00-0039398",
+    "n": "Joe Milton III"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_15_CHI_BUF",
+   "kickoff": "2026-12-19T20:20:00-05:00",
+   "slot": "Saturday",
+   "away": "CHI",
+   "home": "BUF",
+   "label": "CHI @ BUF",
+   "qbA": {
+    "id": "00-0039918",
+    "n": "Caleb Williams"
+   },
+   "qbB": {
+    "id": "00-0034857",
+    "n": "Josh Allen"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_15_DAL_LA",
+   "kickoff": "2026-12-20T16:25:00-05:00",
+   "slot": "Sunday",
+   "away": "DAL",
+   "home": "LA",
+   "label": "DAL @ LA",
+   "qbA": {
+    "id": "00-0033077",
+    "n": "Dak Prescott"
+   },
+   "qbB": {
+    "id": "00-0026498",
+    "n": "Matthew Stafford"
+   },
+   "par": 2
+  }
+ ]
+}

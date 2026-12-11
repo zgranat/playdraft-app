@@ -13,6 +13,8 @@
 // cron cannot double-post. Any failure emails ALERT_EMAIL once per day.
 //
 // ?kind=vault (7pm ET cron) posts a vault card image instead of the teaser.
+// ?kind=reel (noon ET cron) posts today's Handoff video as an Instagram Reel
+// only (Threads gets the same video in the teaser on Handoff days).
 // ?dry=1 returns the post text without publishing.
 
 const GRAPH = 'https://graph.threads.net';
@@ -56,7 +58,8 @@ export function buildHandoff(feed, today) {
   const tags = tagLine(h.tags || []);
   const head = `Handoff #${h.n} 🔗\n\n${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par is ${h.par}, and you get one wild card (a shared coach or college).${tags ? `\n\n${tags}` : ''}`;
   const link = `${SITE}/?utm_source=threads&utm_content=ho${h.n}#/handoff`;
-  if (h.card) return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}\n\nplaydraft.app/h/${h.n}`, image: `${SITE}/handoff/cards/${h.date}.jpg`, link };
+  const video = h.reel ? `${SITE}/handoff/reels/${h.date}.mp4` : undefined;
+  if (h.card) return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}\n\nplaydraft.app/h/${h.n}`, image: `${SITE}/handoff/cards/${h.date}.jpg`, video, link };
   return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}\n\nPlay free:`, link };
 }
 
@@ -88,6 +91,16 @@ export function buildPost(feed, today) {
   return { game: 'startsit', topic: 'Fantasy Football', text, link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
 }
 
+// Midday Instagram Reel: today's Handoff as a 9:16 "can you connect them?"
+// video (public/handoff/reels/<date>.mp4, from scripts/social/handoff-reels.mjs).
+export function buildReel(feed, today) {
+  const h = (feed.handoff || []).find(x => x.date === today);
+  if (!h || !h.reel) return null;
+  const tags = tagLine(h.tags || []);
+  const text = `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par ${h.par}. Drop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}\n\nplaydraft.app/h/${h.n}`;
+  return { game: 'reel', n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
+}
+
 // Evening post: a vault card image. Walks the cards biggest line first, one a
 // day, only weeks already released as a Start/Sit daily and never today's.
 export function buildVault(feed, today) {
@@ -111,7 +124,8 @@ export default async function handler(req, res) {
   const THREADS_ACCESS_TOKEN = process.env.THREADS_ACCESS_TOKEN
     || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
   const dry = String((req.query || {}).dry || '') === '1';
-  const kind = String((req.query || {}).kind || '') === 'vault' ? 'vault' : 'teaser';
+  const kq = String((req.query || {}).kind || '');
+  const kind = kq === 'vault' || kq === 'reel' ? kq : 'teaser';
   const today = etToday();
 
   let feed;
@@ -122,11 +136,14 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(500).json({ error: `feed: ${e.message}` });
   }
-  const post = kind === 'vault' ? buildVault(feed, today) : buildPost(feed, today);
+  const post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : buildPost(feed, today);
   if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
   if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
 
-  if (!THREADS_ACCESS_TOKEN) return res.status(200).json({ skipped: 'THREADS_ACCESS_TOKEN not set', tokenUnderOtherName: !!THREADS_ACCESS_SECRET, today, preview: post });
+  if (kind === 'reel') {
+    if (!IG_ACCESS_TOKEN) return res.status(200).json({ skipped: 'IG_ACCESS_TOKEN not set', today });
+    if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
+  } else if (!THREADS_ACCESS_TOKEN) return res.status(200).json({ skipped: 'THREADS_ACCESS_TOKEN not set', tokenUnderOtherName: !!THREADS_ACCESS_SECRET, today, preview: post });
   if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
 
   const base = UPSTASH_REDIS_REST_URL.replace(/\/+$/, '');
@@ -161,7 +178,9 @@ export default async function handler(req, res) {
     if (IG_ACCESS_TOKEN) {
       igRetry = await publishPendingInstagram({ redis, envToken: IG_ACCESS_TOKEN }).catch((e) => ({ error: e.message }));
     }
-    if (post.image && IG_ACCESS_TOKEN && (kind === 'vault' || post.game === 'handoff')) {
+    // Handoff days with a reel: Instagram gets the reel at noon instead of the card.
+    const igWants = kind === 'vault' || kind === 'reel' || (post.game === 'handoff' && !post.video);
+    if ((post.image || post.video) && IG_ACCESS_TOKEN && igWants) {
       const key = kind === 'vault' ? `ig:posted:${today}` : `ig:posted:${post.game}:${today}`;
       ig = await postInstagram({ redis, key, today, post, envToken: IG_ACCESS_TOKEN }).catch(async (e) => {
         await alert(e.message, 'Instagram').catch(() => {});
@@ -169,6 +188,7 @@ export default async function handler(req, res) {
       });
     }
     if (igRetry) ig = { ...(ig || {}), retry: igRetry };
+    if (kind === 'reel') return res.status(ig && ig.error ? 500 : 200).json({ today, kind, ig });
 
     if (await redis('GET', `threads:posted:${kind}:${today}`)) return res.status(200).json({ skipped: 'already posted today', today, ig });
 
@@ -205,10 +225,24 @@ export default async function handler(req, res) {
     try {
       // One topic tag per post puts it in that topic's feed (Threads' version of a hashtag).
       const tag = post.topic ? `&topic_tag=${encodeURIComponent(post.topic)}` : '';
-      const c = post.image
+      // Handoff days post the reel as a Threads video; if Meta hasn't finished
+      // processing it in ~24s, fall back to the card image so the post still goes out.
+      let c = null;
+      if (post.video) {
+        try {
+          const v = await graph(`/me/threads?media_type=VIDEO&video_url=${encodeURIComponent(post.video)}&text=${encodeURIComponent(post.text)}${tag}&access_token=${tok}`, 'POST');
+          for (let i = 0; i < 8; i++) {
+            const st = await graph(`/${encodeURIComponent(v.id)}?fields=status,error_message&access_token=${tok}`);
+            if (st.status === 'FINISHED') { c = v; break; }
+            if (st.status === 'ERROR' || st.status === 'EXPIRED') break;
+            await new Promise(r => setTimeout(r, 3000));
+          }
+        } catch {}
+      }
+      if (!c) c = post.image
         ? await graph(`/me/threads?media_type=IMAGE&image_url=${encodeURIComponent(post.image)}&text=${encodeURIComponent(post.text)}${tag}&access_token=${tok}`, 'POST')
         : await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}&link_attachment=${encodeURIComponent(post.link)}${tag}&access_token=${tok}`, 'POST');
-      if (post.image) {
+      if (post.image || post.video) {
         // Meta fetches the image asynchronously; publish once it's FINISHED.
         for (let i = 0; i < 10; i++) {
           const st = await graph(`/${encodeURIComponent(c.id)}?fields=status,error_message&access_token=${tok}`);
@@ -288,7 +322,10 @@ async function postInstagram({ redis, key, today, post, envToken }) {
   if (!(await redis('SET', key, 'pending', 'NX', 'EX', 3 * 86400))) return { skipped: 'already posted today' };
   let cid = null;
   try {
-    const c = await call(`/${me}/media?image_url=${encodeURIComponent(post.image)}&caption=${encodeURIComponent(igCaption(post.text))}&access_token=${tok}`, 'POST');
+    const media = post.video
+      ? `media_type=REELS&video_url=${encodeURIComponent(post.video)}&share_to_feed=true`
+      : `image_url=${encodeURIComponent(post.image)}`;
+    const c = await call(`/${me}/media?${media}&caption=${encodeURIComponent(igCaption(post.text))}&access_token=${tok}`, 'POST');
     cid = c.id;
     const pub = await publish(cid);
     await redis('SET', key, String(pub.id), 'EX', 3 * 86400);

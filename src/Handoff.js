@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { DISPLAY, BODY, theme, isMe, ident, isPhone, Face, CLUB } from "./startSitUi";
+import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } from "./startSitUi";
+import NextUp from "./NextUp";
 
 /* ------------------------------------------------------------------ *
  * Handoff: the off-season connections game.
@@ -20,6 +21,11 @@ const ACCENT = "#16A34A";
 const MAX_LINKS = 7;
 const MAX_FUMBLES = 3;
 const STORE = "pd_handoff_v1";
+// Game-day bonus pairs (two QBs playing each other tonight) keep their own
+// board and stats, so a bonus never touches the daily streak.
+const BONUS_STORE = "pd_handoff_bonus_v1";
+// #/handoff?g=2026_15_DET_MIN opens that game's bonus pair from bonus.json.
+const bonusId = () => { try { const m = window.location.hash.match(/[?&]g=([A-Za-z0-9_]+)/); return m ? m[1] : null; } catch { return null; } };
 
 const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 
@@ -32,8 +38,13 @@ function ev(name, props = {}) {
   } catch {}
 }
 
-const load = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
-const save = s => { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch {} };
+const load = (k = STORE) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const save = (s, k = STORE) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch {} };
+// Raw event (no handoff_ prefix), for the bonus_* types.
+function evRaw(type) {
+  if (isMe()) return;
+  try { fetch("/api/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, ...ident() }) }).catch(() => {}); } catch {}
+}
 
 // "BUF18" -> ["BUF", 2018]
 const splitStint = s => [s.slice(0, -2), 2000 + Number(s.slice(-2))];
@@ -92,7 +103,21 @@ export default function Handoff({ onExit, dark = false }) {
   const [data, setData] = useState(null);
   const [puzzles, setPuzzles] = useState(null);
   const [err, setErr] = useState(false);
+  const [bonus, setBonus] = useState(null);
+  const [gid, setGid] = useState(bonusId);
   const day = todayKey();
+
+  useEffect(() => {
+    const onHash = () => setGid(bonusId());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  useEffect(() => {
+    if (!gid) { setBonus(null); return; }
+    fetch("/handoff/bonus.json").then(r => r.json()).then(b => {
+      if (b && b[gid]) { setBonus({ ...b[gid], id: gid }); evRaw("bonus_open"); } else setBonus(false);
+    }).catch(() => setBonus(false));
+  }, [gid]);
 
   useEffect(() => {
     Promise.all([fetch("/handoff/players.json").then(r => r.json()), fetch("/handoff/puzzles.json").then(r => r.json())])
@@ -110,12 +135,14 @@ export default function Handoff({ onExit, dark = false }) {
 
   // Today's puzzle, or the latest one at or before today if the file is behind.
   const puzzle = useMemo(() => {
+    if (bonus) return { ...bonus, key: `bonus-${bonus.id}`, number: bonus.label, bonus: true };
+    if (gid && bonus === null) return null;   // still loading the bonus pair
     if (!puzzles) return null;
     const keys = Object.keys(puzzles).sort();
     const key = puzzles[day] ? day : keys.filter(k => k <= day).pop();
     if (!key) return null;
     return { ...puzzles[key], key, number: keys.indexOf(key) + 1 };
-  }, [puzzles, day]);
+  }, [puzzles, day, bonus, gid]);
 
   if (err) return <Shell C={C}><p style={{ color: C.muted }}>Couldn't load today's Handoff. Check your connection and try again.</p></Shell>;
   if (!data || !puzzle || !linker) return <Shell C={C}><div style={{ minHeight: "60vh" }} /></Shell>;
@@ -133,7 +160,8 @@ function Shell({ C, children }) {
 }
 
 function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
-  const saved = load();
+  const SK = puzzle.bonus ? BONUS_STORE : STORE;
+  const saved = load(SK);
   // A saved board only belongs to this exact pair: if a day's puzzle is ever
   // replaced, players start it fresh instead of seeing the old chain.
   const pid = `${puzzle.a}|${puzzle.b}`;
@@ -158,16 +186,21 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   const totalLinks = chain.length + (done === "won" ? 1 : 0);
 
   useEffect(() => {
-    const s = load();
+    const s = load(SK);
     const stats = s.stats || { played: 0, won: 0, par: 0, streak: 0, best: 0, last: null };
-    save({ ...s, seen: true, day: puzzle.key, pid, chain, plays, fumbles, done, stats });
-  }, [chain, plays, fumbles, done, puzzle.key, pid]);
+    save({ ...s, seen: true, day: puzzle.key, pid, chain, plays, fumbles, done, stats }, SK);
+    if (puzzle.bonus) { const d = load(); if (!d.seen) save({ ...d, seen: true }); }
+  }, [chain, plays, fumbles, done, puzzle.key, pid, SK, puzzle.bonus]);
 
   const flash = (msg, bad) => { setToast({ msg, bad }); setTimeout(() => setToast(null), 2600); };
 
   const finish = (result, nLinks) => {
     setDone(result);
     setHowOpen(false);
+    if (puzzle.bonus) {
+      if (result === "won") evRaw("bonus_win");
+      return;
+    }
     const s = load();
     const st = s.stats || { played: 0, won: 0, par: 0, streak: 0, best: 0, last: null };
     if (st.last !== puzzle.key || st.lastPid !== pid) {
@@ -247,13 +280,20 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
 
   const shareText = () => {
     const grid = plays.filter(x => x !== "B").map(x => ({ T: "🟩", W: "🟨", F: "🟥" }[x])).join("");
-    const head = `HANDOFF #${puzzle.number} 🏈`;
+    const head = puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number} 🏈`;
     const line = done === "won" ? `${totalLinks} link${totalLinks === 1 ? "" : "s"} · par ${puzzle.par}` : `Turnover on downs · par ${puzzle.par}`;
-    return `${head}\n${A.n} ➜ ${B.n}\n${grid}\n${line}\n${LINK}`;
+    return `${head}\n${A.n} ➜ ${B.n}\n${grid}\n${line}\n${puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
+  };
+  const shareEv = () => (puzzle.bonus ? evRaw("bonus_share") : ev("share"));
+  // Posting the result on Threads tags @playdraftgame, so the account sees it
+  // (and api/threads-repost.js can repost it).
+  const shareThreads = () => {
+    shareEv();
+    window.open(`https://www.threads.com/intent/post?text=${encodeURIComponent(`${shareText()}\n@playdraftgame`)}`, "_blank", "noopener");
   };
   const share = () => {
     const txt = shareText();
-    ev("share");
+    shareEv();
     if (isPhone() && navigator.share) { navigator.share({ text: txt }).catch(() => {}); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
   };
@@ -261,7 +301,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   const answer = puzzle.route.map(id => byId.get(id)).filter(Boolean);
   // Other well-known players who also make par (the generator lists them best-known first).
   const alsoPar = (puzzle.alts || []).filter(id => id !== puzzle.route[1]).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
-  const stats = (load().stats) || {};
+  const stats = (load(SK).stats) || {};
   const v = done ? verdict(totalLinks, puzzle.par, done === "won") : null;
 
   const card = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: "12px" };
@@ -292,7 +332,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       <style>{`@keyframes hoShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
         <div>
-          <div style={label}>OFF-SEASON DAILY · #{puzzle.number}</div>
+          <div style={label}>{puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : `OFF-SEASON DAILY · #${puzzle.number}`}</div>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "40px", lineHeight: .95, textTransform: "uppercase" }}>Handoff</div>
         </div>
         <button onClick={() => setHowOpen(o => !o)} style={{ background: "none", border: `1px solid ${C.line}`, color: C.muted, borderRadius: "6px", padding: "6px 10px", fontFamily: DISPLAY, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>
@@ -363,6 +403,9 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
           <button onClick={share} style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "20px", background: ACCENT, color: "#fff", border: "none", padding: "11px 30px", cursor: "pointer", clipPath: "polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)" }}>
             {copied ? "COPIED!" : "SHARE"}
           </button>
+          <button onClick={shareThreads} style={{ marginLeft: "8px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
+            POST TO THREADS
+          </button>
           <div style={{ marginTop: "16px", textAlign: "left" }}>
             <div style={label}>THE PAR ROUTE</div>
             <div style={{ marginTop: "6px", fontSize: "15px", fontWeight: 600 }}>
@@ -383,7 +426,11 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
               <div key={k}><div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "26px" }}>{n}</div><div style={label}>{k}</div></div>
             ))}
           </div>
-          <div style={{ fontSize: "13px", color: C.dim, marginTop: "12px" }}>A new pair drops at midnight ET.</div>
+          {puzzle.bonus
+            ? <a href="#/handoff" style={{ display: "block", marginTop: "12px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "18px", color: ACCENT, textDecoration: "none" }}>Now play today's Handoff →</a>
+            : <div style={{ fontSize: "13px", color: C.dim, marginTop: "12px" }}>A new pair drops at midnight ET.</div>}
+          {!puzzle.bonus && <NextUp current="handoff" dark={dark} />}
+          {!puzzle.bonus && <Remind C={C} />}
           {onExit && <button onClick={onExit} style={{ marginTop: "8px", background: "none", border: "none", color: C.accent, fontWeight: 700, cursor: "pointer" }}>More PlayDraft games →</button>}
         </div>
       )}
@@ -395,5 +442,37 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
         </div>
       )}
     </Shell>
+  );
+}
+
+
+/* Daily reminder signup, shared with the other games (/api/subscribe and the
+   draft_sub flag), so one signup covers all three. */
+function Remind({ C }) {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState(subscribed() ? "done" : "idle");
+  if (state === "done") return null;
+  const submit = () => {
+    const v = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { setState("bad"); return; }
+    setState("sending");
+    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: "handoff" }) })
+      .then(r => r.json())
+      .then(d => { if (d && d.ok) { try { localStorage.setItem("draft_sub", "1"); } catch {} setState("done"); ev("subscribe"); } else setState("idle"); })
+      .catch(() => setState("idle"));
+  };
+  return (
+    <div style={{ marginTop: "14px", textAlign: "left" }}>
+      <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "13px", letterSpacing: "1.2px", color: C.dim }}>DON'T LOSE THE STREAK</div>
+      <div style={{ fontSize: "14px", color: C.muted, margin: "2px 0 8px" }}>One email a day when the new games drop. Unsubscribe anytime.</div>
+      <div style={{ display: "flex", gap: "8px" }}>
+        <input type="email" inputMode="email" autoComplete="email" placeholder="you@email.com" value={email}
+          onChange={e => setEmail(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submit(); }}
+          style={{ flex: 2, minWidth: 0, fontSize: "16px", padding: "10px", borderRadius: "8px", border: `1.5px solid ${state === "bad" ? C.loss : C.line}`, background: C.bg, color: C.fg }} />
+        <button onClick={submit} disabled={state === "sending"} style={{ flex: 1, border: 0, borderRadius: "8px", background: ACCENT, color: "#fff", fontFamily: DISPLAY, fontWeight: 800, fontSize: "16px", cursor: "pointer" }}>
+          {state === "sending" ? "..." : "REMIND ME"}
+        </button>
+      </div>
+    </div>
   );
 }

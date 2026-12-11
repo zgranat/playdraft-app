@@ -19,6 +19,22 @@
     {
       "path": "/api/threads-post?kind=vault",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/gameday-post",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/gameday-post",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/threads-repost",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/threads-post?kind=reel",
+      "schedule": "0 17 * * *"
     }
   ],
   "rewrites": [
@@ -46,6 +62,16 @@
   "functions": {
     "api/threads-post.js": {
       "maxDuration": 60
+    },
+    "api/gameday-post.js": {
+      "maxDuration": 60
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/g/:id",
+      "destination": "/?utm_source=gameday&utm_content=:id#/handoff?g=:id",
+      "permanent": false
+    }
+  ]
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineupNumber } from "./lineupMeta";
 import { loadLiveIndex, liveStatus, lockLabel } from "./liveMeta";
+import NextUp from "./NextUp";
 // The lineup bank is big, so Start/Sit loads only when someone opens it.
 const StartSit = lazy(() => import("./StartSitDraft"));
 const StartSitLive = lazy(() => import("./StartSitLive"));
@@ -2869,6 +2870,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
           PLAY AGAIN
         </button>
 
+        {mode==="daily"&&<NextUp current="fourdowns" dark={dark}/>}
         {mode!=="practice"&&<ReminderSignup dark={dark} won={won}/>}
 
         {/* Feedback link */}
@@ -3536,7 +3538,9 @@ export default function App() {
     try{
       // playdraft.app/live is a real path (shared links); once inside the app, fall back to "/" so Home doesn't reopen Live on reload.
       const onLivePath=window.location.pathname.replace(/\/+$/,"")==="/live";
-      if(window.location.hash!==h||onLivePath) window.history.replaceState(null,"",(onLivePath?"/"+window.location.search:"")+h);
+      // Keep a game-day bonus pair (#/handoff?g=<game>) for the Handoff screen.
+      const keep=screen==="handoff"&&/^#\/handoff\?g=[A-Za-z0-9_]+$/.test(window.location.hash);
+      if((window.location.hash!==h&&!keep)||onLivePath) window.history.replaceState(null,"",(onLivePath?"/"+window.location.search:"")+h);
     }catch{}
   },[screen]);
   useEffect(()=>{
