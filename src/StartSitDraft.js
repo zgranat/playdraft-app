@@ -1,3 +1,4 @@
+import NextUp from "./NextUp";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { LINEUP_BANK } from "./lineupBank";
 import { getLineupNumber, loadLineupStats, saveLineupStats, lineupRecord } from "./lineupMeta";
@@ -518,6 +519,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
         </div>
       )}
       {done && <ComeBack C={C} nextWeek={nextWeek} streak={playStreak(stats)} />}
+      {done && <div style={{ margin: "0 16px" }}><NextUp current="startsit" dark={dark} /></div>}
       <div style={s.label}><span>YOUR CALLS</span><span>PTS</span></div>
       <div style={s.list}>
         {r.rows.map((x, k) => {

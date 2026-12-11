@@ -128,6 +128,8 @@ feed.handoff = hoKeys.map((date, i) => {
     aTeams: hoTeams(A), bTeams: hoTeams(B),
     tags: [hoCurrent(A), hoCurrent(B)].filter(Boolean),
     card: fs.existsSync(path.join(ROOT, `public/handoff/cards/${date}.jpg`)),
+    // 9:16 "can you connect them?" video (scripts/social/handoff-reels.mjs).
+    reel: fs.existsSync(path.join(ROOT, `public/handoff/reels/${date}.mp4`)),
   };
 }).filter(Boolean);
 

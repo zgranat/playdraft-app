@@ -49,6 +49,9 @@ function resolveFeatured(dateKey) {
   return { id: FEATURED_WINDOWS[FEATURED_WINDOWS.length - 1].id, source: 'fallback' };
 }
 
+// The target Zack set on 2026-12-11. Every email leads with progress on it.
+const DAU_GOAL = 50;
+
 const etDay = (daysAgo) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' })
   .format(new Date(Date.now() - daysAgo * 86400000));
 
@@ -124,6 +127,18 @@ export default async function handler(req, res) {
     ]);
     const openers = new Set([...(fdMembers || []), ...(ssMembers || []), ...(hoMembers || [])]);
     const bounced = (vMembers || []).filter(id => !openers.has(id)).length;
+
+    // ---- Daily active users: visitors who opened any game that day. This is
+    // the number the goal is set on (DAU_GOAL, 50 from 2026-12-11). 14 days so
+    // the weekly block can compare weeks. ----
+    const dauDays = Array.from({ length: 14 }, (_, i) => etDay(i + 1));
+    const OPEN_KEYS = ['fd_open', 'lineup_open', 'handoff_open', 'live_open'];
+    const dauOut = await pipe(dauDays.map(d => ['SUNION', ...OPEN_KEYS.map(t => `evt:${t}:${d}`)]));
+    const dau = dauDays.map((d, i) => ({ d, n: (dauOut[i] || []).length }));
+    const dauY = dau[0].n;
+    const dau7 = Math.round((dau.slice(0, 7).reduce((a, x) => a + x.n, 0) / 7) * 10) / 10;
+    const dauPrev7 = Math.round((dau.slice(7).reduce((a, x) => a + x.n, 0) / 7) * 10) / 10;
+    const dauBest = Math.max(...dau.map(x => x.n));
 
     const sum = (f) => days.reduce((a, x) => a + f(x), 0);
     const wk = {
@@ -231,6 +246,15 @@ export default async function handler(req, res) {
     const tr2 = (label, v, sub = '') => `<tr><td style="${td}color:#555;">${label}</td><td style="${num}">${v}${sub ? ` <span style="${dim}">${sub}</span>` : ''}</td></tr>`;
     const head3 = `<tr><td style="${td}"></td><td style="${td}text-align:right;color:#888;">Four Downs</td><td style="${td}text-align:right;color:#888;">Start/Sit</td><td style="${td}text-align:right;color:#888;">Handoff</td><td style="${td}text-align:right;color:#888;">Total</td></tr>`;
 
+    const goalPct = Math.min(100, Math.round((dau7 / DAU_GOAL) * 100));
+    const goalHtml = `
+      <div style="border:2px solid #16A34A;border-radius:8px;padding:10px 12px;margin:10px 0;">
+        <div style="${F}font-size:13px;color:#555;">Goal: ${DAU_GOAL} daily active users (opened a game)</div>
+        <div style="${F}font-size:26px;font-weight:bold;margin:2px 0;">DAU ${dauY} <span style="font-size:15px;color:#888;font-weight:normal;">yesterday · 7-day avg ${dau7} (week before ${dauPrev7}) · best day ${dauBest}</span></div>
+        <div style="background:#eee;border-radius:4px;height:10px;overflow:hidden;"><div style="background:#16A34A;height:10px;width:${goalPct}%;"></div></div>
+        <div style="${F}font-size:12px;color:#888;margin-top:4px;">${goalPct}% of the way on the 7-day average. Last 14 days: ${dau.slice().reverse().map(x => x.n).join(' · ')}</div>
+      </div>`;
+
     const yesterdayHtml = `
       ${h3(`Yesterday · ${yesterday}`)}
       ${table(`
@@ -328,7 +352,7 @@ export default async function handler(req, res) {
       <p style="${F}color:#111;font-size:14px;line-height:1.5;margin:10px 0 0;">${flags.length
         ? `<b>Worth a look:</b><br>${flags.map(f => `· ${f}`).join('<br>')}`
         : '<b>Nothing changed that needs you.</b> 3-day return ' + show(rr, '%') + ', ' + (Number(subCount) || 0) + ' reminder subscriber' + ((Number(subCount) || 0) === 1 ? '' : 's') + '.'}</p>`;
-      weeklySubject = `PlayDraft week of ${week[6]}: ${wk.visitors} visitors (${delta(wk.visitors, prev.visitors)}) · Start/Sit ${gw.ss.finished} finished · Four Downs ${gw.fd.finished} finished · Handoff ${gw.ho.finished} finished · ${wShared} shared${flags.length ? ` · ${flags.length} to look at` : ''}`;
+      weeklySubject = `PlayDraft week of ${week[6]}: DAU avg ${dau7}/${DAU_GOAL} (${delta(dau7, dauPrev7)}) · ${wk.visitors} visitors (${delta(wk.visitors, prev.visitors)}) · Start/Sit ${gw.ss.finished} finished · Four Downs ${gw.fd.finished} finished · Handoff ${gw.ho.finished} finished · ${wShared} shared${flags.length ? ` · ${flags.length} to look at` : ''}`;
     }
 
     // Growth alert: the inbox should only shout when something is actually
@@ -348,6 +372,7 @@ export default async function handler(req, res) {
     const html = `
       <div style="max-width:480px;${F}color:#111;">
         <h2 style="${F}margin:0 0 2px;">PlayDraft ${prev ? 'weekly summary' : 'daily readout'}</h2>
+        ${goalHtml}
         ${growthHtml}
         ${weeklyHtml}
         ${yesterdayHtml}
@@ -357,7 +382,7 @@ export default async function handler(req, res) {
         ${sourcesHtml}
       </div>`;
 
-    const subject = (growth.length ? '🚀 GROWTH · ' : '') + (weeklySubject || `PlayDraft ${yesterday}: ${y.visitors} visitors · ${yFinished} game${yFinished === 1 ? '' : 's'} finished · ${yShared} shared`);
+    const subject = (growth.length ? '🚀 GROWTH · ' : '') + (weeklySubject || `PlayDraft ${yesterday}: DAU ${dauY}/${DAU_GOAL} (7d ${dau7}) · ${y.visitors} visitors · ${yFinished} game${yFinished === 1 ? '' : 's'} finished · ${yShared} shared`);
 
     const emailRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -370,6 +395,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       ok: true, date: yesterday, subject,
+      dau: { yesterday: dauY, avg7: dau7, prevAvg7: dauPrev7, goal: DAU_GOAL, days: dau },
       yesterday: { visitors: y.visitors, new: y.newV, returning: y.retV, bounced, games: gy },
       week: { visitors: wk.visitors, new: wk.newV, returning: wk.retV, games: gw, finished: wFinished, shared: wShared,
         via, fromShareNew, fromShareFin, startsit: ls },
