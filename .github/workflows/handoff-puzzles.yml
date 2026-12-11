@@ -2,7 +2,7 @@
 # puzzles ahead, with no one touching it. scripts/mine_handoff.py rebuilds the
 # player pool from nflverse (this season's rosters re-downloaded, so new
 # teammates count) and appends puzzles for any missing days. Published days
-# never change. The job commits public/handoff/ to main so Vercel redeploys;
+# never change. It also renders each new day's social card. The job commits public/handoff/ to main so Vercel redeploys;
 # the content health check fails loudly if this ever stops running.
 name: Handoff puzzles
 on:
@@ -37,6 +37,16 @@ jobs:
         run: python3 scripts/mine_handoff.py --refresh --days "${{ github.event.inputs.days || '60' }}"
       - name: Check
         run: node scripts/content-health.js --structure-only
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Social cards for new days
+        # api/threads-post.js posts public/handoff/cards/<date>.jpg to Threads
+        # and Instagram on Handoff days.
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node scripts/social/handoff-cards.mjs
       - name: Commit
         run: |
           git add public/handoff

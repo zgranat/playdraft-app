@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<title>PlayDraft Handoff</title>
+<script>
+// Short Handoff links from the Threads posts: /h/12 -> today's Handoff,
+// tagged as Threads traffic so the stats email credits it.
+(function () {
+  var m = location.pathname.match(/\/h\/(\d{1,4})/);
+  location.replace("/?utm_source=threads&utm_content=" + (m ? "ho" + m[1] : "handoff") + "#/handoff");
+})();
+</script></head><body></body></html>
