@@ -1,9 +1,8 @@
 // Content health check for PlayDraft. Answers the two questions that decide
 // whether the site keeps running without anyone touching it:
 //   1. Does the daily bank still have fresh rounds ahead?
-//   2. Is a real featured puzzle live this week (not the replay fallback)?
-// It also checks that api/daily-stats.js knows about every featured puzzle,
-// and runs the structural checks on every round after the pre-existing R1-R29.
+//   2. Do Start/Sit and Handoff still have fresh content ahead?
+// It also runs the structural checks on every round after the pre-existing R1-R29.
 //
 // Usage: node scripts/content-health.js [--date YYYY-MM-DD] [--min-days N] [--structure-only]
 // Exit code 0 = healthy, 1 = something needs a human or the weekly agent.
@@ -13,7 +12,6 @@ const path = require("path");
 
 const root = path.join(__dirname, "..");
 const app = fs.readFileSync(path.join(root, "src/App.js"), "utf8");
-const stats = fs.readFileSync(path.join(root, "api/daily-stats.js"), "utf8");
 const grab = (src, name) => {
   const a = src.indexOf(name);
   if (a < 0) throw new Error(`could not find ${name}`);
@@ -22,14 +20,12 @@ const grab = (src, name) => {
   return eval(src.slice(src.indexOf("[", a), b + 2));
 };
 const PUZZLES = grab(app, "const PUZZLES");
-const FEATURED = grab(app, "const FEATURED_PUZZLES");
-const WINDOWS = grab(stats, "const FEATURED_WINDOWS");
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const etToday = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 const today = arg("--date", etToday);
 const minDays = Number(arg("--min-days", 7));
-// --structure-only skips the calendar checks (bank runway, featured live), for PR builds.
+// --structure-only skips the calendar checks (bank runway), for PR builds.
 const structureOnly = process.argv.includes("--structure-only");
 
 const dayMs = 864e5;
@@ -75,24 +71,7 @@ if (!structureOnly) {
   if (stock.length) notes.push(`Variety: ${stock.length} of the next ${next.length} rounds use 3-4 stock template categories (${stock.join(", ")}). New rounds should mix in other category types.`);
 }
 
-// 2. Featured puzzle live this week. The site flips at 6am ET Tuesday, and the
-// action runs after that, so the plain date comparison is right here.
-const active = FEATURED.find(f => today >= f.activeFrom && today < f.activeUntil);
-if (structureOnly) { /* skipped */ } else if (!active) {
-  const last = FEATURED[FEATURED.length - 1];
-  problems.push(`No featured puzzle covers ${today}. The site is replaying ${last ? last.id : "nothing"} as the fallback.`);
-} else notes.push(`Featured: ${active.id} "${active.themeTitle || active.title}" live until ${active.activeUntil}.`);
-
-// 3. Stats email knows every featured puzzle.
-const winIds = new Set(WINDOWS.map(w => w.id));
-const missing = FEATURED.filter(f => !winIds.has(f.id)).map(f => f.id);
-if (missing.length) problems.push(`api/daily-stats.js FEATURED_WINDOWS is missing: ${missing.join(", ")}.`);
-for (const f of FEATURED) {
-  const w = WINDOWS.find(x => x.id === f.id);
-  if (w && (w.activeFrom !== f.activeFrom || w.activeUntil !== f.activeUntil)) problems.push(`FEATURED_WINDOWS dates for ${f.id} do not match App.js.`);
-}
-
-// 4. Structure of every round after the legacy R1-R29 block, and every featured.
+// 2. Structure of every round after the legacy R1-R29 block.
 const check = (p, tag) => {
   const flat = p.groups.flatMap(g => g.players);
   if (new Set(flat).size !== 16) problems.push(`${tag}: does not have 16 unique players.`);
@@ -101,13 +80,12 @@ const check = (p, tag) => {
   if (p.groups.some(g => g.players.length !== 4)) problems.push(`${tag}: a group does not have 4 players.`);
 };
 PUZZLES.forEach((p, i) => { if (p.id !== i + 1) problems.push(`Round numbering gap at index ${i}.`); if (p.id > 29) check(p, `R${p.id}`); });
-FEATURED.forEach(f => check(f, f.id));
 for (let i = 29; i < PUZZLES.length; i++) {
   const rep = PUZZLES[i].players.filter(x => PUZZLES[i - 1].players.includes(x));
   if (rep.length) problems.push(`R${PUZZLES[i - 1].id} -> R${PUZZLES[i].id} repeat a player on consecutive days: ${rep.join(", ")}.`);
 }
 
-// 5. Handoff (off-season connections game). Puzzles are dated and live in
+// 3. Handoff (off-season connections game). Puzzles are dated and live in
 // public/handoff/; the handoff-puzzles workflow refills them weekly. Every
 // par route must be real: consecutive teammates, at most one wild card
 // (shared head coach or college), and its length must equal par.
