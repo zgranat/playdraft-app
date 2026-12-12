@@ -63,7 +63,8 @@ export default async function handler(req, res) {
     const TYPES = ['fd_open', 'start', 'win', 'loss', 'share',
       'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share',
       'lineup_challenge', 'lineup_subscribe',
-      'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share'];
+      'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share',
+      'a2hs_tap', 'a2hs_installed'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -243,7 +244,8 @@ export default async function handler(req, res) {
         ${tr2('Came back within 3 days', show(pct(retTotal.b, retTotal.n), '%'), `${retTotal.b} of ${retTotal.n} new visitors`)}
         ${tr2('Returning visitors, 7 days', wk.retV)}
         ${tr2('Start/Sit reminder signups, 7 days', gw.ss.subs)}
-        ${tr2('Reminder subscribers, total', Number(subCount) || 0)}`)}
+        ${tr2('Reminder subscribers, total', Number(subCount) || 0)}
+        ${tr2('Add to home screen, 7 days', `${wk.ev.a2hs_tap} tapped`, `${wk.ev.a2hs_installed} installed (Android only reports this)`)}`)}
       ${retRows.length ? `<div style="height:8px"></div>${table(`
         <tr><td style="${td}color:#888;">First-touch source</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td><td style="${td}text-align:right;color:#888;">Rate</td></tr>
         ${retRows.map(([s, v]) => `<tr><td style="${td}">${s}</td><td style="${num}">${v.newAll}</td><td style="${num}">${v.backAll}</td><td style="${num}">${v.newMature ? `${pct(v.backMature, v.newMature)}%` : `<span style="${dim}">pending</span>`}</td></tr>`).join('')}`)}` : ''}`;

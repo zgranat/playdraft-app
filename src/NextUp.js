@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { playedLineupToday } from "./lineupMeta";
-import { isMe, ident } from "./startSitUi";
+import { isMe, ident, isPhone } from "./startSitUi";
 
 /* ------------------------------------------------------------------ *
  * "Today's three": the return hook on every result screen.
@@ -39,6 +39,51 @@ const untilReset = () => {
   const mins = Math.max(0, Math.round((mid - et) / 60000));
   return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
 };
+
+/* ------------------------------------------------------------------ *
+ * "Add to home screen": one quiet line under Today's three, phones only.
+ * Android/Chrome fires beforeinstallprompt on page load, so it is caught
+ * here at module load (App.js imports this file up front) and replayed on
+ * tap. iPhone Safari has no prompt, so the tap shows the two-step hint.
+ * Hidden once installed, opened from the home screen, or dismissed.
+ * The manifest stays display:minimal-ui on purpose: on iPhone a standalone
+ * app gets its own storage, which would reset players' streaks.
+ * ------------------------------------------------------------------ */
+let installEvt = null;
+try {
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
+  window.addEventListener("appinstalled", () => { installEvt = null; try { localStorage.setItem("pd_a2hs", "done"); } catch {} track("a2hs_installed"); });
+} catch {}
+const isIOS = () => { try { return /iPhone|iPad|iPod/i.test(navigator.userAgent); } catch { return false; } };
+const fromHomeScreen = () => {
+  try {
+    return !!window.navigator.standalone || ["standalone", "minimal-ui", "fullscreen"].some(m => window.matchMedia(`(display-mode: ${m})`).matches);
+  } catch { return false; }
+};
+const a2hsHidden = () => { try { return !!localStorage.getItem("pd_a2hs"); } catch { return true; } };
+
+function HomeScreenLine({ muted, line }) {
+  const [state, setState] = useState(() => (!isPhone() || fromHomeScreen() || a2hsHidden() || (!isIOS() && !installEvt) ? "off" : "idle"));
+  if (state === "off") return null;
+  const hide = (v) => { try { localStorage.setItem("pd_a2hs", v); } catch {} setState("off"); };
+  const add = () => {
+    track("a2hs_tap");
+    if (installEvt) {
+      installEvt.prompt();
+      installEvt.userChoice.then(c => { if (c && c.outcome === "accepted") hide("done"); }).catch(() => {});
+      installEvt = null;
+    } else setState("ios");
+  };
+  const btn = { background: "none", border: "none", padding: 0, cursor: "pointer", color: muted, fontSize: 13 };
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${line}`, fontSize: 13, color: muted }}>
+      {state === "ios"
+        ? <span>Tap <b>Share</b>, then <b>Add to Home Screen</b>.</span>
+        : <button onClick={add} style={{ ...btn, textDecoration: "underline", textAlign: "left" }}>Add PlayDraft to your home screen</button>}
+      <button onClick={() => hide("x")} aria-label="Dismiss" style={{ ...btn, fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
+    </div>
+  );
+}
 
 function track(type) {
   if (isMe()) return;
@@ -82,6 +127,7 @@ export default function NextUp({ current, dark }) {
             clipPath: "polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)" }}>PLAY</span>
         </button>
       ))}
+      <HomeScreenLine muted={muted} line={line} />
     </div>
   );
 }

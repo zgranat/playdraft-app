@@ -1,7 +1,7 @@
 {
   "name": "PlayDraft",
   "short_name": "PlayDraft",
-  "description": "Free daily NFL games: Four Downs and Start/Sit.",
+  "description": "Free daily NFL games: Start/Sit, Four Downs and Handoff.",
   "start_url": "/",
   "scope": "/",
   "display": "minimal-ui",
