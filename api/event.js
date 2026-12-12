@@ -10,7 +10,9 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share', 'handoff_subscribe',
   // Return hooks: tapped "play next" on a result screen (src/NextUp.js), and
   // Handoff's game-day bonus pair (#/handoff?a=..&b=..) opened / solved.
-  'nextup_startsit', 'nextup_fourdowns', 'nextup_handoff', 'bonus_open', 'bonus_win', 'bonus_share']);
+  'nextup_startsit', 'nextup_fourdowns', 'nextup_handoff', 'bonus_open', 'bonus_win', 'bonus_share',
+  // "Add to home screen" line under Today's three: tapped it, and installed (Android).
+  'a2hs_tap', 'a2hs_installed']);
 const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES]);
 // Finishing a game, per game. Credited to the player's first-touch source so
 // an ad variant can be judged on finished games, not clicks.
