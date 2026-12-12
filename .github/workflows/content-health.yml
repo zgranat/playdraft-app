@@ -1,5 +1,5 @@
-# Daily content health check. Runs after the Tuesday 6am ET featured flip.
-# If the daily bank is running low or no featured puzzle is live, it opens
+# Daily content health check. If the Four Downs, Start/Sit or Handoff bank is
+# running low or a round is malformed, it opens
 # (or updates) one GitHub issue labeled content-health and assigns the owner,
 # which GitHub emails. When everything passes again it closes that issue.
 name: Content health

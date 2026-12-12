@@ -1,6 +1,6 @@
 /* Shared Start/Sit UI pieces: theme, player faces, number formatting and
-   the anonymous id. Kept apart from StartSitDraft.js so the LIVE mode can use
-   them without downloading the historical bank. */
+   the anonymous id. Kept apart from StartSitDraft.js so Handoff and NextUp can
+   use them without downloading the historical bank. */
 import { useState } from "react";
 
 export const IMG = "https://static.www.nfl.com/image/";

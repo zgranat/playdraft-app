@@ -9,7 +9,7 @@
 //      lever, so it gets its own block.
 //   3. Coming back: 3-day return by first-touch source, reminder signups and
 //      the subscriber count.
-//   4. Game detail (7 days), Featured Puzzle, traffic sources.
+//   4. Game detail (7 days), traffic sources.
 //
 // Mondays (or ?weekly=1) add a "Week in review" block at the top: the week
 // that just ended (Mon-Sun ET) against the week before, plus plain-language
@@ -18,36 +18,6 @@
 //
 // The subject line covers both games. The old one only knew about the Four
 // Downs daily, so a day with Start/Sit games read "no finishers".
-//
-// FEATURED_WINDOWS mirrors the `id` / `activeFrom` / `activeUntil` fields of
-// FEATURED_PUZZLES in src/App.js. Featured events are keyed by puzzle id, so
-// the Featured line is cumulative for the week. Add a row whenever a new
-// Featured Puzzle ships; if you forget, this falls back to the latest window.
-const FEATURED_WINDOWS = [
-  { id: 'wk-2026-08-23', activeFrom: '2026-08-23', activeUntil: '2026-09-01' },
-  { id: 'wk-2026-09-01', activeFrom: '2026-09-01', activeUntil: '2026-09-08' },
-  { id: 'wk-2026-09-08', activeFrom: '2026-09-08', activeUntil: '2026-09-15' },
-  { id: 'wk-2026-09-15', activeFrom: '2026-09-15', activeUntil: '2026-09-22' },
-  { id: 'wk-2026-09-22', activeFrom: '2026-09-22', activeUntil: '2026-09-29' },
-  { id: 'wk-2026-09-29', activeFrom: '2026-09-29', activeUntil: '2026-10-06' },
-  { id: 'wk-2026-10-06', activeFrom: '2026-10-06', activeUntil: '2026-10-13' },
-  { id: 'wk-2026-10-13', activeFrom: '2026-10-13', activeUntil: '2026-10-20' },
-  { id: 'wk-2026-10-20', activeFrom: '2026-10-20', activeUntil: '2026-10-27' },
-  { id: 'wk-2026-10-27', activeFrom: '2026-10-27', activeUntil: '2026-11-03' },
-  { id: 'wk-2026-11-03', activeFrom: '2026-11-03', activeUntil: '2026-11-10' },
-  { id: 'wk-2026-11-10', activeFrom: '2026-11-10', activeUntil: '2026-11-17' },
-  { id: 'wk-2026-11-17', activeFrom: '2026-11-17', activeUntil: '2026-11-24' },
-  { id: 'wk-2026-11-24', activeFrom: '2026-11-24', activeUntil: '2026-12-01' },
-  { id: 'wk-2026-12-01', activeFrom: '2026-12-01', activeUntil: '2026-12-08' },
-  { id: 'wk-2026-12-08', activeFrom: '2026-12-08', activeUntil: '2026-12-15' },
-];
-
-function resolveFeatured(dateKey) {
-  if (!FEATURED_WINDOWS.length) return { id: '', source: 'none' };
-  const hit = FEATURED_WINDOWS.find(f => dateKey >= f.activeFrom && dateKey < f.activeUntil);
-  if (hit) return { id: hit.id, source: 'active' };
-  return { id: FEATURED_WINDOWS[FEATURED_WINDOWS.length - 1].id, source: 'fallback' };
-}
 
 // The target Zack set on 2026-12-11. Every email leads with progress on it.
 const DAU_GOAL = 50;
@@ -88,12 +58,11 @@ export default async function handler(req, res) {
     const yesterday = etDay(1);
     const week = [1, 2, 3, 4, 5, 6, 7].map(etDay);           // ending yesterday
     const cohortDays = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => ({ d: etDay(i), mature: i >= 4 }));
-    const { id: featuredId, source: featuredIdSource } = resolveFeatured(yesterday);
 
     // ---- Per-day set counts for every event type, over the week ----
     const TYPES = ['fd_open', 'start', 'win', 'loss', 'share',
       'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share',
-      'lineup_challenge', 'lineup_subscribe', 'live_open', 'live_pick', 'live_result', 'live_share',
+      'lineup_challenge', 'lineup_subscribe',
       'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share'];
     const cmds = [];
     for (const d of week) {
@@ -132,7 +101,7 @@ export default async function handler(req, res) {
     // the number the goal is set on (DAU_GOAL, 50 from 2026-12-11). 14 days so
     // the weekly block can compare weeks. ----
     const dauDays = Array.from({ length: 14 }, (_, i) => etDay(i + 1));
-    const OPEN_KEYS = ['fd_open', 'lineup_open', 'handoff_open', 'live_open'];
+    const OPEN_KEYS = ['fd_open', 'lineup_open', 'handoff_open'];
     const dauOut = await pipe(dauDays.map(d => ['SUNION', ...OPEN_KEYS.map(t => `evt:${t}:${d}`)]));
     const dau = dauDays.map((d, i) => ({ d, n: (dauOut[i] || []).length }));
     const dauY = dau[0].n;
@@ -212,16 +181,6 @@ export default async function handler(req, res) {
     const retTotal = Object.values(ret).reduce((a, r) => ({ n: a.n + r.newMature, b: a.b + r.backMature }), { n: 0, b: 0 });
     const retRows = Object.entries(ret).sort((a, b) => b[1].newAll - a[1].newAll).slice(0, 8);
 
-    // ---- Featured Puzzle, cumulative for its week ----
-    let featured = null;
-    if (featuredId) {
-      const [fs, fw, fl, fsh] = await pipe([
-        ['SCARD', `evt:featured_start:${featuredId}`], ['SCARD', `evt:featured_win:${featuredId}`],
-        ['SCARD', `evt:featured_loss:${featuredId}`], ['SCARD', `evt:featured_share:${featuredId}`],
-      ]);
-      featured = { id: featuredId, idSource: featuredIdSource, started: fs || 0, won: fw || 0, finished: (fw || 0) + (fl || 0), shared: fsh || 0 };
-    }
-
     // ---- Sources, last 7 days ----
     const sources = {};
     const bump = (s, f, n) => { sources[s] = sources[s] || { new: 0, back: 0, fd: 0, ss: 0, ho: 0 }; sources[s][f] += n; };
@@ -276,8 +235,7 @@ export default async function handler(req, res) {
         ${tr2('Shared', wShared, `${show(pct(wShared, wFinished), '%')} of finishers`)}
         ${viaTxt ? tr2('Start/Sit share buttons', viaTxt) : ''}
         ${tr2('Challenge links opened', gw.ss.challenges, 'vault posts and friend links')}
-        ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}
-        ${tr2('Start/Sit LIVE (this week\'s real calls)', `${wk.ev.live_pick} locked picks`, `${wk.ev.live_open} opened · ${wk.ev.live_result} saw results · ${wk.ev.live_share} shared`)}`)}`;
+        ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}`;
 
     const backHtml = `
       ${h3('Coming back', 'Return rate counts only first visits 4–10 days old, which have had their full 3 days.')}
@@ -304,7 +262,6 @@ export default async function handler(req, res) {
         <b>Four Downs:</b> solve rate ${show(pct(gw.fd.won, gw.fd.finished), '%')},
         ${show(avg(wk.wrongSum, gw.fd.finished))} wrong guesses per game, ${show(pct(wk.clean, gw.fd.won), '%')} clean.<br>
         <b>Handoff:</b> solve rate ${show(pct(gw.ho.won, gw.ho.finished), '%')}, ${show(pct(gw.ho.par, gw.ho.won), '%')} of solves at par.
-        ${featured ? `<br><b>Featured ${featured.id}:</b> ${featured.started} started, ${featured.finished} finished, ${featured.won} solved, ${featured.shared} shared${featured.idSource === 'fallback' ? ' <i>(no window for this date, showing the latest)</i>' : ''}.` : ''}
       </p>`;
 
     const sourcesHtml = `
@@ -333,7 +290,6 @@ export default async function handler(req, res) {
       if (newSources.length) flags.push(`New traffic source: ${newSources.join(', ')}.`);
       if (prev.visitors >= 10 && wk.visitors >= prev.visitors * 1.5) flags.push(`Visitors up ${delta(wk.visitors, prev.visitors)} on the week before.`);
       if (prev.visitors >= 10 && wk.visitors <= prev.visitors * 0.5) flags.push(`Visitors down ${delta(wk.visitors, prev.visitors)} on the week before.`);
-      if (featured && featured.idSource === 'fallback') flags.push('No featured puzzle is scheduled for this week; the site is replaying the last one.');
       weeklyHtml = `
       ${h3(`Week in review · ${week[6]} to ${week[0]}`, `Against ${prev.from} to ${prev.to}.`)}
       ${table(`
@@ -400,7 +356,7 @@ export default async function handler(req, res) {
       week: { visitors: wk.visitors, new: wk.newV, returning: wk.retV, games: gw, finished: wFinished, shared: wShared,
         via, fromShareNew, fromShareFin, startsit: ls },
       returns: { rate: pct(retTotal.b, retTotal.n), back: retTotal.b, of: retTotal.n, bySource: ret },
-      subscribers: Number(subCount) || 0, featured, sources, growth,
+      subscribers: Number(subCount) || 0, sources, growth,
     });
   } catch (err) {
     return res.status(500).json({ error: String(err).slice(0, 300) });

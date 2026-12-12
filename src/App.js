@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineupNumber } from "./lineupMeta";
-import { loadLiveIndex, liveStatus, lockLabel } from "./liveMeta";
 import NextUp from "./NextUp";
 // The lineup bank is big, so Start/Sit loads only when someone opens it.
 const StartSit = lazy(() => import("./StartSitDraft"));
-const StartSitLive = lazy(() => import("./StartSitLive"));
 const Handoff = lazy(() => import("./Handoff"));
 
 // ============================================================
@@ -1892,421 +1890,6 @@ const FEEDBACK_URL = "https://forms.gle/s2Jk2vvLfLTJLPLd8";
 // Guest puzzle form switched off for now (Oct 2026). Set the URL to bring the CTAs back.
 const SUBMIT_PUZZLE_URL = "";
 
-// ============================================================
-// FEATURED WEEKLY PUZZLE
-// ------------------------------------------------------------
-// A themed puzzle that runs alongside the daily, resetting Tuesday
-// 6am ET (after Monday Night Football, so real-game themes can be
-// authored off completed results). Date-bounded, NOT modulo — a
-// themed puzzle is tied to a real-world moment and must not rotate
-// back around. When no week is active, FEATURED_FALLBACK runs so
-// the slot is never empty.
-// ============================================================
-const FEATURED_RESET_HOUR = 6; // 6am ET Tuesday
-
-const FEATURED_PUZZLES = [
-  {
-    id: "wk-2026-08-23",
-    weekLabel: "WEEK OF AUG 23",
-    themeTitle: "2025 FANTASY REWIND",
-    themeBlurb: "The MVPs, the busts, the waiver-wire miracles, and the guys who broke your heart — all from the season that just happened.",
-    activeFrom: "2026-08-23",
-    activeUntil: "2026-09-01",
-    title: "FEATURED · 2025 FANTASY REWIND",
-    players: [
-      "CHRISTIAN MCCAFFREY","DERRICK HENRY","JAXON SMITH-NJIGBA","PUKA NACUA",
-      "JUSTIN JEFFERSON","GARRETT WILSON","ASHTON JEANTY","BRIAN THOMAS JR",
-      "JAVONTE WILLIAMS","MICHAEL WILSON","JACORY CROSKEY-MERRITT","TRE TUCKER",
-      "BRANDON AIYUK","JAHMYR GIBBS","EMEKA EGBUKA","JERRY JEUDY"
-    ],
-    groups: [
-      { id:"A", players:["CHRISTIAN MCCAFFREY","DERRICK HENRY","JAXON SMITH-NJIGBA","PUKA NACUA"], label:"TOP FANTASY SCORERS AT THEIR POSITION DURING THE 2025 NFL SEASON", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["JUSTIN JEFFERSON","GARRETT WILSON","ASHTON JEANTY","BRIAN THOMAS JR"], label:"AMONG THE BIGGEST FANTASY FOOTBALL BUSTS OF THE 2025 SEASON", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["JAVONTE WILLIAMS","MICHAEL WILSON","JACORY CROSKEY-MERRITT","TRE TUCKER"], label:"UNHERALDED 2025 PLAYERS WHO DELIVERED A LEAGUE-WINNING STRETCH FROM NOWHERE", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["BRANDON AIYUK","JAHMYR GIBBS","EMEKA EGBUKA","JERRY JEUDY"], label:"TALENTED 2025 FANTASY PLAYERS DERAILED BY INCONSISTENCY OR SITUATION", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-09-01",
-    weekLabel: "WEEK OF SEP 1",
-    themeTitle: "2025 FANTASY REWIND",
-    themeBlurb: "The guys who won you the title, the guys who cost you it, and the waiver adds nobody saw coming \u2014 all from the season that just happened.",
-    activeFrom: "2026-09-01",
-    activeUntil: "2026-09-08",
-    title: "FEATURED \u00b7 2025 FANTASY REWIND",
-    players: [
-      "JOSH ALLEN","JONATHAN TAYLOR","PUKA NACUA","TREY McBRIDE",
-      "DAVANTE ADAMS","DK METCALF","DEEBO SAMUEL","STEFON DIGGS",
-      "JUSTIN JEFFERSON","BRIAN THOMAS JR.","LAMAR JACKSON","MATTHEW GOLDEN",
-      "MICHAEL WILSON","WAN'DALE ROBINSON","HAROLD FANNIN JR.","MATTHEW STAFFORD"
-    ],
-    groups: [
-      { id:"A", players:["JOSH ALLEN","JONATHAN TAYLOR","PUKA NACUA","TREY McBRIDE"], label:"FINISHED 2025 AS THE #1 FANTASY SCORER AT THEIR POSITION", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["DAVANTE ADAMS","DK METCALF","DEEBO SAMUEL","STEFON DIGGS"], label:"SIGNED OR WERE TRADED TO A NEW TEAM BEFORE THE 2025 SEASON", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["JUSTIN JEFFERSON","BRIAN THOMAS JR.","LAMAR JACKSON","MATTHEW GOLDEN"], label:"AMONG THE BIGGEST FANTASY BUSTS OF THE 2025 SEASON", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["MICHAEL WILSON","WAN'DALE ROBINSON","HAROLD FANNIN JR.","MATTHEW STAFFORD"], label:"LEAGUE-WINNING WAIVER-WIRE ADDS OF THE 2025 SEASON", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-09-08",
-    weekLabel: "WEEK OF SEP 8",
-    themeTitle: "DRAFT DAY",
-    themeBlurb: "Your board is set and Week 1 is Wednesday. One last puzzle before any of it counts.",
-    activeFrom: "2026-09-08",
-    activeUntil: "2026-09-15",
-    title: "FEATURED \u00b7 DRAFT DAY",
-    players: [
-      "JAHMYR GIBBS","BIJAN ROBINSON","PUKA NACUA","JA'MARR CHASE",
-      "PATRICK MAHOMES","JOSH ALLEN","LAMAR JACKSON","CAM NEWTON",
-      "EMMITT SMITH","MARSHALL FAULK","LaDAINIAN TOMLINSON","TERRELL DAVIS",
-      "FERNANDO MENDOZA","JEREMIYAH LOVE","CARNELL TATE","JORDYN TYSON"
-    ],
-    groups: [
-      { id:"A", players:["JAHMYR GIBBS","BIJAN ROBINSON","PUKA NACUA","JA'MARR CHASE"], label:"FIRST-ROUND PICKS IN 2026 FANTASY DRAFTS", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["PATRICK MAHOMES","JOSH ALLEN","LAMAR JACKSON","CAM NEWTON"], label:"FINISHED A SEASON AS THE OVERALL FANTASY QB1", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["EMMITT SMITH","MARSHALL FAULK","LaDAINIAN TOMLINSON","TERRELL DAVIS"], label:"RETIRED RUNNING BACKS WITH A GOLD JACKET", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["FERNANDO MENDOZA","JEREMIYAH LOVE","CARNELL TATE","JORDYN TYSON"], label:"SELECTED IN THE FIRST ROUND OF THE 2026 NFL DRAFT", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-09-15",
-    weekLabel: "WEEK OF SEP 15",
-    themeTitle: "WEEK 1 REWIND",
-    themeBlurb: "Everyone here played in Week 1. Sorting out why is the hard part.",
-    activeFrom: "2026-09-15",
-    activeUntil: "2026-09-22",
-    title: "FEATURED \u00b7 WEEK 1 REWIND",
-    players: [
-      "T.J. WATT","AIDAN HUTCHINSON","GREG ROUSSEAU","ALEX HIGHSMITH",
-      "JAHMYR GIBBS","DERRICK HENRY","D'ANDRE SWIFT","ASHTON JEANTY",
-      "A.J. BROWN","MIKE EVANS","KIRK COUSINS","ISAIAH LIKELY",
-      "MALIK NABERS","CAM SKATTEBO","TUCKER KRAFT","SAM LaPORTA"
-    ],
-    groups: [
-      { id:"A", players:["T.J. WATT","AIDAN HUTCHINSON","GREG ROUSSEAU","ALEX HIGHSMITH"], label:"RECORDED TWO OR MORE SACKS IN WEEK 1", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["JAHMYR GIBBS","DERRICK HENRY","D'ANDRE SWIFT","ASHTON JEANTY"], label:"RUSHED FOR 100 YARDS IN WEEK 1", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["A.J. BROWN","MIKE EVANS","KIRK COUSINS","ISAIAH LIKELY"], label:"PLAYED THEIR FIRST GAME FOR A NEW TEAM", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["MALIK NABERS","CAM SKATTEBO","TUCKER KRAFT","SAM LaPORTA"], label:"MISSED THE BACK HALF OF LAST SEASON WITH INJURY", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-09-22",
-    weekLabel: "WEEK OF SEP 22",
-    themeTitle: "WEEK 2 REWIND",
-    themeBlurb: "Two weeks in and the headlines are already stacking up. Every name here made one on Sunday, or Thursday.",
-    activeFrom: "2026-09-22",
-    activeUntil: "2026-09-29",
-    title: "FEATURED \u00b7 WEEK 2 REWIND",
-    players: [
-      "CALEB WILLIAMS","JAYDEN DANIELS","JAYDEN REED","SAUCE GARDNER",
-      "JARED GOFF","JAHMYR GIBBS","JAMES COOK","DALTON KINCAID",
-      "DAK PRESCOTT","PATRICK MAHOMES","BRYCE YOUNG","KIRK COUSINS",
-      "JAXON SMITH-NJIGBA","CeeDEE LAMB","STEFON DIGGS","DARREN WALLER"
-    ],
-    groups: [
-      { id:"A", players:["CALEB WILLIAMS","JAYDEN DANIELS","JAYDEN REED","SAUCE GARDNER"], label:"LEFT THEIR WEEK 2 GAME WITH AN INJURY", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["JARED GOFF","JAHMYR GIBBS","JAMES COOK","DALTON KINCAID"], label:"PLAYED IN THE FIRST GAME AT THE BILLS' NEW STADIUM", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["DAK PRESCOTT","PATRICK MAHOMES","BRYCE YOUNG","KIRK COUSINS"], label:"THREW 3+ TOUCHDOWN PASSES IN A WEEK 2 WIN", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["JAXON SMITH-NJIGBA","CeeDEE LAMB","STEFON DIGGS","DARREN WALLER"], label:"CAUGHT MULTIPLE TOUCHDOWN PASSES IN WEEK 2", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-09-29",
-    weekLabel: "WEEK OF SEP 29",
-    themeTitle: "WEEK 3 REWIND",
-    themeBlurb: "A walk-off in Rio, a pile of injuries, and five teams still perfect. Everyone here was part of the story.",
-    activeFrom: "2026-09-29",
-    activeUntil: "2026-10-06",
-    title: "FEATURED · WEEK 3 REWIND",
-    players: [
-      "LAMAR JACKSON","DERRICK HENRY","DAK PRESCOTT","ZAY FLOWERS",
-      "DE'VON ACHANE","BREECE HALL","TRAVIS ETIENNE JR.","BAKER MAYFIELD",
-      "PATRICK MAHOMES","JOSH ALLEN","BROCK PURDY","JAMES COOK",
-      "JAXON SMITH-NJIGBA","GARRETT WILSON","KENYON SADIQ","DRAKE LONDON"
-    ],
-    groups: [
-      { id:"A", players:["LAMAR JACKSON","DERRICK HENRY","DAK PRESCOTT","ZAY FLOWERS"], label:"PLAYED IN THE NFL'S FIRST GAME IN RIO DE JANEIRO", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["DE'VON ACHANE","BREECE HALL","TRAVIS ETIENNE JR.","BAKER MAYFIELD"], label:"LEFT THEIR WEEK 3 GAME WITH AN INJURY", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["PATRICK MAHOMES","JOSH ALLEN","BROCK PURDY","JAMES COOK"], label:"PLAYS FOR A TEAM THAT STARTED 3-0", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["JAXON SMITH-NJIGBA","GARRETT WILSON","KENYON SADIQ","DRAKE LONDON"], label:"HAD 100+ RECEIVING YARDS IN WEEK 3", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-10-06",
-    weekLabel: "WEEK OF OCT 6",
-    themeTitle: "WEEK 4 REWIND",
-    themeBlurb: "Three teams still perfect, 400-yard days that still ended in losses, and a rough Sunday in the trainer's room.",
-    activeFrom: "2026-10-06",
-    activeUntil: "2026-10-13",
-    title: "FEATURED · WEEK 4 REWIND",
-    players: [
-      "PATRICK MAHOMES","BROCK PURDY","CHRISTIAN McCAFFREY","KYLER MURRAY",
-      "JOE BURROW","JARED GOFF","KIRK COUSINS","C.J. STROUD",
-      "CeeDEE LAMB","TETAIROA McMILLAN","PUKA NACUA","CARNELL TATE",
-      "LAMAR JACKSON","JA'MARR CHASE","SAQUON BARKLEY","D.J. MOORE"
-    ],
-    groups: [
-      { id:"A", players:["PATRICK MAHOMES","BROCK PURDY","CHRISTIAN McCAFFREY","KYLER MURRAY"], label:"PLAYS FOR A TEAM THAT'S 4-0", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["JOE BURROW","JARED GOFF","KIRK COUSINS","C.J. STROUD"], label:"THREW FOR 300+ YARDS IN A WEEK 4 LOSS", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["CeeDEE LAMB","TETAIROA McMILLAN","PUKA NACUA","CARNELL TATE"], label:"HAD 125+ RECEIVING YARDS IN WEEK 4", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["LAMAR JACKSON","JA'MARR CHASE","SAQUON BARKLEY","D.J. MOORE"], label:"EXITED HIS WEEK 4 GAME WITH AN INJURY", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-10-13",
-    weekLabel: "WEEK OF OCT 13",
-    themeTitle: "WEEK 5 REWIND",
-    themeBlurb: "A 27-27 tie, three teams still looking for their first win, and touchdowns everywhere else. Everyone here made Sunday's box score.",
-    activeFrom: "2026-10-13",
-    activeUntil: "2026-10-20",
-    title: "FEATURED · WEEK 5 REWIND",
-    players: [
-      "JUSTIN HERBERT","CAM WARD","CALVIN RIDLEY","MALIK WILLIS",
-      "JAHMYR GIBBS","AARON JONES","JAYDEN DANIELS","JAYLEN WARREN",
-      "JOE BURROW","AARON RODGERS","JAMEIS WINSTON","JARED GOFF",
-      "CHRISTIAN WATSON","JAMESON WILLIAMS","PAT FREIERMUTH","ISAIAH LIKELY"
-    ],
-    groups: [
-      { id:"A", players:["JUSTIN HERBERT","CAM WARD","CALVIN RIDLEY","MALIK WILLIS"], label:"PLAYS FOR A TEAM THAT'S 0-5", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["JAHMYR GIBBS","AARON JONES","JAYDEN DANIELS","JAYLEN WARREN"], label:"RUSHED FOR 100+ YARDS IN WEEK 5", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["JOE BURROW","AARON RODGERS","JAMEIS WINSTON","JARED GOFF"], label:"THREW 3+ TOUCHDOWN PASSES IN WEEK 5", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["CHRISTIAN WATSON","JAMESON WILLIAMS","PAT FREIERMUTH","ISAIAH LIKELY"], label:"CAUGHT TWO TOUCHDOWN PASSES IN WEEK 5", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-10-20",
-    weekLabel: "WEEK OF OCT 20",
-    themeTitle: "WEEK 6 REWIND",
-    themeBlurb: "A walk-off kick at Wembley, a pileup in the trainer's room, and a crowded race at 4-2. Everyone here was part of Sunday's story.",
-    activeFrom: "2026-10-20",
-    activeUntil: "2026-10-27",
-    title: "FEATURED · WEEK 6 REWIND",
-    players: [
-      "C.J. STROUD","NICO COLLINS","TRAVIS HUNTER","MARVIN HARRISON JR.",
-      "KENNETH WALKER III","KYLE PITTS","TRE TUCKER","D'ANDRE SWIFT",
-      "DAVANTE ADAMS","LADD McCONKEY","ROMEO DOUBS","RASHOD BATEMAN",
-      "DESHAUN WATSON","DRAKE MAYE","JORDAN LOVE","AARON RODGERS"
-    ],
-    groups: [
-      { id:"A", players:["C.J. STROUD","NICO COLLINS","TRAVIS HUNTER","MARVIN HARRISON JR."], label:"PLAYED IN THE TEXANS-JAGUARS LONDON GAME", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["KENNETH WALKER III","KYLE PITTS","TRE TUCKER","D'ANDRE SWIFT"], label:"SCORED TWO TOUCHDOWNS IN WEEK 6", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["DAVANTE ADAMS","LADD McCONKEY","ROMEO DOUBS","RASHOD BATEMAN"], label:"LEFT HIS WEEK 6 GAME WITH AN INJURY", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["DESHAUN WATSON","DRAKE MAYE","JORDAN LOVE","AARON RODGERS"], label:"STARTING QB FOR A TEAM THAT'S 4-2", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-10-27",
-    weekLabel: "WEEK OF OCT 27",
-    themeTitle: "WEEK 7 REWIND",
-    themeBlurb: "A Sunday in Paris, a walk-off in Detroit, and a pile of 2-5 teams running out of runway. Everyone here made Week 7's box score.",
-    activeFrom: "2026-10-27",
-    activeUntil: "2026-11-03",
-    title: "FEATURED · WEEK 7 REWIND",
-    players: [
-      "AARON RODGERS","DK METCALF","T.J. WATT","ALVIN KAMARA",
-      "TONY POLLARD","BUCKY IRVING","QUINSHON JUDKINS","JAMESON WILLIAMS",
-      "TEE HIGGINS","JAXON SMITH-NJIGBA","MALIK NABERS","AMON-RA ST. BROWN",
-      "C.J. STROUD","DANIEL JONES","GENO SMITH","BAKER MAYFIELD"
-    ],
-    groups: [
-      { id:"A", players:["AARON RODGERS", "DK METCALF", "T.J. WATT", "ALVIN KAMARA"], label:"PLAYED IN THE STEELERS-SAINTS GAME IN PARIS", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["TONY POLLARD", "BUCKY IRVING", "QUINSHON JUDKINS", "JAMESON WILLIAMS"], label:"SCORED TWO OR MORE TOUCHDOWNS IN WEEK 7", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["TEE HIGGINS", "JAXON SMITH-NJIGBA", "MALIK NABERS", "AMON-RA ST. BROWN"], label:"HAD 100+ RECEIVING YARDS IN WEEK 7", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["C.J. STROUD", "DANIEL JONES", "GENO SMITH", "BAKER MAYFIELD"], label:"STARTING QB FOR A TEAM THAT'S 2-5", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-11-03",
-    weekLabel: "WEEK OF NOV 3",
-    themeTitle: "WEEK 8 REWIND",
-    themeBlurb: "Monster days on the ground, an overtime shootout, and a statement win on Monday night. Everyone here made Week 8's box score.",
-    activeFrom: "2026-11-03",
-    activeUntil: "2026-11-10",
-    title: "FEATURED · WEEK 8 REWIND",
-    players: [
-      "CALEB WILLIAMS","SAM DARNOLD","COOPER KUPP","ROME ODUNZE",
-      "JAHMYR GIBBS","BUCKY IRVING","JAYLEN WARREN","BRAELON ALLEN",
-      "LAMAR JACKSON","JEREMIYAH LOVE","HUNTER HENRY","JAKE FERGUSON",
-      "JOE BURROW","PATRICK MAHOMES","TREVOR LAWRENCE","GARDNER MINSHEW"
-    ],
-    groups: [
-      { id:"A", players:["CALEB WILLIAMS", "SAM DARNOLD", "COOPER KUPP", "ROME ODUNZE"], label:"PLAYED IN MONDAY NIGHT'S BEARS-SEAHAWKS GAME", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["JAHMYR GIBBS", "BUCKY IRVING", "JAYLEN WARREN", "BRAELON ALLEN"], label:"RUSHED FOR 140+ YARDS IN WEEK 8", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["LAMAR JACKSON", "JEREMIYAH LOVE", "HUNTER HENRY", "JAKE FERGUSON"], label:"LEFT HIS WEEK 8 GAME WITH AN INJURY", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["JOE BURROW", "PATRICK MAHOMES", "TREVOR LAWRENCE", "GARDNER MINSHEW"], label:"THREW 3+ TOUCHDOWN PASSES IN WEEK 8", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-11-10",
-    weekLabel: "WEEK OF NOV 10",
-    themeTitle: "WEEK 9 REWIND",
-    themeBlurb: "A Sunday in Madrid, a five-touchdown day for Stroud, and four teams already at seven wins. Everyone here made Week 9's box score.",
-    activeFrom: "2026-11-10",
-    activeUntil: "2026-11-17",
-    title: "FEATURED · WEEK 9 REWIND",
-    players: [
-      "JA'MARR CHASE","BIJAN ROBINSON","MICHAEL PENIX JR.","DRAKE LONDON",
-      "BO NIX","CALEB WILLIAMS","BROCK PURDY","JOSH ALLEN",
-      "KENNETH WALKER III","BUCKY IRVING","CHRISTIAN McCAFFREY","KAYSHON BOUTTE",
-      "C.J. STROUD","JORDAN LOVE","DRAKE MAYE","BRYCE YOUNG"
-    ],
-    groups: [
-      { id:"A", players:["JA'MARR CHASE", "BIJAN ROBINSON", "MICHAEL PENIX JR.", "DRAKE LONDON"], label:"PLAYED IN THE BENGALS-FALCONS GAME IN MADRID", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["BO NIX", "CALEB WILLIAMS", "BROCK PURDY", "JOSH ALLEN"], label:"STARTING QB FOR A TEAM WITH 7 WINS", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["KENNETH WALKER III", "BUCKY IRVING", "CHRISTIAN McCAFFREY", "KAYSHON BOUTTE"], label:"SCORED TWO OR MORE TOUCHDOWNS IN WEEK 9", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["C.J. STROUD", "JORDAN LOVE", "DRAKE MAYE", "BRYCE YOUNG"], label:"THREW 3+ TOUCHDOWN PASSES IN WEEK 9", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-11-17",
-    weekLabel: "WEEK OF NOV 17",
-    themeTitle: "WEEK 10 REWIND",
-    themeBlurb: "A Sunday night rout in Cincinnati, a rough morning in Munich, and a logjam at 7-2. Everyone here made Week 10's box score.",
-    activeFrom: "2026-11-17",
-    activeUntil: "2026-11-24",
-    title: "FEATURED · WEEK 10 REWIND",
-    players: [
-      "JA'MARR CHASE","AARON RODGERS","DK METCALF","PAT FREIERMUTH",
-      "DRAKE MAYE","AIDAN HUTCHINSON","A.J. BROWN","GENO SMITH",
-      "PATRICK MAHOMES","TREVOR LAWRENCE","KIRK COUSINS","JARED GOFF",
-      "CHRISTIAN McCAFFREY","GEORGE PICKENS","AMON-RA ST. BROWN","JOSH ALLEN"
-    ],
-    groups: [
-      { id:"A", players:["JA'MARR CHASE", "AARON RODGERS", "DK METCALF", "PAT FREIERMUTH"], label:"PLAYED IN SUNDAY NIGHT'S STEELERS-BENGALS GAME", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["DRAKE MAYE", "AIDAN HUTCHINSON", "A.J. BROWN", "GENO SMITH"], label:"LEFT HIS WEEK 10 GAME WITH AN INJURY", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["PATRICK MAHOMES", "TREVOR LAWRENCE", "KIRK COUSINS", "JARED GOFF"], label:"STARTING QB FOR A TEAM THAT'S 7-2", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["CHRISTIAN McCAFFREY", "GEORGE PICKENS", "AMON-RA ST. BROWN", "JOSH ALLEN"], label:"SCORED TWO OR MORE TOUCHDOWNS IN WEEK 10", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-11-24",
-    weekLabel: "WEEK OF NOV 24",
-    themeTitle: "WEEK 11 REWIND",
-    themeBlurb: "A Sunday night rout in Mexico City, a 51-point day in Dallas, and a four-way logjam at 8-2. Everyone here made Week 11's box score.",
-    activeFrom: "2026-11-24",
-    activeUntil: "2026-12-01",
-    title: "FEATURED · WEEK 11 REWIND",
-    players: [
-      "BROCK PURDY","KIRK COUSINS","NICK BOSA","JUSTIN JEFFERSON",
-      "CALEB WILLIAMS","JARED GOFF","BO NIX","PATRICK MAHOMES",
-      "TRAVIS KELCE","LADD McCONKEY","STERLING SHEPARD","JAHMYR GIBBS",
-      "CeeDEE LAMB","GEORGE PICKENS","CHRIS OLAVE","EMMETT JOHNSON"
-    ],
-    groups: [
-      { id:"A", players:["BROCK PURDY", "KIRK COUSINS", "NICK BOSA", "JUSTIN JEFFERSON"], label:"PLAYED IN THE 49ERS-VIKINGS GAME IN MEXICO CITY", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["CALEB WILLIAMS", "JARED GOFF", "BO NIX", "PATRICK MAHOMES"], label:"STARTING QB FOR A TEAM THAT'S 8-2", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["TRAVIS KELCE", "LADD McCONKEY", "STERLING SHEPARD", "JAHMYR GIBBS"], label:"SCORED TWO OR MORE TOUCHDOWNS IN WEEK 11", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["CeeDEE LAMB", "GEORGE PICKENS", "CHRIS OLAVE", "EMMETT JOHNSON"], label:"HAD A 100-YARD RUSHING OR RECEIVING GAME IN WEEK 11", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-12-01",
-    weekLabel: "WEEK OF DEC 1",
-    themeTitle: "WEEK 12 REWIND",
-    themeBlurb: "A soggy Thanksgiving in Buffalo, a record comeback in Dallas, and a crowd at 8-3. Everyone here made Week 12's box score.",
-    activeFrom: "2026-12-01",
-    activeUntil: "2026-12-08",
-    title: "FEATURED · WEEK 12 REWIND",
-    players: [
-      "JOSH ALLEN","JAMES COOK","HARRISON BUTKER","TYLER BASS",
-      "JOE BURROW","KIRK COUSINS","TREVOR LAWRENCE","JARED GOFF",
-      "JAHMYR GIBBS","RHAMONDRE STEVENSON","DeVONTA SMITH","JONATHAN TAYLOR",
-      "DESHAUN WATSON","SAQUON BARKLEY","WILL ANDERSON JR.","BRENTON STRANGE"
-    ],
-    groups: [
-      { id:"A", players:["JOSH ALLEN", "JAMES COOK", "HARRISON BUTKER", "TYLER BASS"], label:"PLAYED IN THE CHIEFS-BILLS THANKSGIVING GAME", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["JOE BURROW", "KIRK COUSINS", "TREVOR LAWRENCE", "JARED GOFF"], label:"STARTING QB FOR A TEAM THAT'S 8-3", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["JAHMYR GIBBS", "RHAMONDRE STEVENSON", "DeVONTA SMITH", "JONATHAN TAYLOR"], label:"SCORED TWO OR MORE TOUCHDOWNS IN WEEK 12", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["DESHAUN WATSON", "SAQUON BARKLEY", "WILL ANDERSON JR.", "BRENTON STRANGE"], label:"LEFT HIS WEEK 12 GAME WITH AN INJURY", color:"#8B1A2A", difficulty:4 }
-    ]
-  },
-  {
-    id: "wk-2026-12-08",
-    weekLabel: "WEEK OF DEC 8",
-    themeTitle: "WEEK 13 REWIND",
-    themeBlurb: "A Thursday grinder at SoFi, a 219-yard day in Minnesota, and a rough Sunday for left tackles and quarterbacks. Everyone here made Week 13's box score.",
-    activeFrom: "2026-12-08",
-    activeUntil: "2026-12-15",
-    title: "FEATURED · WEEK 13 REWIND",
-    players: [
-      "PATRICK MAHOMES","MATTHEW STAFFORD","TRAVIS KELCE","KENNETH WALKER III",
-      "BROCK PURDY","CALEB WILLIAMS","BO NIX","JORDAN LOVE",
-      "JUSTIN JEFFERSON","JA'MARR CHASE","ROME ODUNZE","CARNELL TATE",
-      "JAYDEN DANIELS","PENEI SEWELL","MICHAEL PENIX JR.","JAHMYR GIBBS"
-    ],
-    groups: [
-      { id:"A", players:["PATRICK MAHOMES", "MATTHEW STAFFORD", "TRAVIS KELCE", "KENNETH WALKER III"], label:"PLAYED IN THURSDAY NIGHT'S CHIEFS-RAMS GAME", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["BROCK PURDY", "CALEB WILLIAMS", "BO NIX", "JORDAN LOVE"], label:"THREW 3+ TOUCHDOWN PASSES IN WEEK 13", color:"#2E6B3E", difficulty:2 },
-      { id:"C", players:["JUSTIN JEFFERSON", "JA'MARR CHASE", "ROME ODUNZE", "CARNELL TATE"], label:"HAD 100+ RECEIVING YARDS IN WEEK 13", color:"#1B4F8A", difficulty:3 },
-      { id:"D", players:["JAYDEN DANIELS", "PENEI SEWELL", "MICHAEL PENIX JR.", "JAHMYR GIBBS"], label:"LEFT HIS WEEK 13 GAME WITH AN INJURY", color:"#8B1A2A", difficulty:4 }
-    ]
-  }
-];
-
-// Runs whenever no dated week is active. Never leaves the slot broken:
-// falls back to the most recently authored featured puzzle rather than
-// leaving the banner in a dead "turnover on downs" state.
-const FEATURED_FALLBACK = FEATURED_PUZZLES[FEATURED_PUZZLES.length - 1] || null;
-
-// ET wall-clock parts — matches the daily reset timezone convention.
-const etNow = () => {
-  const f = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false
-  });
-  const out = {};
-  f.formatToParts(new Date()).forEach(x => { out[x.type] = x.value; });
-  return out;
-};
-
-// The date the featured week is "counted as". Before 6am ET the
-// previous day still owns the slot, so a Tuesday-5am visitor sees
-// last week's puzzle rather than a half-published new one.
-const featuredDateKey = () => {
-  const p = etNow();
-  let d = new Date(Number(p.year), Number(p.month) - 1, Number(p.day));
-  if (Number(p.hour) < FEATURED_RESET_HOUR) d = new Date(d.getTime() - 86400000);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
-};
-
-const getFeaturedPuzzle = () => {
-  const key = featuredDateKey();
-  const active = FEATURED_PUZZLES.find(f => key >= f.activeFrom && key < f.activeUntil);
-  return active || FEATURED_FALLBACK;
-};
-
-// Featured results live in their own store. They must never touch
-// draft_v1 — the daily streak is the product, and a weekly bonus
-// puzzle inflating or breaking it would be wrong.
-const loadFeatured = () => {
-  try { const s = localStorage.getItem("pd_featured_v1"); return s ? JSON.parse(s) : {}; }
-  catch { return {}; }
-};
-const getFeaturedResult = id => { const all = loadFeatured(); return id ? (all[id] || null) : null; };
-const recordFeaturedResult = (puzzle, won, ms, wrong) => {
-  if (!puzzle || !puzzle.id) return;
-  try {
-    const all = loadFeatured();
-    if (all[puzzle.id]) return;            // one attempt, same as daily
-    all[puzzle.id] = {
-      won: !!won, ms: won ? ms : null, wrong: wrong || 0,
-      theme: puzzle.themeTitle, week: puzzle.weekLabel,
-      at: new Date().toISOString()
-    };
-    localStorage.setItem("pd_featured_v1", JSON.stringify(all));
-  } catch {}
-};
-// Trophy case: every featured puzzle ever played, newest first.
-const featuredHistory = () => {
-  const all = loadFeatured();
-  return Object.entries(all)
-    .map(([id, r]) => ({ id, ...r }))
-    .sort((a, b) => String(b.at).localeCompare(String(a.at)));
-};
-
 const getTodaysPuzzle = () => {
   const today = new Date();
   today.setHours(0,0,0,0);
@@ -2322,7 +1905,7 @@ const getTodaysPuzzleNumber = () => {
   launch.setHours(0,0,0,0);
   return Math.max(0, Math.round((today - launch) / 86400000)) + 1;
 };
-const getPuzzle = (mode, idx) => mode==="featured" ? getFeaturedPuzzle() : (mode==="daily" ? getTodaysPuzzle() : PUZZLES[idx % PUZZLES.length]);
+const getPuzzle = (mode, idx) => (mode==="daily" ? getTodaysPuzzle() : PUZZLES[idx % PUZZLES.length]);
 
 // Practice reaches backwards only. Everything already released is fair game;
 // today's puzzle and anything after it is not. Derived from the same day count
@@ -2351,9 +1934,7 @@ const buildShare = (puzzle, solvedOnly, wrong, ms, streak, mode, won) => {
   // Only groups the player actually cracked get colour — a loss must not
   // render as a full board, or the share card lies.
   const rows=[1,2,3,4].map(d=>{const g=solvedOnly.find(s=>s.difficulty===d);return g?DIFF_EMOJIS[d].repeat(4):"⬛⬛⬛⬛";}).join("\n");
-  const header = mode==="featured"
-    ? `FOUR DOWNS — FEATURED 🏈\n⭐ ${puzzle.weekLabel||"THIS WEEK"}: ${puzzle.themeTitle||"FEATURED PUZZLE"}`
-    : (mode==="daily" ? `FOUR DOWNS #${getTodaysPuzzleNumber()} 🏈` : "FOUR DOWNS — PRACTICE 🏈");
+  const header = mode==="daily" ? `FOUR DOWNS #${getTodaysPuzzleNumber()} 🏈` : "FOUR DOWNS — PRACTICE 🏈";
   // Guest drafts carry the contributor's credit into every share.
   const guestLine = puzzle.contributor ? `\n⭐ ${puzzle.contributor.tag||"GUEST DRAFT"} BY ${puzzle.contributor.name}` : "";
   const line = won ? `⚡ ${fmt(ms)}${wrong===0?" · 🔒 CLEAN GAME":""}` : "🏴 TURNOVER ON DOWNS";
@@ -2549,42 +2130,6 @@ function OnboardingModal({dark,onClose}) {
 // TILE — mobile optimized
 // ============================================================
 
-// ============================================================
-// FEATURED BANNER — sits above the daily CTA on the landing page.
-// Deliberately styled as a secondary card, not a competing hero:
-// the daily puzzle is the habit and stays the primary route in.
-// Three states: unplayed / played-this-week / nothing active.
-// ============================================================
-// One line inside the Four Downs card: the weekly featured puzzle, or this
-// week's result once it's played (no replays: the score is shared).
-function FeaturedBanner({dark,onPlay}) {
-  const puzzle = getFeaturedPuzzle();
-  if (!puzzle) return null;
-  const result = getFeaturedResult(puzzle.id);
-  const line = {display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px",width:"100%",
-    marginTop:"10px",padding:"10px 12px",borderRadius:"8px",textAlign:"left",
-    border:"none",background:"#16223F",color:"#fff"};
-  const label = (
-    <span style={{minWidth:0}}>
-      <span style={{display:"inline-block",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontStyle:"italic",fontSize:"11px",letterSpacing:"0.7px",color:"#fff",background:"#E11D2E",padding:"1px 6px",marginBottom:"3px"}}>★ THIS WEEK&apos;S FEATURED</span>
-      <span style={{display:"block",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"18px",fontWeight:800,letterSpacing:"0.3px",color:"#fff",lineHeight:1.1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{puzzle.themeTitle}</span>
-    </span>
-  );
-  if (result) return (
-    <div style={line}>
-      {label}
-      <span style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.3px",color:result.won?"#2E6B3E":"#8B1A2A",flexShrink:0}}>
-        {result.won?`✅ SOLVED${result.wrong===0?" · 🔒":""}`:"🏴 LOSS"}</span>
-    </div>
-  );
-  return (
-    <button onClick={onPlay} style={{...line,cursor:"pointer",WebkitTapHighlightColor:"transparent",touchAction:"manipulation"}}>
-      {label}
-      <span style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontStyle:"italic",fontSize:"16px",letterSpacing:"0.7px",color:"#FDBA74",flexShrink:0}}>PLAY →</span>
-    </button>
-  );
-}
-
 function ContributorBanner({contributor,dark}) {
   if(!contributor) return null;
   return (
@@ -2721,22 +2266,16 @@ function ReminderSignup({dark,won}) {
 // ============================================================
 // RESULT PANEL — inline, shown below the revealed board
 // ============================================================
-function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mode,onPlayFeatured}) {
+function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mode}) {
   const [copied,setCopied]=useState(false);
   const bg=dark?"#111":"#F3F4F6",fg=dark?"#E5E7EB":"#111827";
   const st=loadStats();
   const cleanGame=wrong===0;
   const streak=mode==="daily"?liveStreak(st):0;
-  const isFeatured=mode==="featured";
   const shareText=buildShare(puzzle,solvedOnly||solved,wrong,ms,streak,mode,won);
 
-  // Daily shares count toward the daily 'share' key; featured shares count
-  // toward that puzzle's own featured_share key so Featured Puzzle sharing
-  // shows up in stats instead of vanishing.
-  const fireShareEvent=()=>{
-    if(mode==="daily") trackEvent('share');
-    else if(mode==="featured") trackEvent('featured_share',{featured:puzzle.id});
-  };
+  // Only daily shares count toward the 'share' stat; practice shares don't.
+  const fireShareEvent=()=>{ if(mode==="daily") trackEvent('share'); };
   const copy=()=>{navigator.clipboard.writeText(shareText).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2200);});fireShareEvent();};
   const shareToThreads=()=>{window.open(`https://www.threads.com/intent/post?text=${encodeURIComponent(`${shareText}\n@playdraftgame`)}`,"_blank","noopener");fireShareEvent();};
   const nativeShare=()=>{ if(navigator.share){navigator.share({title:"PlayDraft",text:shareText});}else{copy();} fireShareEvent(); };
@@ -2752,13 +2291,8 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
           <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"16px",color:"#B45309",textAlign:"center",marginBottom:"6px",letterSpacing:"0.7px"}}>🔥 {streak}-DAY STREAK</div>
         )}
 
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:"#888",textAlign:"center",marginBottom:puzzle.contributor?"4px":(isFeatured?"4px":"20px"),fontStyle:"normal"}}>{puzzle.title}</div>
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:"#888",textAlign:"center",marginBottom:puzzle.contributor?"4px":"20px",fontStyle:"normal"}}>{puzzle.title}</div>
 
-        {isFeatured&&(
-          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.7px",color:dark?"#666":"#999",textAlign:"center",marginBottom:"20px"}}>
-            FEATURED PUZZLES DON'T AFFECT YOUR DAILY STREAK
-          </div>
-        )}
 
         {puzzle.contributor&&(
           <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:"#B45309",textAlign:"center",marginBottom:"20px"}}>
@@ -2817,37 +2351,6 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
             );
           })}
         </div>
-
-        {/* Featured cross-promo — only on the daily solve page, and only
-            when this week's featured is still unplayed. The daily is the
-            habit; this is the second thing you do, never the first. Same
-            nested-CTA-bar treatment as the landing page card, so it reads
-            as an obvious button in both places rather than two different
-            visual languages for the same action. */}
-        {mode==="daily"&&(()=>{
-          const f=getFeaturedPuzzle();
-          if(!f||getFeaturedResult(f.id)) return null;
-          return (
-            <button onClick={onPlayFeatured} style={{
-              display:"block",width:"100%",textAlign:"left",cursor:"pointer",
-              border:"1px solid rgba(180,83,9,0.55)",
-              background:dark?"rgba(180,83,9,0.07)":"rgba(180,83,9,0.10)",
-              borderRadius:"8px",padding:"12px 14px",marginBottom:"18px",
-              WebkitTapHighlightColor:"transparent",touchAction:"manipulation"
-            }}>
-              <div style={{display:"flex",alignItems:"center",gap:"6px",marginBottom:"4px"}}>
-                <span style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"8px",letterSpacing:"0.5px",background:"transparent",color:"#B45309",border:"1px solid #B45309",padding:"1px 4px",borderRadius:"2px"}}>FEATURED</span>
-      <span style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"8px",letterSpacing:"0.5px",background:"#8B1A2A",color:"#fff",padding:"1px 4px",borderRadius:"2px",marginLeft:"4px"}}>NEW</span>
-                <span style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"10px",letterSpacing:"0.7px",color:dark?"#7a7a7a":"#999"}}>{f.weekLabel}</span>
-              </div>
-              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"15px",letterSpacing:"0.5px",color:dark?"#E5E7EB":"#111827",lineHeight:1.2}}>{f.themeTitle}</div>
-              <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#9a9a9a":"#777",marginTop:"3px",lineHeight:1.35}}>{f.themeBlurb}</div>
-              <div style={{marginTop:"10px",padding:"9px",textAlign:"center",border:"1.5px solid rgba(180,83,9,0.7)",borderRadius:"7px",background:dark?"rgba(180,83,9,0.10)":"rgba(180,83,9,0.14)"}}>
-                <span style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:"#B45309"}}>PLAY THIS WEEK'S FEATURED PUZZLE</span>
-              </div>
-            </button>
-          );
-        })()}
 
         {/* Build-your-own CTA — contextual on guest drafts, quieter otherwise */}
         {SUBMIT_PUZZLE_URL&&(
@@ -3140,32 +2643,6 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup})
           </>
         )}
 
-        {/* Featured trophy case — weekly puzzles expire, but the wins
-            they produced don't. Turns expiry from "your result vanished"
-            into a collection worth coming back to fill. */}
-        {(()=>{
-          const hist=featuredHistory();
-          if(!hist.length) return null;
-          return (
-            <div style={{marginTop:"22px"}}>
-              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"1px",color:"#B45309",marginBottom:"8px"}}>FEATURED PUZZLES</div>
-              <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",overflow:"hidden"}}>
-                {hist.map((f,i)=>(
-                  <div key={f.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"10px",padding:"11px 13px",borderTop:i===0?"none":`1px solid ${border}`}}>
-                    <div style={{minWidth:0}}>
-                      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.3px",color:fg,lineHeight:1.2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.theme||"FEATURED PUZZLE"}</div>
-                      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"9px",letterSpacing:"0.7px",color:dark?"#666":"#999",marginTop:"2px"}}>{f.week||""}</div>
-                    </div>
-                    <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.3px",color:f.won?"#2E6B3E":"#8B1A2A",flexShrink:0,textAlign:"right"}}>
-                      {f.won?`${f.wrong===0?"🔒 CLEAN":`${4-(f.wrong||0)} LEFT`}`:"🏴 LOSS"}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })()}
-
         {!doneToday&&(
           <button onClick={onPlay} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"16px",letterSpacing:"1px",padding:"16px",background:"#B45309",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer",marginTop:"10px"}}>
             {streak>0?"KEEP THE STREAK ALIVE":"PLAY TODAY'S FOUR DOWNS"}
@@ -3219,38 +2696,7 @@ function GridIcon(){
   );
 }
 
-// This week's real start/sit calls (Start/Sit LIVE). Shows only while a live
-// week is current: open for picks, locked during the games, or results in.
-function LiveBanner({onPlay}) {
-  const [st,setSt]=useState(null);
-  useEffect(()=>{ let on=true; loadLiveIndex().then(ix=>{ if(on) setSt(liveStatus(ix)); }); return ()=>{on=false;}; },[]);
-  if(!st) return null;
-  const F="'Barlow Condensed','Arial Narrow',sans-serif";
-  const {w,state,mine}=st;
-  const kicker = state==="results" ? "RESULTS ARE IN" : state==="locked" ? "GAMES IN PROGRESS" : `LOCKS ${lockLabel(w.lockAt).toUpperCase()}`;
-  const title = `Week ${w.week}: real calls`;
-  const blurb = state==="open" ? (mine?"Your lineup is in. Change it until kickoff, or send it to a friend.":"Six start/sit calls from this Sunday's games. Scored Monday.")
-    : state==="locked" ? (mine?"Your lineup is locked. Results Monday morning.":"Picks closed at kickoff. See this week's calls.")
-    : (mine?"See how your calls did against the House.":"See how this week's calls played out.");
-  const cta = state==="open" ? (mine?"VIEW":"PICK") : state==="results"&&mine ? "RESULT" : "VIEW";
-  return (
-    <button onClick={onPlay} aria-label="Play Start/Sit Live" style={{width:"100%",maxWidth:"440px",textAlign:"left",color:"#fff",border:"none",
-      borderRadius:"14px",padding:"12px 16px",marginBottom:"12px",cursor:"pointer",display:"flex",alignItems:"center",gap:"12px",
-      background:"linear-gradient(135deg,#7F1D1D 0%,#B91C1C 100%)",boxShadow:"0 6px 18px rgba(127,29,29,.25)",WebkitTapHighlightColor:"transparent",touchAction:"manipulation"}}>
-      <span style={{flex:1,minWidth:0}}>
-        <span style={{display:"flex",alignItems:"center",gap:"8px",fontFamily:F,fontWeight:800,fontSize:"13px",letterSpacing:"1.2px"}}>
-          <span style={{background:"#fff",color:"#B91C1C",padding:"1px 7px",fontStyle:"italic"}}>{state==="locked"?"● LIVE":"LIVE"}</span>
-          <span style={{color:"#FECACA",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{kicker}</span></span>
-        <span style={{display:"block",fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"28px",lineHeight:1,textTransform:"uppercase",marginTop:"4px"}}>{title}</span>
-        <span style={{display:"block",fontSize:"14px",lineHeight:1.3,marginTop:"4px",color:"#FEE2E2"}}>{blurb}</span>
-      </span>
-      <span style={{fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"18px",background:"#fff",color:"#B91C1C",
-        padding:"8px 16px",clipPath:"polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)",whiteSpace:"nowrap"}}>{cta}</span>
-    </button>
-  );
-}
-
-function Landing({onPlay,onPlayLineup,onPlayLive,onPlayHandoff,onPlayFeatured,onPractice,dark,mode}) {
+function Landing({onPlay,onPlayLineup,onPlayHandoff,onPractice,dark,mode}) {
   const isPractice=mode==="practice";
   const fd=loadStats(), streak=liveStreak(fd), fdDone=fd.lastPlayed===new Date().toDateString();
   const ls=loadLineupStats(), lsDone=playedLineupToday();
@@ -3302,8 +2748,6 @@ function Landing({onPlay,onPlayLineup,onPlayLive,onPlayHandoff,onPlayFeatured,on
         <span style={{fontFamily:F,fontWeight:800,fontSize:"15px",letterSpacing:"1px",color:dark?"#A3ACBA":"#4B5563"}}>{day} · THREE DAILY GAMES</span>
       </div>
 
-      {!isPractice&&onPlayLive&&<LiveBanner onPlay={onPlayLive}/>}
-
       {!isPractice&&tile("#2563EB",onPlayLineup,"Play Start/Sit",<>
         {head("DAILY FANTASY","Start/Sit","Set a lineup from a real NFL week. Beat the House.",<LineupIcon/>)}
         {foot(<>{ls.played>0&&chip(`${lineupRecord(ls)} VS THE HOUSE`,true)}{lsDone&&chip("LOCKED IN")}{ls.perfects>0&&chip(`${ls.perfects} PERFECT`)}</>,
@@ -3320,8 +2764,6 @@ function Landing({onPlay,onPlayLineup,onPlayLive,onPlayHandoff,onPlayFeatured,on
         {head("OFF-SEASON DAILY","Handoff","Two players who never shared a locker room. Connect them through teammates.",<ChainIcon/>)}
         {foot(<>{handoffDone()&&chip("PLAYED")}</>,handoffDone()?"RESULT":"PLAY","#16A34A")}
       </>)}
-
-      {!isPractice&&<div style={{width:"100%",maxWidth:"440px"}}><FeaturedBanner dark={dark} onPlay={onPlayFeatured}/></div>}
 
       <div style={{marginTop:"8px",display:"flex",gap:"6px",alignItems:"center",flexWrap:"wrap",justifyContent:"center"}}>
         {!isPractice&&onPractice&&hasPracticeArchive()&&link("FOUR DOWNS ARCHIVE →",onPractice)}
@@ -3342,7 +2784,7 @@ const savedDailyBoard = puzzle => {
   return {...b, solvedGroups:solved, revealed:puzzle.groups.filter(g=>!solved.includes(g)).sort((x,y)=>x.difficulty-y.difficulty)};
 };
 
-function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
+function Game({puzzle,dark,onFinish,mode}) {
   // A daily already played today reopens on its result, not a fresh board.
   const [done]=useState(()=>mode==="daily"?savedDailyBoard(puzzle):null);
   const [tiles,setTiles]=useState(()=>shuffle(puzzle.players));
@@ -3360,7 +2802,7 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
   const toastRef=useRef(null);
   const bg=dark?"#0B0F19":"#F3F4F6";
 
-  useEffect(()=>{ if(done) return; if(mode==="daily") trackEvent('start'); else if(mode==="featured") trackEvent('featured_start',{featured:puzzle.id}); },[]);
+  useEffect(()=>{ if(done) return; if(mode==="daily") trackEvent('start'); },[]);
 
   const showToast=(msg,dur=1800)=>{clearTimeout(toastRef.current);setToast(typeof msg==="string"?{title:msg}:msg);toastRef.current=setTimeout(()=>setToast(null),dur);};
   const handleTile=name=>{if(over)return;setSelected(prev=>prev.includes(name)?prev.filter(p=>p!==name):prev.length<4?[...prev,name]:prev);};
@@ -3382,7 +2824,6 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
         // Show result panel after last category lock-in animation completes
         setTimeout(()=>setShowResult(true),900);
         if(mode==="daily"){ recordDailyResult(true, fmt(timeMs), timeMs, wrong, ns.map(g=>g.id)); trackEvent('win',{wrong}); }
-        else if(mode==="featured"){ recordFeaturedResult(puzzle, true, timeMs, wrong); trackEvent('featured_win',{wrong,featured:puzzle.id}); }
       }
     } else {
       const oneAway=puzzle.groups.some(g=>selected.filter(p=>g.players.includes(p)).length===3);
@@ -3409,7 +2850,6 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
         // Show result panel after all reveals complete
         setTimeout(()=>setShowResult(true),700+(remaining.length*600)+400);
         if(mode==="daily"){ recordDailyResult(false, null, timeMs, nw, solved.map(g=>g.id)); trackEvent('loss',{wrong:nw}); }
-        else if(mode==="featured"){ recordFeaturedResult(puzzle, false, null, nw); trackEvent('featured_loss',{wrong:nw,featured:puzzle.id}); }
       }
     }
   };
@@ -3475,7 +2915,7 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
           </div>
         )}
 
-        {showResult&&<ResultPanel puzzle={puzzle} solved={[...solved,...revealedGroups]} solvedOnly={solved} wrong={wrong} ms={timeMs} dark={dark} onPlayAgain={onFinish} won={solved.length===4} mode={mode} onPlayFeatured={onPlayFeatured}/>}
+        {showResult&&<ResultPanel puzzle={puzzle} solved={[...solved,...revealedGroups]} solvedOnly={solved} wrong={wrong} ms={timeMs} dark={dark} onPlayAgain={onFinish} won={solved.length===4} mode={mode}/>}
       </div>
     </div>
   );
@@ -3487,11 +2927,12 @@ function Game({puzzle,dark,onFinish,mode,onPlayFeatured}) {
 // Shareable per-game links: playdraft.app/#/four-downs and /#/start-sit.
 // Hash routing needs no server rewrite, so these work today. Each game can be
 // posted separately, and referrers attributed separately.
-const ROUTES={"#/handoff":"handoff","#/live":"live","#/start-sit":"startsit","#/four-downs":"game","#/locker":"locker","#/how":"howto"};
+// #/live (the retired Start/Sit LIVE mode) still opens Start/Sit for old links.
+const ROUTES={"#/handoff":"handoff","#/live":"startsit","#/start-sit":"startsit","#/four-downs":"game","#/locker":"locker","#/how":"howto"};
 // Ad platforms sometimes append their own tracking after the link, which lands
 // after the "#" (e.g. #/four-downs?rdt_cid=...). Match on the route alone.
 const routeFor=h=>ROUTES[String(h||"").split(/[?&]/)[0]]||"home";
-const SCREEN_HASH={handoff:"#/handoff",live:"#/live",startsit:"#/start-sit",game:"#/four-downs",locker:"#/locker",howto:"#/how",home:"#/"};
+const SCREEN_HASH={handoff:"#/handoff",startsit:"#/start-sit",game:"#/four-downs",locker:"#/locker",howto:"#/how",home:"#/"};
 
 export default function App() {
   // CRITICAL: Inject viewport meta tag for mobile rendering
@@ -3529,14 +2970,14 @@ export default function App() {
   });
   const [screen,setScreen]=useState(()=>{
     try{
-      if(window.location.pathname.replace(/\/+$/,"")==="/live") return "live";
+      if(window.location.pathname.replace(/\/+$/,"")==="/live") return "startsit";
       return routeFor(window.location.hash);
     }catch{ return "home"; }
   });
   useEffect(()=>{
     const h=SCREEN_HASH[screen]||"#/";
     try{
-      // playdraft.app/live is a real path (shared links); once inside the app, fall back to "/" so Home doesn't reopen Live on reload.
+      // playdraft.app/live is an old shared path (Start/Sit LIVE, retired); it opens Start/Sit, then the URL drops back to "/".
       const onLivePath=window.location.pathname.replace(/\/+$/,"")==="/live";
       // Keep a game-day bonus pair (#/handoff?g=<game>) for the Handoff screen.
       const keep=screen==="handoff"&&/^#\/handoff\?g=[A-Za-z0-9_]+$/.test(window.location.hash);
@@ -3570,16 +3011,7 @@ export default function App() {
   },[screen,mode]);
   const [practicePuzzle,setPracticePuzzle]=useState(()=>getRandomPracticePuzzle()||getTodaysPuzzle());
   const [recentPractice,setRecentPractice]=useState([]);
-  const featuredPuzzle = getFeaturedPuzzle();
-  const puzzle = mode==="featured" ? (featuredPuzzle||getTodaysPuzzle())
-               : (mode==="daily" ? getTodaysPuzzle() : practicePuzzle);
-  // Featured is entered only from the banner or the solve-page CTA —
-  // never from the header toggle. Keeps daily the default route in.
-  const playFeatured = () => {
-    if(!getFeaturedPuzzle()) return;
-    setMode("featured");
-    setScreen("game");
-  };
+  const puzzle = mode==="daily" ? getTodaysPuzzle() : practicePuzzle;
   const handleModeChange=m=>{
     setMode(m);
     setScreen("home");
@@ -3591,12 +3023,6 @@ export default function App() {
     }
   };
   const handleFinish=()=>{
-    if(mode==="featured"){
-      // Featured is a one-off, not a loop — always return to the daily home.
-      setMode("daily");
-      setScreen("home");
-      return;
-    }
     if(mode==="practice"){
       // Pick a new random puzzle for next round, stay in game (don't go home)
       const newRecent=[...recentPractice,practicePuzzle.id].slice(-Math.max(1,PUZZLES.length-2));
@@ -3621,17 +3047,16 @@ export default function App() {
         button:focus-visible{outline:2px solid #B45309;outline-offset:2px;}
         button{-webkit-tap-highlight-color:transparent;}
       `}</style>
-      <Header dark={dark} onDark={()=>setDark(d=>!d)} onStats={()=>openHelp("locker")} onHome={()=>setScreen("home")} onHow={()=>openHelp("howto")} onScoring={()=>openHelp("scoring")} mode={mode} onMode={handleModeChange} showModes={screen==="game"&&mode!=="featured"}
+      <Header dark={dark} onDark={()=>setDark(d=>!d)} onStats={()=>openHelp("locker")} onHome={()=>setScreen("home")} onHow={()=>openHelp("howto")} onScoring={()=>openHelp("scoring")} mode={mode} onMode={handleModeChange} showModes={screen==="game"}
         screen={screen} onStartSit={()=>setScreen("startsit")}
-        onFourDowns={()=>{if(screen==="game")return;if(mode==="featured")setMode("daily");evFourDowns("opened",{mode:mode==="featured"?"daily":mode});setScreen("game");}}
+        onFourDowns={()=>{if(screen==="game")return;evFourDowns("opened",{mode});setScreen("game");}}
         onHandoff={()=>setScreen("handoff")}/>
-      {screen==="home"&&<Landing onPlay={()=>{if(mode==="featured")setMode("daily");evFourDowns("opened",{mode});setScreen("game");}} onPlayLineup={()=>setScreen("startsit")} onPlayLive={()=>setScreen("live")} onPlayHandoff={()=>setScreen("handoff")} onPlayFeatured={playFeatured} onPractice={()=>{handleModeChange("practice");setScreen("game");}} dark={dark} mode={mode==="featured"?"daily":mode}/>}
-      {screen==="game"&&<Game key={`${puzzle.id}-${mode}`} puzzle={puzzle} dark={dark} mode={mode} onFinish={handleFinish} onPlayFeatured={playFeatured}/>}
+      {screen==="home"&&<Landing onPlay={()=>{evFourDowns("opened",{mode});setScreen("game");}} onPlayLineup={()=>setScreen("startsit")} onPlayHandoff={()=>setScreen("handoff")} onPractice={()=>{handleModeChange("practice");setScreen("game");}} dark={dark} mode={mode}/>}
+      {screen==="game"&&<Game key={`${puzzle.id}-${mode}`} puzzle={puzzle} dark={dark} mode={mode} onFinish={handleFinish}/>}
       {screen==="howto"&&<HowTo dark={dark} game={helpFor} onClose={closeHelp} onPlay={g=>{if(g==="startsit")setScreen("startsit");else{setMode("daily");setScreen("game");}}}/>}
       {screen==="scoring"&&<ScoringPage dark={dark} game={helpFor} onClose={closeHelp}/>}
       {screen==="locker"&&<LockerRoom dark={dark} game={helpFor} onClose={closeHelp} onPlay={()=>{setMode("daily");setScreen("game");}} onPlayLineup={()=>setScreen("startsit")}/>}
       {screen==="handoff"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><Handoff dark={dark} onExit={()=>setScreen("home")}/></Suspense>}
-      {screen==="live"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><StartSitLive dark={dark} onExit={()=>setScreen("home")} onClassic={()=>setScreen("startsit")}/></Suspense>}
       {screen==="startsit"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><StartSit dark={dark} onExit={()=>setScreen("home")} mode={playedLineupToday()?"practice":"daily"}/></Suspense>}
       {/* The tutorial explains Four Downs, so it waits until someone opens
           Four Downs. Showing it to a Start/Sit deep link (every ad click)

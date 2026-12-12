@@ -49,9 +49,7 @@ export default async function handler(req, res) {
     let joined = 0;
     if (!body.dry) {
       [joined] = await pipe([['ZADD', key, 'NX', s, id], ['EXPIRE', key, String(TTL)]]);
-      // LIVE weeks (n >= 500000) rank in their own field but stay out of the
-      // classic game's daily totals.
-      if (joined === 1 && n < 500000) {
+      if (joined === 1) {
         const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
         const day = `ls:day:${today}`;
         await pipe([

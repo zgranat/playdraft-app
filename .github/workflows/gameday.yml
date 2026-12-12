@@ -5,7 +5,7 @@
 name: Game-day posts
 on:
   schedule:
-    - cron: "40 13 * * *"   # daily 8:40am EST, after the live-week job
+    - cron: "40 13 * * *"   # daily 8:40am EST
   workflow_dispatch:
 permissions:
   contents: write
