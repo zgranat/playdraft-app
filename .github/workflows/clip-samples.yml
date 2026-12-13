@@ -4,7 +4,7 @@ name: Handoff clip samples
 on:
   push:
     branches: [claude/project-thread-a9y2j6]
-    paths: [scripts/social/handoff-clips.mjs, .github/workflows/clip-samples.yml]
+    paths: [scripts/social/handoff-clips.mjs, src/Handoff.js, .github/workflows/clip-samples.yml]
 permissions:
   contents: write
 jobs:
@@ -16,12 +16,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - run: npm ci && CI=true npm run build
       - run: |
+          (cd build && python3 -m http.server 5055 &) ; sleep 2
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           sudo apt-get install -y fonts-inter || true
-          node scripts/social/handoff-clips.mjs --days 10 --force
+          node scripts/social/handoff-clips.mjs --days 10 --force --site http://localhost:5055
       - run: |
           git add -A public/handoff/reels
           if git diff --cached --quiet; then exit 0; fi

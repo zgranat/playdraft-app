@@ -84,7 +84,7 @@ const ENDS = [
   [`tag the friend who says`, `they know ball 🏈`],
   [`who's the link? 👇`, `answer in the comments`],
 ];
-const MID = [`nope 💀`, `fumble 💀`, `not him 😭`];
+const MID = [`nope 💀`, `incomplete 💀`, `not him 😭`];
 
 const captionHtml = (lines, top) => `<!doctype html><html><head><meta charset="utf-8"><style>
 *{margin:0;padding:0}html,body{background:transparent}
@@ -150,7 +150,7 @@ async function record(browser, key) {
   await pause(pg, 500, 800);
   await pg.getByRole("option", { name: new RegExp(fum.n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).first().tap();
   marks.fumble = (Date.now() - t0) / 1000;
-  await pg.getByText(/Fumble\./).waitFor({ timeout: 3000 });
+  await pg.getByText(/Incomplete\./).waitFor({ timeout: 3000 });
   await pause(pg, 1900, 2300);
   // Second try: start a name, think better of it, delete it.
   await input.tap();

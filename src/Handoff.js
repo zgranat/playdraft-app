@@ -9,7 +9,7 @@ import NextUp from "./NextUp";
  * between them, one player at a time; each link must be real teammates (same
  * team, same season, both on the active game-day roster). Once per puzzle a
  * link may be a WILD CARD instead: a shared head coach or a shared college.
- * Par is the shortest chain possible. Three fumbles (players who don't link)
+ * Par is the shortest chain possible. Three incomplete passes (players who don't link)
  * and the drive is over; seven links is the most a chain can take.
  *
  * Data is built by scripts/mine_handoff.py into public/handoff/ and fetched
@@ -19,7 +19,8 @@ import NextUp from "./NextUp";
 const LINK = "playdraft.app/#/handoff";
 const ACCENT = "#16A34A";
 const MAX_LINKS = 7;
-const MAX_FUMBLES = 3;
+const MAX_FUMBLES = 3;   // misses allowed: 1st, 2nd, 3rd down, then turnover on downs
+const DOWN_NAMES = ["1st", "2nd", "3rd"];
 const STORE = "pd_handoff_v1";
 // Game-day bonus pairs (two QBs playing each other tonight) keep their own
 // board and stats, so a bonus never touches the daily streak.
@@ -244,7 +245,8 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       setFumbles(nf);
       setPlays([...plays, "F"]);
       setShake(true); setTimeout(() => setShake(false), 450);
-      flash(l ? `Wild card already used. ${p.n} and ${last.n} were never teammates.` : `Fumble. ${p.n} and ${last.n} never shared a locker room.`, true);
+      const down = nf >= MAX_FUMBLES ? "Turnover on downs." : `${DOWN_NAMES[nf]} down.`;
+      flash(l ? `Incomplete. Wild card already used, and ${p.n} and ${last.n} were never teammates. ${down}` : `Incomplete. ${p.n} and ${last.n} never shared a locker room. ${down}`, true);
       if (nf >= MAX_FUMBLES) finish("lost", chain.length);
       return;
     }
@@ -344,17 +346,17 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
         <div style={{ ...card, padding: "12px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
           <b style={{ color: C.fg }}>Get from the first player to the last.</b> Name a player who was a teammate of the last one in your chain:
           same team, same season, both on the game-day roster (since {data.since}).
-          <div style={{ marginTop: "6px" }}>🃏 <b style={{ color: C.fg }}>One wild card:</b> once per puzzle, a link can be a shared head coach or college instead.</div>
-          <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is a fumble. Three fumbles and the drive is over. Seven links at most.</div>
+          <div style={{ marginTop: "6px" }}>🃏 <b style={{ color: C.fg }}>One wild card:</b> once per puzzle, the next player doesn't have to be a teammate. Same head coach or same college also counts (say, two guys who both played for Andy Reid).</div>
+          <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is an incomplete pass and costs you a down. Miss on 3rd down and it's a turnover on downs. Seven links at most.</div>
           <div style={{ marginTop: "6px" }}>Par is the shortest chain possible. Mondays are easy; by the weekend only one or two players connect the pair.</div>
         </div>
       )}
 
       <div style={{ display: "flex", gap: "8px", marginBottom: "12px", flexWrap: "wrap" }}>
         <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: C.fg }}>PAR {puzzle.par}</span>
-        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: wildUsed ? C.dim : "#A16207" }}>🃏 WILD CARD {wildUsed ? "USED" : "READY"}</span>
-        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: fumbles ? C.loss : C.fg }}>
-          FUMBLES {"🟥".repeat(fumbles)}{"⬜".repeat(MAX_FUMBLES - fumbles)}
+        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: wildUsed ? C.dim : "#A16207" }}>{wildUsed ? "🃏 WILD CARD USED" : "🃏 WILD CARD: ONE COACH OR COLLEGE LINK"}</span>
+        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: fumbles >= MAX_FUMBLES - 1 ? C.loss : fumbles ? "#A16207" : C.fg }}>
+          {DOWN_NAMES[Math.min(fumbles, MAX_FUMBLES - 1)].toUpperCase()} DOWN{fumbles === MAX_FUMBLES - 1 ? " · LAST TRY" : ""}
         </span>
       </div>
 
