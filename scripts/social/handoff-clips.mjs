@@ -86,12 +86,14 @@ const ENDS = [
 ];
 const MID = [`nope 💀`, `incomplete 💀`, `not him 😭`];
 
-const captionHtml = (lines, top) => `<!doctype html><html><head><meta charset="utf-8"><style>
+const captionHtml = (lines, top, cta) => `<!doctype html><html><head><meta charset="utf-8"><style>
 *{margin:0;padding:0}html,body{background:transparent}
 body{--top:${top}px;width:1080px;height:1920px;position:relative;font-family:'Inter','Helvetica Neue',Arial,sans-serif}
 .c{position:absolute;left:0;right:0;top:var(--top);display:flex;flex-direction:column;align-items:center;gap:0}
+.cta{background:#16A34A;color:#fff;font-weight:800;font-size:66px;line-height:1.1;padding:14px 34px;border-radius:18px;text-align:center}
+.cta small{display:block;font-weight:700;font-size:40px;opacity:.95;margin-top:4px}
 .l{background:#fff;color:#000;font-weight:700;font-size:54px;line-height:1.18;padding:6px 22px;border-radius:14px;margin-top:-6px;max-width:960px;text-align:center}
-</style></head><body><div class="c">${lines.map(l => `<div class="l">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("")}</div></body></html>`;
+</style></head><body><div class="c">${cta ? `<div class="cta">▶ PLAY FREE TODAY<small>playdraft.app · link in bio</small></div>` : ""}${lines.map(l => `<div class="l">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("")}</div></body></html>`;
 
 async function record(browser, key) {
   const pz = puzzles[key];
@@ -158,7 +160,7 @@ async function record(browser, key) {
   await pause(pg, 900, 1200);
   for (let i = 0; i < 5; i++) { await pg.keyboard.press("Backspace"); await pause(pg, 50, 90); }
   marks.end = (Date.now() - t0) / 1000;
-  await pg.waitForTimeout(2600);
+  await pg.waitForTimeout(3600);   // end captions + play button hold
   const tStop = (Date.now() - t0) / 1000;
   await cdp.send("Page.stopScreencast");
   await ctx.close();
@@ -179,8 +181,9 @@ async function record(browser, key) {
   const pngs = [];
   // Hook sits up top (the suggestion list opens mid-screen while typing);
   // the later captions go lower, after the list has closed.
-  for (const [i, [lines, top]] of [[hook, 150], [[mid], 1330], [end, 1330]].entries()) {
-    await cap.setContent(captionHtml(lines, top));
+  // Last: the play button up top, where the hook was.
+  for (const [i, [lines, top, cta]] of [[hook, 150], [[mid], 1390], [end, 1390], [[], 170, true]].entries()) {
+    await cap.setContent(captionHtml(lines, top, cta));
     const f = path.join(tmp, `cap${i}.png`);
     await cap.screenshot({ path: f, omitBackground: true });
     pngs.push(f);
@@ -197,12 +200,13 @@ async function record(browser, key) {
     `[0:v]scale=1080:1920:flags=lanczos,setsar=1[v0]`,
     `[v0][1:v]overlay=0:0:enable='lt(t,${(fumbleAt - 0.1).toFixed(2)})'[v1]`,
     `[v1][2:v]overlay=0:0:enable='between(t,${fumbleAt.toFixed(2)},${(fumbleAt + 1.6).toFixed(2)})'[v2]`,
-    `[v2][3:v]overlay=0:0:enable='gte(t,${endAt.toFixed(2)})'[v]`,
+    `[v2][3:v]overlay=0:0:enable='gte(t,${endAt.toFixed(2)})'[v3]`,
+    `[v3][4:v]overlay=0:0:enable='gte(t,${(endAt + 0.9).toFixed(2)})'[v]`,
   ].join(";");
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "30", "-i", path.join(tmp, "f%05d.jpg"),
-    "-i", pngs[0], "-i", pngs[1], "-i", pngs[2],
+    "-i", pngs[0], "-i", pngs[1], "-i", pngs[2], "-i", pngs[3],
     "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-    "-filter_complex", filter, "-map", "[v]", "-map", "4:a", "-shortest",
+    "-filter_complex", filter, "-map", "[v]", "-map", "5:a", "-shortest",
     "-r", "30", "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", "21", "-g", "30",
     "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out]);
   fs.rmSync(tmp, { recursive: true, force: true });
