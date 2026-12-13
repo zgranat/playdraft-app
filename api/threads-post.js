@@ -114,7 +114,7 @@ export function buildReel(feed, today) {
   const h = (feed.handoff || []).find(x => x.date === today);
   if (!h || !h.reel) return null;
   const tags = tagLine(h.tags || []);
-  const text = `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par ${h.par}. Drop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}${alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : ''}\n\nplaydraft.app/h/${h.n}`;
+  const text = `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par ${h.par}.\n\n▶ Play it free, no signup: link in bio (playdraft.app)\nDrop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}${alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : ''}`;
   return { game: 'reel', hashtags: '#nfl #nfltrivia #footballtrivia #fantasyfootball #nflfootball #sportstrivia', n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
 }
 
