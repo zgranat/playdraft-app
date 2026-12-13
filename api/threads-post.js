@@ -53,14 +53,17 @@ export const igCaption = (text) => text.replace(/playdraft\.app\/[th]\/\d+$/, 'P
 const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
 
-// One short line that names the other two daily games, so every post
-// promotes all three without getting busy (Zack, Dec 13).
+// One short line that names the other two daily games, on every other day
+// (Zack, Dec 13): one day a post is about one game only, the next day it also
+// points at the other two. Returns '' on the single-game days.
 export function alsoToday(feed, today, except) {
+  if (Math.round(Date.parse(`${today}T12:00:00Z`) / 86400000) % 2 === 0) return '';
   const names = { handoff: 'Handoff', fourdowns: 'Four Downs', startsit: 'Start/Sit' };
   return `Also free today: ${Object.entries(names).filter(([k]) => k !== except).map(([, v]) => v).join(' and ')}`;
 }
 // Put the line before a trailing link line (playdraft.app/x/N) or "Play free:".
 const withAlso = (text, line) => {
+  if (!line) return text;
   const m = text.match(/\n\n((?:@\S+ ?)+\n)?(playdraft\.app\/[a-z]\/\d+|Play free:|Free, no signup:)$/);
   return m ? `${text.slice(0, m.index)}\n\n${line}${text.slice(m.index)}` : `${text}\n\n${line}`;
 };
@@ -72,7 +75,7 @@ export function buildHandoff(feed, today) {
   const head = `Handoff #${h.n} 🔗\n\n${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par is ${h.par}, and you get one wild card (a shared coach or college).${tags ? `\n\n${tags}` : ''}`;
   const link = `${SITE}/?utm_source=threads&utm_content=ho${h.n}#/handoff`;
   const video = h.reel ? `${SITE}/handoff/reels/${h.date}.mp4` : undefined;
-  const also = `\n\n${alsoToday(feed, today, 'handoff')}`;
+  const also = alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : '';
   if (h.card) return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}${also}\n\nplaydraft.app/h/${h.n}`, image: `${SITE}/handoff/cards/${h.date}.jpg`, video, link };
   return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}${also}\n\nPlay free:`, link };
 }
@@ -111,7 +114,7 @@ export function buildReel(feed, today) {
   const h = (feed.handoff || []).find(x => x.date === today);
   if (!h || !h.reel) return null;
   const tags = tagLine(h.tags || []);
-  const text = `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par ${h.par}. Drop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}\n\n${alsoToday(feed, today, 'handoff')}\n\nplaydraft.app/h/${h.n}`;
+  const text = `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par ${h.par}. Drop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}${alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : ''}\n\nplaydraft.app/h/${h.n}`;
   return { game: 'reel', hashtags: '#nfl #nfltrivia #footballtrivia #fantasyfootball #nflfootball #sportstrivia', n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
 }
 
