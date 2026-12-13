@@ -13,6 +13,7 @@
 // cron cannot double-post. Any failure emails ALERT_EMAIL once per day.
 //
 // ?kind=vault (7pm ET cron) posts a vault card image instead of the teaser.
+// ?kind=trivia (1pm ET cron) posts today's no-link question from social/trivia.json.
 // ?kind=reel (noon ET cron) posts today's Handoff video as an Instagram Reel
 // only (Threads gets the same video in the teaser on Handoff days).
 // ?dry=1 returns the post text without publishing.
@@ -98,7 +99,7 @@ export function buildReel(feed, today) {
   if (!h || !h.reel) return null;
   const tags = tagLine(h.tags || []);
   const text = `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par ${h.par}. Drop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}\n\nplaydraft.app/h/${h.n}`;
-  return { game: 'reel', n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
+  return { game: 'reel', hashtags: '#nfl #nfltrivia #footballtrivia #fantasyfootball #nflfootball #sportstrivia', n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
 }
 
 // Evening post: a vault card image. Walks the cards biggest line first, one a
@@ -125,7 +126,7 @@ export default async function handler(req, res) {
     || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
   const dry = String((req.query || {}).dry || '') === '1';
   const kq = String((req.query || {}).kind || '');
-  const kind = kq === 'vault' || kq === 'reel' ? kq : 'teaser';
+  const kind = ['vault', 'reel', 'trivia'].includes(kq) ? kq : 'teaser';
   const today = etToday();
 
   let feed;
@@ -136,7 +137,15 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(500).json({ error: `feed: ${e.message}` });
   }
-  const post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : buildPost(feed, today);
+  let post;
+  if (kind === 'trivia') {
+    // No-link question post (scripts/social/trivia.py): something to answer in the replies.
+    try {
+      const r = await fetch(`${SITE}/social/trivia.json`, { cache: 'no-store' });
+      const t = r.ok ? (await r.json())[today] : null;
+      post = t ? { game: 'trivia', topic: 'NFL', text: t.text, poll: t.poll } : null;
+    } catch { post = null; }
+  } else post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : buildPost(feed, today);
   if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
   if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
 
@@ -239,9 +248,10 @@ export default async function handler(req, res) {
           }
         } catch {}
       }
+      const extra = post.poll ? `&poll_attachment=${encodeURIComponent(JSON.stringify(post.poll))}` : post.link ? `&link_attachment=${encodeURIComponent(post.link)}` : '';
       if (!c) c = post.image
         ? await graph(`/me/threads?media_type=IMAGE&image_url=${encodeURIComponent(post.image)}&text=${encodeURIComponent(post.text)}${tag}&access_token=${tok}`, 'POST')
-        : await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}&link_attachment=${encodeURIComponent(post.link)}${tag}&access_token=${tok}`, 'POST');
+        : await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}${extra}${tag}&access_token=${tok}`, 'POST');
       if (post.image || post.video) {
         // Meta fetches the image asynchronously; publish once it's FINISHED.
         for (let i = 0; i < 10; i++) {
@@ -325,7 +335,8 @@ async function postInstagram({ redis, key, today, post, envToken }) {
     const media = post.video
       ? `media_type=REELS&video_url=${encodeURIComponent(post.video)}&share_to_feed=true`
       : `image_url=${encodeURIComponent(post.image)}`;
-    const c = await call(`/${me}/media?${media}&caption=${encodeURIComponent(igCaption(post.text))}&access_token=${tok}`, 'POST');
+    const caption = post.hashtags ? igCaption(post.text).replace(/#fantasyfootball #nfl$/, post.hashtags) : igCaption(post.text);
+    const c = await call(`/${me}/media?${media}&caption=${encodeURIComponent(caption)}&access_token=${tok}`, 'POST');
     cid = c.id;
     const pub = await publish(cid);
     await redis('SET', key, String(pub.id), 'EX', 3 * 86400);

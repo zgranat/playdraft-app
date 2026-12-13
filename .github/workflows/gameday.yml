@@ -24,6 +24,8 @@ jobs:
       - run: pip install pandas requests
       - name: Build the coming games
         run: python3 scripts/social/gameday.py
+      - name: Daily no-link question posts (21 days ahead)
+        run: python3 scripts/social/trivia.py
       - name: Commit
         run: |
           git add public/social public/handoff/bonus.json

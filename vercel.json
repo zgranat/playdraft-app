@@ -35,6 +35,10 @@
     {
       "path": "/api/threads-post?kind=reel",
       "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/threads-post?kind=trivia",
+      "schedule": "0 18 * * *"
     }
   ],
   "rewrites": [
