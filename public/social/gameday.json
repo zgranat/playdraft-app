@@ -1,40 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_14_KC_CIN",
-   "kickoff": "2026-12-13T13:00:00-05:00",
-   "slot": "Sunday",
-   "away": "KC",
-   "home": "CIN",
-   "label": "KC @ CIN",
-   "qbA": {
-    "id": "00-0033873",
-    "n": "Patrick Mahomes"
-   },
-   "qbB": {
-    "id": "00-0036442",
-    "n": "Joe Burrow"
-   },
-   "par": 2
-  },
-  {
-   "id": "2026_14_BUF_GB",
-   "kickoff": "2026-12-13T20:20:00-05:00",
-   "slot": "SNF",
-   "away": "BUF",
-   "home": "GB",
-   "label": "BUF @ GB",
-   "qbA": {
-    "id": "00-0034857",
-    "n": "Josh Allen"
-   },
-   "qbB": {
-    "id": "00-0036264",
-    "n": "Jordan Love"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_14_PIT_JAX",
    "kickoff": "2026-12-14T20:15:00-05:00",
    "slot": "MNF",
