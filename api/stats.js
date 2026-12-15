@@ -1,0 +1,39 @@
+// JSON feed for the stats dashboard at /stats (public/stats.html).
+//
+// GET /api/stats with header x-stats-key (or ?key=) equal to statsKey()
+// (lib/metrics.js). The daily stats email links to the page with the key.
+// Returns one row per day, oldest first: the last 44 days from the live keys
+// (today included, marked partial) plus any older days from the permanent
+// snapshots. Each call also refreshes the snapshots of finished days, so the
+// history keeps growing even if the daily cron misses a run.
+import { statsKey, DAU_GOAL, LIVE_DAYS, etDay, upstash, liveDays, saveSnapshots, snapshotDays, allSnapshotDates } from '../lib/metrics.js';
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  const want = statsKey();
+  if (!want) return res.status(503).json({ error: 'not configured' });
+  const got = req.headers['x-stats-key'] || (req.query || {}).key || '';
+  if (got !== want) return res.status(401).json({ error: 'bad key' });
+
+  const pipe = upstash();
+  if (!pipe) return res.status(500).json({ error: 'Upstash not configured' });
+
+  try {
+    const today = etDay(0);
+    const liveDates = Array.from({ length: LIVE_DAYS }, (_, i) => etDay(LIVE_DAYS - 1 - i));
+    const live = await liveDays(pipe, liveDates);
+    await saveSnapshots(pipe, live, today);
+
+    const older = (await allSnapshotDates(pipe)).filter(d => d < liveDates[0]);
+    const snaps = await snapshotDays(pipe, older);
+
+    // Drop leading empty days so the charts start where tracking starts.
+    const rows = [...snaps, ...live.map(({ hasData, ...r }) => ({ ...r, partial: r.d === today }))];
+    while (rows.length > 1 && !rows[0].visitors) rows.shift();
+
+    return res.status(200).json({ ok: true, generated: new Date().toISOString(), today, goal: DAU_GOAL, days: rows });
+  } catch (err) {
+    return res.status(500).json({ error: String(err).slice(0, 300) });
+  }
+}

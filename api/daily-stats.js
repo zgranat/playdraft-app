@@ -19,6 +19,8 @@
 // The subject line covers both games. The old one only knew about the Four
 // Downs daily, so a day with Start/Sit games read "no finishers".
 
+import { upstash, liveDays, saveSnapshots, dashboardUrl } from '../lib/metrics.js';
+
 // The target Zack set on 2026-12-11. Every email leads with progress on it.
 const DAU_GOAL = 50;
 
@@ -331,6 +333,7 @@ export default async function handler(req, res) {
     const html = `
       <div style="max-width:480px;${F}color:#111;">
         <h2 style="${F}margin:0 0 2px;">PlayDraft ${prev ? 'weekly summary' : 'daily readout'}</h2>
+        <p style="${F}margin:0 0 6px;font-size:13px;"><a href="${dashboardUrl()}" style="color:#0d7680;">Open the live dashboard</a> <span style="color:#999;">(charts by day and by game)</span></p>
         ${goalHtml}
         ${growthHtml}
         ${weeklyHtml}
@@ -342,6 +345,13 @@ export default async function handler(req, res) {
       </div>`;
 
     const subject = (growth.length ? '🚀 GROWTH · ' : '') + (weeklySubject || `PlayDraft ${yesterday}: DAU ${dauY}/${DAU_GOAL} (7d ${dau7}) · ${y.visitors} visitors · ${yFinished} game${yFinished === 1 ? '' : 's'} finished · ${yShared} shared`);
+
+    // Keep the dashboard's permanent history (snap:day:*) current. The live
+    // keys expire after 45 days; best effort, never blocks the email.
+    try {
+      const sp = upstash();
+      if (sp) await saveSnapshots(sp, await liveDays(sp, Array.from({ length: 7 }, (_, i) => etDay(i + 1))));
+    } catch {}
 
     const emailRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',

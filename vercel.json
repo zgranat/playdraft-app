@@ -43,6 +43,10 @@
   ],
   "rewrites": [
     {
+      "source": "/stats",
+      "destination": "/stats.html"
+    },
+    {
       "source": "/v/:n",
       "destination": "/v.html"
     },
