@@ -63,7 +63,7 @@ export default async function handler(req, res) {
     const TYPES = ['fd_open', 'start', 'win', 'loss', 'share',
       'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share',
       'lineup_challenge', 'lineup_subscribe',
-      'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share',
+      'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share', 'handoff_hint',
       'a2hs_tap', 'a2hs_installed'];
     const cmds = [];
     for (const d of week) {
@@ -131,7 +131,7 @@ export default async function handler(req, res) {
       ss: { opened: e.lineup_open, played: e.lineup_start, finished: e.lineup_win + e.lineup_loss + e.lineup_push,
         won: e.lineup_win, shared: e.lineup_share, challenges: e.lineup_challenge, subs: e.lineup_subscribe },
       ho: { opened: e.handoff_open, played: e.handoff_start, finished: e.handoff_win + e.handoff_loss, won: e.handoff_win,
-        par: e.handoff_par, shared: e.handoff_share },
+        par: e.handoff_par, shared: e.handoff_share, tips: e.handoff_hint },
     });
     const gy = games(y.ev);
     const gw = games(wk.ev);
@@ -263,7 +263,7 @@ export default async function handler(req, res) {
         Took the underdog ${show(avg(ls.fades || 0, ls.players || 0))} times a game and was right ${show(pct(ls.fadeHits || 0, ls.fades || 0), '%')} of the time.<br>
         <b>Four Downs:</b> solve rate ${show(pct(gw.fd.won, gw.fd.finished), '%')},
         ${show(avg(wk.wrongSum, gw.fd.finished))} wrong guesses per game, ${show(pct(wk.clean, gw.fd.won), '%')} clean.<br>
-        <b>Handoff:</b> solve rate ${show(pct(gw.ho.won, gw.ho.finished), '%')}, ${show(pct(gw.ho.par, gw.ho.won), '%')} of solves at par.
+        <b>Handoff:</b> solve rate ${show(pct(gw.ho.won, gw.ho.finished), '%')}, ${show(pct(gw.ho.par, gw.ho.won), '%')} of solves at par, ${show(pct(gw.ho.tips, gw.ho.played), '%')} of starters used a Coach's tip.
       </p>`;
 
     const sourcesHtml = `
