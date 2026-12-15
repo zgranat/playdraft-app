@@ -93,7 +93,7 @@ body{--top:${top}px;width:1080px;height:1920px;position:relative;font-family:'In
 .cta{background:#16A34A;color:#fff;font-weight:800;font-size:66px;line-height:1.1;padding:14px 34px;border-radius:18px;text-align:center}
 .cta small{display:block;font-weight:700;font-size:40px;opacity:.95;margin-top:4px}
 .l{background:#fff;color:#000;font-weight:700;font-size:54px;line-height:1.18;padding:6px 22px;border-radius:14px;margin-top:-6px;max-width:960px;text-align:center}
-</style></head><body><div class="c">${cta ? `<div class="cta">▶ PLAY FREE TODAY<small>playdraft.app · link in bio</small></div>` : ""}${lines.map(l => `<div class="l">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("")}</div></body></html>`;
+</style></head><body><div class="c">${cta ? `<div class="cta">▶ PLAY FREE TODAY<small>DM us PLAY for the link</small></div>` : ""}${lines.map(l => `<div class="l">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("")}</div></body></html>`;
 
 async function record(browser, key) {
   const pz = puzzles[key];
