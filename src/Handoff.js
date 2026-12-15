@@ -346,7 +346,8 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
     setDone(result);
     setHowOpen(false);
     if (puzzle.bonus) {
-      if (result === "won") evRaw("bonus_win");
+      // Bonus plays count toward Handoff's finishes in the stats email.
+      evRaw(result === "won" ? "bonus_win" : "bonus_loss");
       return;
     }
     const s = load();
