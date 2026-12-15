@@ -107,6 +107,7 @@ try {
     const r = pz.route.map(id => byId.get(id));
     if (r.some(x => !x) || !byId.get(pz.a) || !byId.get(pz.b)) { problems.push(`Handoff ${d}: a player is missing from players.json.`); bad++; continue; }
     if (pz.route[0] !== pz.a || pz.route[pz.route.length - 1] !== pz.b) { problems.push(`Handoff ${d}: route does not run from a to b.`); bad++; }
+    if (pz.par > 4) { problems.push(`Handoff ${d}: par ${pz.par} is over the four-link limit (src/Handoff.js MAX_LINKS).`); bad++; }
     if (pz.route.length - 1 !== pz.par) { problems.push(`Handoff ${d}: route has ${pz.route.length - 1} links but par is ${pz.par}.`); bad++; }
     if (link(byId.get(pz.a), byId.get(pz.b))) { problems.push(`Handoff ${d}: the two ends are already linked.`); bad++; }
     const kinds = r.slice(1).map((p, i) => link(r[i], p));

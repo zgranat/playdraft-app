@@ -83,7 +83,7 @@ body{width:1080px;height:1350px;background:#0B1730;color:#fff;font-family:B,sans
 <div class="mid">${playerBlock(A)}
 <div class="chain">${Array.from({ length: Math.max(1, par - 1) }, () => `<div class="stick"></div><div class="dot">?</div>`).join("")}<div class="stick"></div></div>
 ${playerBlock(B)}</div>
-<div class="cta"><b>Teammate to teammate. Par ${par}.</b><span>One wild card: a shared coach or college.</span><span>Play free at playdraft.app</span></div>
+<div class="cta"><b>Teammate to teammate. Four downs to score.</b><span>One wild card: a shared coach or college.</span><span>Play free at playdraft.app</span></div>
 </div></body></html>`;
 
 const all = process.argv.includes("--all");
