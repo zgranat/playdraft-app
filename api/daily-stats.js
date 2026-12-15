@@ -65,6 +65,7 @@ export default async function handler(req, res) {
       'lineup_challenge', 'lineup_subscribe',
       'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share', 'handoff_hint',
       'handoff_rookie', 'handoff_rookie_win',
+      'bonus_win', 'bonus_loss', 'bonus_share',
       'a2hs_tap', 'a2hs_installed'];
     const cmds = [];
     for (const d of week) {
@@ -131,8 +132,10 @@ export default async function handler(req, res) {
       fd: { opened: e.fd_open, played: e.start, finished: e.win + e.loss, won: e.win, shared: e.share },
       ss: { opened: e.lineup_open, played: e.lineup_start, finished: e.lineup_win + e.lineup_loss + e.lineup_push,
         won: e.lineup_win, shared: e.lineup_share, challenges: e.lineup_challenge, subs: e.lineup_subscribe },
-      ho: { opened: e.handoff_open, played: e.handoff_start, finished: e.handoff_win + e.handoff_loss, won: e.handoff_win,
-        par: e.handoff_par, shared: e.handoff_share, tips: e.handoff_hint, rookie: e.handoff_rookie, rookieWon: e.handoff_rookie_win },
+      // Game-day bonus pairs (#/handoff?g=...) count as Handoff plays.
+      ho: { opened: e.handoff_open, played: e.handoff_start,
+        finished: e.handoff_win + e.handoff_loss + e.bonus_win + e.bonus_loss, won: e.handoff_win + e.bonus_win,
+        bonus: e.bonus_win + e.bonus_loss, par: e.handoff_par, shared: e.handoff_share + e.bonus_share, tips: e.handoff_hint, rookie: e.handoff_rookie, rookieWon: e.handoff_rookie_win },
     });
     const gy = games(y.ev);
     const gw = games(wk.ev);
@@ -264,7 +267,7 @@ export default async function handler(req, res) {
         Took the underdog ${show(avg(ls.fades || 0, ls.players || 0))} times a game and was right ${show(pct(ls.fadeHits || 0, ls.fades || 0), '%')} of the time.<br>
         <b>Four Downs:</b> solve rate ${show(pct(gw.fd.won, gw.fd.finished), '%')},
         ${show(avg(wk.wrongSum, gw.fd.finished))} wrong guesses per game, ${show(pct(wk.clean, gw.fd.won), '%')} clean.<br>
-        <b>Handoff:</b> solve rate ${show(pct(gw.ho.won, gw.ho.finished), '%')}, ${show(pct(gw.ho.par, gw.ho.won), '%')} of solves were 1st-down TDs (Veteran only), ${show(pct(gw.ho.tips, gw.ho.played), '%')} of starters used a Coach's tip, ${show(pct(gw.ho.rookie, gw.ho.played), '%')} played Rookie (pick from four; ${gw.ho.rookieWon} Rookie solves, which never count as 1st-down TDs).
+        <b>Handoff:</b> solve rate ${show(pct(gw.ho.won, gw.ho.finished), '%')}${gw.ho.bonus ? ` (${gw.ho.bonus} of the finishes were game-day bonus pairs)` : ''}, ${show(pct(gw.ho.par, gw.ho.won), '%')} of solves were 1st-down TDs (Veteran only), ${show(pct(gw.ho.tips, gw.ho.played), '%')} of starters used a Coach's tip, ${show(pct(gw.ho.rookie, gw.ho.played), '%')} played Rookie (pick from four; ${gw.ho.rookieWon} Rookie solves, which never count as 1st-down TDs).
       </p>`;
 
     const sourcesHtml = `
