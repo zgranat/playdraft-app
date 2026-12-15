@@ -9,8 +9,11 @@ import NextUp from "./NextUp";
  * between them, one player at a time; each link must be real teammates (same
  * team, same season, both on the active game-day roster). Once per puzzle a
  * link may be a WILD CARD instead: a shared head coach or a shared college.
- * Par is the shortest chain possible. Three incomplete passes (players who don't link)
- * and the drive is over; seven links is the most a chain can take.
+ * Par is the shortest chain possible. Downs work like football: every link
+ * that connects is a first down (a fresh set of four); four incomplete passes
+ * in a row (players who don't link) is a turnover on downs. Seven links is
+ * the most a chain can take. A "Coach's tip" shows a roster to look at, and a
+ * second tap narrows it to a position and initials.
  *
  * Data is built by scripts/mine_handoff.py into public/handoff/ and fetched
  * at runtime, so a puzzle refill is a data commit and never a code change.
@@ -19,8 +22,10 @@ import NextUp from "./NextUp";
 const LINK = "playdraft.app/#/handoff";
 const ACCENT = "#16A34A";
 const MAX_LINKS = 7;
-const MAX_FUMBLES = 3;   // misses allowed: 1st, 2nd, 3rd down, then turnover on downs
-const DOWN_NAMES = ["1st", "2nd", "3rd"];
+// Misses in a row allowed: 1st-4th down. A link that connects moves the chains
+// and resets to 1st down; a 4th straight miss is a turnover on downs.
+const MAX_FUMBLES = 4;
+const DOWN_NAMES = ["1st", "2nd", "3rd", "4th"];
 const STORE = "pd_handoff_v1";
 // Game-day bonus pairs (two QBs playing each other tonight) keep their own
 // board and stats, so a bonus never touches the daily streak.
@@ -88,6 +93,55 @@ export function makeLinker(data) {
     return null;
   };
 }
+
+// Distance (in teammate links) from every player to `target`, by BFS over
+// shared stints. Wild cards are ignored: tips only point at real teammates.
+export function teamDistances(players, target) {
+  const byStint = new Map();
+  for (const p of players) for (const s of p.s) { if (!byStint.has(s)) byStint.set(s, []); byStint.get(s).push(p); }
+  const dist = new Map([[target.id, 0]]);
+  const seenStint = new Set();
+  let frontier = [target];
+  while (frontier.length) {
+    const next = [];
+    for (const p of frontier) for (const s of p.s) {
+      if (seenStint.has(s)) continue;
+      seenStint.add(s);
+      for (const q of byStint.get(s)) if (!dist.has(q.id)) { dist.set(q.id, dist.get(p.id) + 1); next.push(q); }
+    }
+    frontier = next;
+  }
+  return { dist, byStint };
+}
+
+// The tip for the next link from `last`: the best-known teammate who gets you
+// closest to the end player. Falls back to the par route's next player (which
+// may be a wild-card link) when no teammate path exists.
+export function tipFor({ last, B, chain, route, byId, linker, net }) {
+  const used = new Set([...chain, last.id]);
+  let best = null, bestKey = null;
+  for (const s of last.s) for (const q of net.byStint.get(s) || []) {
+    if (used.has(q.id)) continue;
+    const d = q.id === B.id ? 0 : net.dist.get(q.id);
+    if (d === undefined) continue;
+    const key = [d, q.f ? 0 : 1, q.r];
+    if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && (key[1] < bestKey[1] || (key[1] === bestKey[1] && key[2] < bestKey[2])))) { best = q; bestKey = key; }
+  }
+  if (!best) {
+    const i = route.indexOf(last.id);
+    const nx = i >= 0 ? byId.get(route[i + 1]) : null;
+    if (nx && !used.has(nx.id)) best = nx;
+  }
+  if (!best) return null;
+  return { p: best, link: linker(last, best) };
+}
+
+const POS_NAME = { QB: "quarterback", RB: "running back", FB: "fullback", WR: "receiver", TE: "tight end",
+  OL: "offensive lineman", T: "offensive tackle", G: "guard", C: "center", DE: "defensive end", DT: "defensive tackle",
+  DL: "defensive lineman", NT: "nose tackle", LB: "linebacker", OLB: "linebacker", ILB: "linebacker", MLB: "linebacker",
+  CB: "cornerback", DB: "defensive back", S: "safety", SAF: "safety", OT: "offensive tackle", LS: "long snapper", SS: "safety", FS: "safety", K: "kicker", P: "punter" };
+const posName = p => POS_NAME[p] || p;
+const initials = n => n.split(/\s+/).filter(w => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).map(w => w[0].toUpperCase() + ".").join(" ");
 
 const lastTeam = p => (p && p.s.length ? splitStint(p.s[p.s.length - 1])[0] : "");
 const face = p => ({ name: p.n, team: lastTeam(p), shot: p.h || "" });
@@ -175,6 +229,10 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   const [q, setQ] = useState("");
   const [toast, setToast] = useState(null);
   const [shake, setShake] = useState(false);
+  // Coach's tip: tipLevel 0 = hidden, 1 = roster to look at, 2 = + position and initials.
+  // tipAt remembers which chain length the tip was for, so it clears once you move on.
+  const [tip, setTip] = useState({ level: 0, at: -1 });
+  const [tips, setTips] = useState(fresh ? fresh.tips || 0 : 0);
   const [howOpen, setHowOpen] = useState(!saved.seen && !(fresh && fresh.done));
   const [copied, setCopied] = useState(false);
   const inputRef = useRef(null);
@@ -189,9 +247,22 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   useEffect(() => {
     const s = load(SK);
     const stats = s.stats || { played: 0, won: 0, par: 0, streak: 0, best: 0, last: null };
-    save({ ...s, seen: true, day: puzzle.key, pid, chain, plays, fumbles, done, stats }, SK);
+    save({ ...s, seen: true, day: puzzle.key, pid, chain, plays, fumbles, tips, done, stats }, SK);
     if (puzzle.bonus) { const d = load(); if (!d.seen) save({ ...d, seen: true }); }
-  }, [chain, plays, fumbles, done, puzzle.key, pid, SK, puzzle.bonus]);
+  }, [chain, plays, fumbles, tips, done, puzzle.key, pid, SK, puzzle.bonus]);
+
+  // Teammate distances to the end player, for tips (built once per puzzle).
+  const net = useMemo(() => teamDistances(data.players, B), [data, B]);
+  const tipNow = tip.level && tip.at === chain.length && !done
+    ? tipFor({ last: players[players.length - 1], B, chain, route: puzzle.route, byId, linker, net }) : null;
+  const askTip = () => {
+    if (done) return;
+    const level = tip.at === chain.length ? Math.min(tip.level + 1, 2) : 1;
+    if (level === tip.level && tip.at === chain.length) return;
+    setTip({ level, at: chain.length });
+    setTips(tips + 1);
+    ev("hint", { level, link: chain.length + 1 });
+  };
 
   const flash = (msg, bad) => { setToast({ msg, bad }); setTimeout(() => setToast(null), 2600); };
 
@@ -245,7 +316,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       setFumbles(nf);
       setPlays([...plays, "F"]);
       setShake(true); setTimeout(() => setShake(false), 450);
-      const down = nf >= MAX_FUMBLES ? "Turnover on downs." : `${DOWN_NAMES[nf]} down.`;
+      const down = nf >= MAX_FUMBLES ? "Turnover on downs." : `${DOWN_NAMES[nf]} down${nf === MAX_FUMBLES - 1 ? ", last try" : ""}.`;
       flash(l ? `Incomplete. Wild card already used, and ${p.n} and ${last.n} were never teammates. ${down}` : `Incomplete. ${p.n} and ${last.n} never shared a locker room. ${down}`, true);
       if (nf >= MAX_FUMBLES) finish("lost", chain.length);
       return;
@@ -261,7 +332,10 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
     const toB = linker(p, B);
     const reach = toB && (toB.kind === "team" || !nowWild);
     setChain(nextChain);
+    // A completed link moves the chains: fresh set of downs.
+    if (fumbles) setFumbles(0);
     if (kind === "W") flash(`Wild card! ${l.label}.`);
+    else if (fumbles) flash("Complete! Moved the chains. 1st down.");
     if (reach) {
       setPlays([...plays, kind, toB.kind === "team" ? "T" : "W"]);
       finish("won", nextChain.length + 1);
@@ -283,7 +357,8 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   const shareText = () => {
     const grid = plays.filter(x => x !== "B").map(x => ({ T: "🟩", W: "🟨", F: "🟥" }[x])).join("");
     const head = puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number} 🏈`;
-    const line = done === "won" ? `${totalLinks} link${totalLinks === 1 ? "" : "s"} · par ${puzzle.par}` : `Turnover on downs · par ${puzzle.par}`;
+    const tipTxt = tips ? ` · 💡${tips > 1 ? `×${tips}` : ""}` : "";
+    const line = (done === "won" ? `${totalLinks} link${totalLinks === 1 ? "" : "s"} · par ${puzzle.par}` : `Turnover on downs · par ${puzzle.par}`) + tipTxt;
     return `${head}\n${A.n} ➜ ${B.n}\n${grid}\n${line}\n${puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
   };
   const shareEv = () => (puzzle.bonus ? evRaw("bonus_share") : ev("share"));
@@ -347,7 +422,8 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
           <b style={{ color: C.fg }}>Get from the first player to the last.</b> Name a player who was a teammate of the last one in your chain:
           same team, same season, both on the game-day roster (since {data.since}).
           <div style={{ marginTop: "6px" }}>🃏 <b style={{ color: C.fg }}>One wild card:</b> once per puzzle, the next player doesn't have to be a teammate. Same head coach or same college also counts (say, two guys who both played for Andy Reid).</div>
-          <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is an incomplete pass and costs you a down. Miss on 3rd down and it's a turnover on downs. Seven links at most.</div>
+          <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is an incomplete pass. You get four downs: every link that connects moves the chains and you're back to 1st down. Four incompletions in a row is a turnover on downs. Seven links at most.</div>
+          <div style={{ marginTop: "6px" }}>💡 <b style={{ color: C.fg }}>Stuck?</b> Tap <b style={{ color: C.fg }}>Coach's tip</b> for a roster to look at. Tap again for the position and initials.</div>
           <div style={{ marginTop: "6px" }}>Par is the shortest chain possible. Mondays are easy; by the weekend only one or two players connect the pair.</div>
         </div>
       )}
@@ -389,8 +465,19 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
           )}
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: "6px", fontSize: "13px", color: C.dim }}>
             <span>Link {chain.length + 1} of {MAX_LINKS}</span>
-            {chain.length > 0 && <button onClick={stepBack} style={{ background: "none", border: "none", color: C.accent, fontWeight: 700, cursor: "pointer", fontSize: "13px" }}>↩ Step back</button>}
+            <span style={{ display: "flex", gap: "14px" }}>
+              {(!tipNow || tip.level < 2) && <button onClick={askTip} style={{ background: "none", border: "none", color: "#A16207", fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>💡 {tipNow ? "More help" : "Coach's tip"}</button>}
+              {chain.length > 0 && <button onClick={stepBack} style={{ background: "none", border: "none", color: C.accent, fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>↩ Step back</button>}
+            </span>
           </div>
+          {tipNow && (
+            <div role="status" style={{ marginTop: "6px", padding: "9px 12px", borderRadius: "10px", background: dark ? "#3A2E0B" : "#FEF9C3", border: "1px solid #EAB308", fontSize: "14px", color: C.fg, lineHeight: 1.4 }}>
+              💡 <b>Coach's tip:</b> {tipNow.link && tipNow.link.kind === "team"
+                ? <>check the <b>{tipNow.link.label}</b> roster.</>
+                : <>use your wild card: {tipNow.link ? tipNow.link.label.replace(/^Both /, "both ") : "think coaches and colleges"}.</>}
+              {tip.level >= 2 && <> Look for {/^[aeiou]/i.test(posName(tipNow.p.p)) ? "an" : "a"} {posName(tipNow.p.p)} with the initials <b>{initials(tipNow.p.n).replace(/\.$/, "")}</b>.</>}
+            </div>
+          )}
         </div>
       )}
 
