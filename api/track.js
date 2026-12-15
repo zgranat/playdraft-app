@@ -1,10 +1,16 @@
 // Records a unique visitor for "today" (Eastern Time) in a Redis SET,
 // and splits them into new vs. returning using a persistent all-time
 // "ever seen" set (visitors:all, no expiry).
+// Only real players on the live site count. Preview and dev deployments, and
+// old-style headless Chrome (which says so in its user agent), are ignored.
+const notCounted = req => (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production')
+  || /HeadlessChrome/i.test(String(req.headers['user-agent'] || ''));
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  if (notCounted(req)) return res.status(200).json({ ok: false, reason: 'not counted' });
 
   const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN } = process.env;
   if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) {
