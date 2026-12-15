@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PlayDraft stats</title>
+<link rel="icon" href="/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffe3dc;--card:#fff6f3;--ink:#1a1817;--dim:#6b5f5a;--line:#e8c9c0;--teal:#0d7680;--claret:#990f3d;
+--fd:#257de0;--ss:#f47230;--ho:#00b894;--bar:#0d7680}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1c1512;--card:#271e1a;--ink:#f3ebe7;--dim:#b3a49d;--line:#3e312b;--teal:#3fb3bd;--claret:#e0608a;
+--fd:#338ced;--ss:#e76624;--ho:#00a888;--bar:#3fb3bd}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Libre Franklin',system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;font-weight:800;margin:4px 0 6px}
+h2{font-size:22px;line-height:1.15;font-weight:800;margin:40px 0 4px}
+p.sub,.note{color:var(--dim);font-size:14px;margin:0 0 12px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{font:600 15px 'Libre Franklin',sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.kpi{background:var(--card);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:30px;line-height:1.1;font-weight:800}
+.kpi span{font-size:13px;color:var(--dim)}
+.kpi i{font-style:normal;font-size:13px;font-weight:600}
+.up{color:var(--teal)}.down{color:var(--claret)}
+.chart{background:var(--card);border-radius:10px;padding:12px;position:relative}
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--dim);font:12px 'Libre Franklin',sans-serif}
+.grid line{stroke:var(--line)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:6px 9px;border-radius:6px;white-space:nowrap;display:none;z-index:2}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:0 0 6px}
+.legend span::before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.game{background:var(--card);border-radius:10px;padding:14px}
+.game h3{margin:0 0 8px;font-size:18px;display:flex;align-items:center;gap:8px}
+.game h3::before{content:'';width:12px;height:12px;border-radius:3px;background:var(--c)}
+.row{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.row .b{height:14px;border-radius:0 4px 4px 0;background:var(--c);min-width:2px}
+.row em{font-style:normal;text-align:right;font-weight:600}
+.facts{font-size:13px;color:var(--dim);margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border-radius:10px}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--dim);font-weight:600}
+.scroll{overflow-x:auto}
+details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+form{background:var(--card);padding:16px;border-radius:10px;max-width:460px}
+input{font:16px 'Libre Franklin',sans-serif;padding:10px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;margin:8px 0}
+form button{font:600 16px 'Libre Franklin',sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1 id="title">PlayDraft stats</h1>
+      <p class="sub" id="sub">Loading…</p>
+    </div>
+    <div class="seg" id="range" role="group" aria-label="Date range">
+      <button data-n="14">14 days</button><button data-n="30">30 days</button><button data-n="90">90 days</button><button data-n="0">All</button>
+    </div>
+  </div>
+  <div id="login" hidden>
+    <form id="keyform">
+      <label for="key"><b>Stats key</b></label>
+      <input id="key" type="password" autocomplete="current-password">
+      <button>Show stats</button>
+      <p class="note" id="keyerr"></p>
+      <p class="note">Easiest: tap "Open the live dashboard" at the top of any daily stats email. This browser remembers it after that.</p>
+    </form>
+  </div>
+  <div id="app" hidden>
+    <div class="kpis" id="kpis"></div>
+
+    <h2>Daily active players vs the goal of 50</h2>
+    <p class="note">People who opened any game that day. Bars are days, the line is the 7-day average, the dashed line is the goal.</p>
+    <div class="chart"><svg id="dau" height="260"></svg><div class="tip"></div></div>
+
+    <h2>Each game, day by day</h2>
+    <div class="seg" id="metric" role="group" aria-label="Game metric" style="margin:6px 0 10px">
+      <button data-m="opened">Opened</button><button data-m="started">Started</button><button data-m="finished">Finished</button><button data-m="shared">Shared</button>
+    </div>
+    <div class="legend"><span style="--c:var(--fd)">Four Downs</span><span style="--c:var(--ss)">Start/Sit</span><span style="--c:var(--ho)">Handoff</span></div>
+    <div class="chart"><svg id="games" height="240"></svg><div class="tip"></div></div>
+
+    <h2 id="funnelTitle">Opened to shared, by game</h2>
+    <p class="note" id="funnelNote"></p>
+    <div class="games" id="funnels"></div>
+
+    <h2>Where new visitors came from</h2>
+    <p class="note">First visit's source: utm_source, else the referring site, else direct. "Shares" are friend challenge links.</p>
+    <div class="legend" id="srcLegend"></div>
+    <div class="chart"><svg id="sources" height="220"></svg><div class="tip"></div></div>
+    <div class="scroll" style="margin-top:10px"><table id="srcTable"></table></div>
+
+    <details>
+      <summary>Every day as a table</summary>
+      <div class="scroll"><table id="dayTable"></table></div>
+    </details>
+  </div>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GAMES = [['fd','Four Downs'],['ss','Start/Sit'],['ho','Handoff']];
+const GROUPS = [['social','Threads, Instagram & other social','var(--fd)','Social'],['search','Search','var(--ss)','Search'],['share','Shares','var(--ho)','Shares'],['direct','Direct','#9a8f8a','Direct'],['other','Other','#c9a227','Other']];
+const SOCIAL = /^(threads|instagram|ig|facebook|fb|x|twitter|t\.co|reddit|bsky|bluesky|tiktok|youtube|gameday|history|l\.instagram|lm\.facebook|m\.facebook|threads\.net|threads\.com|linktr)/;
+const SEARCH = /^(google|bing|duckduckgo|yahoo|ecosia|search|brave|yandex|baidu)/;
+const group = s => SEARCH.test(s) ? 'search' : SOCIAL.test(s) ? 'social' : s === 'share' ? 'share' : (s === 'direct' || s === 'unknown') ? 'direct' : 'other';
+const fmtDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
+const pct = (n, d) => d > 0 ? Math.round(n / d * 100) + '%' : '–';
+
+let data = null, range = 30, metric = 'opened';
+try { range = Number(localStorage.getItem('pd_stats_range') ?? 30); metric = localStorage.getItem('pd_stats_metric') || 'opened'; } catch {}
+
+const getKey = () => { try { return localStorage.getItem('pd_stats_key') || ''; } catch { return ''; } };
+const setKey = k => { try { localStorage.setItem('pd_stats_key', k); } catch {} };
+
+async function load(key) {
+  $('#sub').textContent = 'Loading…';
+  const r = await fetch('/api/daily-stats?feed=1', { headers: { 'x-stats-key': key }, cache: 'no-store' });
+  if (r.status === 401 || r.status === 503) {
+    $('#login').hidden = false; $('#app').hidden = true; $('#sub').textContent = '';
+    $('#keyerr').textContent = r.status === 401 && key ? 'That key did not work.' : '';
+    return;
+  }
+  const j = await r.json();
+  if (!j.ok) { $('#sub').textContent = 'Could not load stats: ' + (j.error || r.status); return; }
+  setKey(key); data = j; $('#login').hidden = true; $('#app').hidden = false; render();
+}
+
+// ---- charts ----
+function frame(svg) {
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 240;
+  return { W, H, L: 34, R: 10, T: 10, B: 26 };
+}
+function axis(svg, f, max, days) {
+  const { W, H, L, R, T, B } = f;
+  const step = max <= 5 ? 1 : max <= 12 ? 2 : max <= 30 ? 5 : max <= 60 ? 10 : max <= 150 ? 25 : 50;
+  let g = '<g class="grid">';
+  for (let v = 0; v <= max; v += step) { const y = T + (H - T - B) * (1 - v / max); g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${v}</text>`; }
+  g += '</g>';
+  const n = days.length, every = Math.ceil(n / Math.max(2, Math.floor((W - L - R) / 64)));
+  days.forEach((d, i) => { if ((n - 1 - i) % every === 0) g += `<text x="${L + (i + .5) * (W - L - R) / n}" y="${H - 6}" text-anchor="middle">${fmtDay(d.d)}</text>`; });
+  return g;
+}
+function hover(svg, f, days, html) {
+  const tip = svg.parentNode.querySelector('.tip');
+  const { W, L, R } = f, n = days.length;
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), x = e.clientX - r.left;
+    const i = Math.min(n - 1, Math.max(0, Math.floor((x - L) / ((W - L - R) / n))));
+    tip.innerHTML = html(days[i], i); tip.style.display = 'block';
+    const left = Math.min(r.width - tip.offsetWidth, Math.max(0, x + 12));
+    tip.style.left = left + 12 + 'px'; tip.style.top = (e.clientY - r.top) + 'px';
+    svg.querySelectorAll('.hl').forEach(el => el.setAttribute('opacity', 0));
+    const hl = svg.querySelector(`.hl[data-i="${i}"]`); if (hl) hl.setAttribute('opacity', .12);
+  };
+  svg.onpointerleave = () => { tip.style.display = 'none'; svg.querySelectorAll('.hl').forEach(el => el.setAttribute('opacity', 0)); };
+}
+function hlBands(f, n) {
+  const { W, H, L, R, T, B } = f, bw = (W - L - R) / n;
+  return Array.from({ length: n }, (_, i) => `<rect class="hl" data-i="${i}" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="currentColor" opacity="0"/>`).join('');
+}
+
+function drawDau(days, all) {
+  const svg = $('#dau'), f = frame(svg), { W, H, L, R, T, B } = f, n = days.length;
+  const goal = data.goal;
+  const offset = all.length - n;
+  const avg7 = days.map((_, i) => { const k = offset + i, w = all.slice(Math.max(0, k - 6), k + 1).filter(x => !x.partial); return w.length ? sum(w, x => x.dau) / w.length : null; });
+  const max = Math.max(goal + 5, ...days.map(x => x.dau));
+  const y = v => T + (H - T - B) * (1 - v / max), bw = (W - L - R) / n;
+  let s = axis(svg, f, max, days) + hlBands(f, n);
+  days.forEach((d, i) => { const h = H - B - y(d.dau); s += `<path d="M${L + i * bw + bw * .15},${H - B}v${-Math.max(0, h - 4)}q0,-4 4,-4h${Math.max(0, bw * .7 - 8)}q4,0 4,4v${Math.max(0, h - 4)}z" fill="var(--bar)" opacity="${d.partial ? .4 : 1}"/>`; });
+  const pts = avg7.map((v, i) => v === null || days[i].partial ? null : `${L + (i + .5) * bw},${y(v)}`).filter(Boolean);
+  if (pts.length > 1) s += `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--claret)" stroke-width="2"/>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--ink)" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${W - R}" y="${y(goal) - 6}" text-anchor="end" style="fill:var(--ink);font-weight:600">Goal ${goal}</text>`;
+  svg.innerHTML = s;
+  hover(svg, f, days, (d, i) => `<b>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</b><br>${d.dau} active players · ${d.visitors} visitors${avg7[i] !== null ? `<br>7-day avg ${avg7[i].toFixed(1)}` : ''}`);
+}
+
+function drawGames(days) {
+  const svg = $('#games'), f = frame(svg), { W, H, L, R, T, B } = f, n = days.length;
+  const max = Math.max(4, ...days.flatMap(d => GAMES.map(([g]) => d.games[g][metric])));
+  const y = v => T + (H - T - B) * (1 - v / max), bw = (W - L - R) / n;
+  let s = axis(svg, f, max, days) + hlBands(f, n);
+  GAMES.forEach(([g]) => {
+    const pts = days.map((d, i) => `${L + (i + .5) * bw},${y(d.games[g][metric])}`);
+    s += `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--${g})" stroke-width="2" stroke-linejoin="round"/>`;
+  });
+  svg.innerHTML = s;
+  hover(svg, f, days, d => `<b>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</b><br>` + GAMES.map(([g, name]) => `${name}: ${d.games[g][metric]}`).join('<br>'));
+}
+
+function srcGroups(d) {
+  const o = { social: 0, search: 0, share: 0, direct: 0, other: 0 };
+  Object.entries(d.srcNew || {}).forEach(([k, v]) => { o[group(k)] += v; });
+  return o;
+}
+function drawSources(days) {
+  const svg = $('#sources'), f = frame(svg), { W, H, L, R, T, B } = f, n = days.length;
+  const gs = days.map(srcGroups);
+  const max = Math.max(4, ...gs.map(o => sum(Object.values(o), v => v)));
+  const y = v => T + (H - T - B) * (1 - v / max), bw = (W - L - R) / n;
+  let s = axis(svg, f, max, days) + hlBands(f, n);
+  gs.forEach((o, i) => {
+    let base = 0;
+    GROUPS.forEach(([k, , c]) => { const v = o[k]; if (!v) return; const y0 = y(base), y1 = y(base + v); s += `<rect x="${L + i * bw + bw * .15}" width="${bw * .7}" y="${y1 + 1}" height="${Math.max(1, y0 - y1 - 2)}" fill="${c}" rx="2"/>`; base += v; });
+  });
+  svg.innerHTML = s;
+  $('#srcLegend').innerHTML = GROUPS.map(([, name, c]) => `<span style="--c:${c}">${name}</span>`).join('');
+  hover(svg, f, days, (d, i) => `<b>${fmtDay(d.d)}</b><br>` + GROUPS.map(([k, name]) => `${name}: ${gs[i][k]}`).join('<br>'));
+}
+
+// ---- render ----
+function render() {
+  const all = data.days;
+  const days = range ? all.slice(-range) : all;
+  const done = all.filter(d => !d.partial);
+  const last7 = done.slice(-7), prev7 = done.slice(-14, -7);
+  const avg = (a, f) => a.length ? sum(a, f) / a.length : 0;
+  const dau7 = avg(last7, d => d.dau), dauP = avg(prev7, d => d.dau);
+
+  $('#title').textContent = `${dau7.toFixed(1)} daily players, ${Math.round(dau7 / data.goal * 100)}% of the way to ${data.goal}`;
+  $('#sub').textContent = `7-day average to ${last7.length ? fmtDay(last7[last7.length - 1].d) : '–'}. Updated ${new Date(data.generated).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ET, live from the site.`;
+  document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.n) === range));
+  document.querySelectorAll('#metric button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === metric));
+
+  const gsum = (a, k) => sum(a, d => sum(GAMES, ([g]) => d.games[g][k]));
+  const socialNew = a => sum(a, d => srcGroups(d).social);
+  // 3-day return: first visits 4+ days old, so every cohort has had its 3 days.
+  const mature = done.filter(d => d.d <= isoAgo(4)).slice(-7);
+  const back = sum(mature, d => sum(Object.values(d.back3 || {}), v => v)), newM = sum(mature, d => d.new);
+  const delta = (a, b, isPct) => { if (!b && !a) return ''; if (!b) return '<i class="up">new</i>'; const c = Math.round((a - b) / b * 100); return `<i class="${c >= 0 ? 'up' : 'down'}">${c >= 0 ? '+' : ''}${c}%</i>`; };
+  const k = [
+    ['Daily players, 7-day avg', dau7.toFixed(1), delta(dau7, dauP)],
+    ['Visitors, 7 days', sum(last7, d => d.visitors), delta(sum(last7, d => d.visitors), sum(prev7, d => d.visitors))],
+    ['Games finished, 7 days', gsum(last7, 'finished'), delta(gsum(last7, 'finished'), gsum(prev7, 'finished'))],
+    ['Shares, 7 days', gsum(last7, 'shared'), delta(gsum(last7, 'shared'), gsum(prev7, 'shared'))],
+    ['New from social, 7 days', socialNew(last7), delta(socialNew(last7), socialNew(prev7))],
+    ['Came back within 3 days', pct(back, newM), `<span>${back} of ${newM} new</span>`],
+  ];
+  $('#kpis').innerHTML = k.map(([l, v, d]) => `<div class="kpi"><span>${l}</span><b>${v}</b>${d || ''}</div>`).join('');
+
+  drawDau(days, all);
+  drawGames(days);
+  drawSources(days);
+
+  // funnels over the chosen range (finished days only)
+  const fd = days.filter(d => !d.partial);
+  $('#funnelTitle').textContent = `Opened to shared, by game`;
+  $('#funnelNote').textContent = `${fd.length} finished days, ${fd.length ? fmtDay(fd[0].d) : ''} to ${fd.length ? fmtDay(fd[fd.length - 1].d) : ''}. Each count is people per day, added up.`;
+  $('#funnels').innerHTML = GAMES.map(([g, name]) => {
+    const t = k2 => sum(fd, d => d.games[g][k2]);
+    const o = t('opened'), steps = [['Opened', o], ['Started', t('started')], ['Finished', t('finished')], ['Shared', t('shared')]];
+    const top = Math.max(1, ...steps.map(x => x[1]));
+    const p7 = k2 => sum(last7, d => d.games[g][k2]), q7 = k2 => sum(prev7, d => d.games[g][k2]);
+    return `<div class="game" style="--c:var(--${g})"><h3>${name}</h3>` +
+      steps.map(([l, v]) => `<div class="row"><span>${l}</span><div class="b" style="width:${v / top * 100}%"></div><em>${v}</em></div>`).join('') +
+      `<div class="facts">Finish rate ${pct(t('finished'), t('started'))} of starters · solve rate ${pct(t('won'), t('finished'))} · share rate ${pct(t('shared'), t('finished'))} of finishers<br>Opened last 7 days: <b>${p7('opened')}</b> vs ${q7('opened')} the week before</div></div>`;
+  }).join('');
+
+  // sources table over the range
+  const srcs = {};
+  days.forEach(d => {
+    Object.entries(d.srcNew || {}).forEach(([s, v]) => { (srcs[s] = srcs[s] || { n: 0, b: 0, f: 0 }).n += v; });
+    Object.entries(d.srcReturning || {}).forEach(([s, v]) => { (srcs[s] = srcs[s] || { n: 0, b: 0, f: 0 }).b += v; });
+    Object.entries(d.srcFinish || {}).forEach(([s, v]) => { const src = s.split('|').slice(1).join('|') || 'unknown'; (srcs[src] = srcs[src] || { n: 0, b: 0, f: 0 }).f += v; });
+  });
+  const rows = Object.entries(srcs).sort((a, b) => (b[1].n + b[1].b) - (a[1].n + a[1].b)).slice(0, 12);
+  $('#srcTable').innerHTML = `<thead><tr><th>Source</th><th>Group</th><th>New</th><th>Return visits</th><th>Games finished</th></tr></thead><tbody>` +
+    rows.map(([s, v]) => `<tr><td>${esc(s)}</td><td>${GROUPS.find(x => x[0] === group(s))[3]}</td><td>${v.n}</td><td>${v.b}</td><td>${v.f}</td></tr>`).join('') + '</tbody>';
+
+  $('#dayTable').innerHTML = `<thead><tr><th>Day</th><th>Players</th><th>Visitors</th><th>New</th>` + GAMES.map(([, n]) => `<th>${n} opened / finished / shared</th>`).join('') + `</tr></thead><tbody>` +
+    days.slice().reverse().map(d => `<tr><td>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</td><td>${d.dau}</td><td>${d.visitors}</td><td>${d.new}</td>` + GAMES.map(([g]) => { const x = d.games[g]; return `<td>${x.opened} / ${x.finished} / ${x.shared}</td>`; }).join('') + '</tr>').join('') + '</tbody>';
+}
+function isoAgo(n) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(Date.now() - n * 86400000)); }
+
+document.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => { range = Number(b.dataset.n); try { localStorage.setItem('pd_stats_range', range); } catch {} render(); }));
+document.querySelectorAll('#metric button').forEach(b => b.addEventListener('click', () => { metric = b.dataset.m; try { localStorage.setItem('pd_stats_metric', metric); } catch {} render(); }));
+$('#keyform').addEventListener('submit', e => { e.preventDefault(); load($('#key').value.trim()); });
+const ro = new ResizeObserver(() => { if (data) { drawDau(range ? data.days.slice(-range) : data.days, data.days); drawGames(range ? data.days.slice(-range) : data.days); drawSources(range ? data.days.slice(-range) : data.days); } });
+ro.observe($('main'));
+
+// A key in the link (#key=...) is saved, then wiped from the address bar.
+const m = location.hash.match(/key=([^&]+)/);
+if (m) { setKey(decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
+const key = getKey();
+if (key) load(key); else { $('#login').hidden = false; $('#sub').textContent = ''; }
+}
+</script>
+</body>
+</html>
