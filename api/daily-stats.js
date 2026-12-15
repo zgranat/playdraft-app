@@ -20,6 +20,7 @@
 // Downs daily, so a day with Start/Sit games read "no finishers".
 
 import { upstash, liveDays, saveSnapshots, dashboardUrl } from '../lib/metrics.js';
+import statsFeed from '../lib/statsFeed.js';
 
 // The target Zack set on 2026-12-11. Every email leads with progress on it.
 const DAU_GOAL = 50;
@@ -33,6 +34,9 @@ const avg = (n, d) => (d > 0 ? Math.round((n / d) * 10) / 10 : null);
 const show = (v, suffix = '') => (v === null ? 'n/a' : `${v}${suffix}`);
 
 export default async function handler(req, res) {
+  // The dashboard's JSON feed (/api/stats) shares this function: see lib/statsFeed.js.
+  if (String((req.query || {}).feed || '') === '1') return statsFeed(req, res);
+
   const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL } = process.env;
   if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN || !RESEND_API_KEY || !ALERT_EMAIL) {
     return res.status(500).json({ error: 'Missing required environment variables' });

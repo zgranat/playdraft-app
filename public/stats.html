@@ -128,7 +128,7 @@ const setKey = k => { try { localStorage.setItem('pd_stats_key', k); } catch {} 
 
 async function load(key) {
   $('#sub').textContent = 'Loading…';
-  const r = await fetch('/api/stats', { headers: { 'x-stats-key': key }, cache: 'no-store' });
+  const r = await fetch('/api/daily-stats?feed=1', { headers: { 'x-stats-key': key }, cache: 'no-store' });
   if (r.status === 401 || r.status === 503) {
     $('#login').hidden = false; $('#app').hidden = true; $('#sub').textContent = '';
     $('#keyerr').textContent = r.status === 401 && key ? 'That key did not work.' : '';
