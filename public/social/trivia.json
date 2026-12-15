@@ -280,5 +280,32 @@
    "Larry Fitzgerald",
    "Cameron Jordan"
   ]
+ },
+ "2027-01-03": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Falcons and the Titans. \ud83c\udfc8\n\nDrop yours below. No googling.",
+  "answers": [
+   "Julio Jones",
+   "Marcus Mariota",
+   "Calvin Ridley",
+   "Austin Hooper",
+   "Jonnu Smith"
+  ],
+  "used": [
+   "ATL-TEN"
+  ]
+ },
+ "2027-01-04": {
+  "kind": "poll",
+  "text": "Better career: DeSean Jackson or Justin Jefferson? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Jackson",
+   "option_b": "Jefferson"
+  },
+  "answers": [],
+  "used": [
+   "DeSean Jackson",
+   "Justin Jefferson"
+  ]
  }
 }
