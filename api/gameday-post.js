@@ -36,7 +36,7 @@ export function buildGameday(g) {
   const when = SLOT_NAME[g.slot] || g.slot;
   const tags = tagLine([g.away, g.home]);
   const hourET = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(g.kickoff)));
-  const text = `${when} football 🏈 ${g.label}, ${kickLabel(g.kickoff)} ET\n\n${g.qbA.n} or ${g.qbB.n}: who has the bigger fantasy ${hourET >= 18 ? 'night' : 'day'}?\n\nBonus game: connect ${lastName(g.qbA.n)} to ${lastName(g.qbB.n)} through real teammates. Par ${g.par}. Drop your chain below 👇\nplaydraft.app/g/${g.id}${tags ? `\n\n${tags}` : ''}`;
+  const text = `${when} football 🏈 ${g.label}, ${kickLabel(g.kickoff)} ET\n\n${g.qbA.n} or ${g.qbB.n}: who has the bigger fantasy ${hourET >= 18 ? 'night' : 'day'}?\n\nBonus game: connect ${lastName(g.qbA.n)} to ${lastName(g.qbB.n)} through real teammates. Four downs to score. Drop your chain below 👇\nplaydraft.app/g/${g.id}${tags ? `\n\n${tags}` : ''}`;
   return { text, poll: { option_a: opt(g.qbA.n, g.qbB.n), option_b: opt(g.qbB.n, g.qbA.n) } };
 }
 

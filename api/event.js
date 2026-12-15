@@ -8,6 +8,8 @@ const DAILY_TYPES = new Set(['start', 'win', 'loss', 'share']);
 const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share', 'lineup_challenge', 'lineup_subscribe',
   // Handoff (off-season connections game): opened, first guess, finished, finished at par, shared, used a Coach's tip.
   'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share', 'handoff_subscribe', 'handoff_hint',
+  // Rookie mode (pick from four): made a Rookie pick, and solved a Rookie board.
+  'handoff_rookie', 'handoff_rookie_win',
   // Return hooks: tapped "play next" on a result screen (src/NextUp.js), and
   // Handoff's game-day bonus pair (#/handoff?a=..&b=..) opened / solved.
   'nextup_startsit', 'nextup_fourdowns', 'nextup_handoff', 'bonus_open', 'bonus_win', 'bonus_share',
