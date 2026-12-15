@@ -32,7 +32,9 @@ export const CLUB = {
   SEA:"#002244",SF:"#AA0000",STL:"#866D4B",TB:"#D50A0A",TEN:"#4B92DB",WAS:"#5A1414",
 };
 
-export const isMe = () => { try { return localStorage.getItem("pd_me") === "1"; } catch { return false; } };
+// Plays that must not count in the stats: the owner's own devices (set once
+// with playdraft.app/?me=1) and automated browsers (agent tests, recorders).
+export const isMe = () => { try { return localStorage.getItem("pd_me") === "1" || !!navigator.webdriver; } catch { return false; } };
 
 export const ident = () => {
   try { return { id: localStorage.getItem("pd_anon_id") || "unknown", src: localStorage.getItem("pd_src") || "unknown" }; }
