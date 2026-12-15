@@ -1766,6 +1766,7 @@ const saveStats = s => { try{localStorage.setItem("draft_v1",JSON.stringify(s));
 const trackEvent = (type, extra = {}) => {
   try {
     if (localStorage.getItem('pd_me') === '1') return;   // owner's own plays never count
+    if (navigator.webdriver) return;   // nor automated browsers (agent tests, recorders)
     const id = localStorage.getItem('pd_anon_id') || 'unknown';
     const src = localStorage.getItem('pd_src') || 'unknown';
     fetch('/api/event', {
@@ -1785,6 +1786,16 @@ const captureSource = () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('me') === '1') localStorage.setItem('pd_me', '1');
     if (params.get('me') === '0') localStorage.removeItem('pd_me');
+    if (params.has('me')) {
+      // Say it worked, so the owner knows this device is (or isn't) excluded.
+      const pill = document.createElement('div');
+      pill.textContent = localStorage.getItem('pd_me') === '1'
+        ? 'Owner mode on: plays on this device are not counted in stats'
+        : 'Owner mode off: this device counts in stats again';
+      pill.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#111;color:#fff;font:13px system-ui,sans-serif;padding:8px 14px;border-radius:999px;';
+      document.body.appendChild(pill);
+      setTimeout(() => pill.remove(), 4000);
+    }
     if (localStorage.getItem('pd_src')) return;
     const clean = s => String(s || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40);
     let src = clean(params.get('utm_source'));

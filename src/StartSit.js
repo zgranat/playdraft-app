@@ -65,7 +65,7 @@ export const hasLineupArchive = () => getTodaysLineupIndex() > 0;
 // to /api/event (Redis), which is what the daily stats email reads.
 const SERVER_EVENTS = { opened: "lineup_open", locked: "lineup_start",
   won: "lineup_win", lost: "lineup_loss", push: "lineup_push", shared: "lineup_share" };
-const isMe = () => { try { return localStorage.getItem("pd_me") === "1"; } catch { return false; } };
+const isMe = () => { try { return localStorage.getItem("pd_me") === "1" || !!navigator.webdriver; } catch { return false; } };
 const ident = () => {
   try {
     return { id: localStorage.getItem("pd_anon_id") || "unknown",
