@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } from "./startSitUi";
 import NextUp from "./NextUp";
+import { threadsIntentUrl } from "./threadsIntent";
 
 /* ------------------------------------------------------------------ *
  * Handoff: the off-season connections game.
@@ -444,7 +445,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   // (and api/threads-repost.js can repost it).
   const shareThreads = () => {
     shareEv();
-    window.open(`https://www.threads.com/intent/post?text=${encodeURIComponent(`${shareText()}\n@playdraftgame`)}`, "_blank", "noopener");
+    window.open(threadsIntentUrl(`${shareText()}\n@playdraftgame`), "_blank", "noopener");
   };
   const share = () => {
     const txt = shareText();
