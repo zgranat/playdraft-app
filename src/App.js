@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineupNumber } from "./lineupMeta";
 import NextUp from "./NextUp";
+import { threadsIntentUrl } from "./threadsIntent";
 // The lineup bank is big, so Start/Sit loads only when someone opens it.
 const StartSit = lazy(() => import("./StartSitDraft"));
 const Handoff = lazy(() => import("./Handoff"));
@@ -2277,7 +2278,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
   // Only daily shares count toward the 'share' stat; practice shares don't.
   const fireShareEvent=()=>{ if(mode==="daily") trackEvent('share'); };
   const copy=()=>{navigator.clipboard.writeText(shareText).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2200);});fireShareEvent();};
-  const shareToThreads=()=>{window.open(`https://www.threads.com/intent/post?text=${encodeURIComponent(`${shareText}\n@playdraftgame`)}`,"_blank","noopener");fireShareEvent();};
+  const shareToThreads=()=>{window.open(threadsIntentUrl(`${shareText}\n@playdraftgame`,{blocks:true}),"_blank","noopener");fireShareEvent();};
   const nativeShare=()=>{ if(navigator.share){navigator.share({title:"PlayDraft",text:shareText});}else{copy();} fireShareEvent(); };
 
   return (

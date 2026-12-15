@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { LINEUP_BANK } from "./lineupBank";
 import { getLineupNumber, loadLineupStats, saveLineupStats, lineupRecord } from "./lineupMeta";
 import { DISPLAY, BODY, matchup, theme, isMe, ident, isPhone, subscribed, f1, ord, shortName, statLine, Face } from "./startSitUi";
+import { threadsIntentUrl } from "./threadsIntent";
 export { DISPLAY, BODY };
 
 /* ------------------------------------------------------------------ *
@@ -304,7 +305,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
     const channel = via === "sheet" && !navigator.share ? "copy" : via;
     ev("shared", { n, hits: r.hits, via: channel });
     if (channel === "sms") { window.location.href = `sms:?&body=${encodeURIComponent(txt)}`; return; }
-    if (channel === "threads") { window.open(`https://www.threads.com/intent/post?text=${encodeURIComponent(`${txt}\n@playdraftgame`)}`, "_blank", "noopener"); return; }
+    if (channel === "threads") { window.open(threadsIntentUrl(`${txt}\n@playdraftgame`), "_blank", "noopener"); return; }
     if (channel === "sheet") { navigator.share({ text: txt }).catch(() => {}); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(flashCopied).catch(() => {});
   };
