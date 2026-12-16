@@ -307,5 +307,18 @@
    "DeSean Jackson",
    "Justin Jefferson"
   ]
+ },
+ "2027-01-05": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Tom Brady and Mark Ingram. \ud83c\udfc8\n\nGo. Replies are open.",
+  "answers": [
+   "Brandin Cooks",
+   "Danny Amendola",
+   "Benjamin Watson"
+  ],
+  "used": [
+   "Tom Brady",
+   "Mark Ingram"
+  ]
  }
 }
