@@ -4,6 +4,7 @@ import { LINEUP_BANK } from "./lineupBank";
 import { getLineupNumber, loadLineupStats, saveLineupStats, lineupRecord } from "./lineupMeta";
 import { DISPLAY, BODY, matchup, theme, isMe, ident, isPhone, subscribed, f1, ord, shortName, statLine, Face } from "./startSitUi";
 import { threadsIntentUrl } from "./threadsIntent";
+import { saveLine } from "./daily";
 export { DISPLAY, BODY };
 
 /* ------------------------------------------------------------------ *
@@ -208,6 +209,11 @@ export default function StartSitDraft({ onExit, dark = false }) {
       fades: rows.filter(r => r.fade).length, fadeHits: rows.filter(r => r.fade && r.right).length,
       outcome: diff > 0 ? "won" : diff < 0 ? "lost" : "push" };
   }, [picks, calls]);
+  // Today's line for the "Share your day" card (src/daily.js). Daily week only.
+  useEffect(() => {
+    if (phase === "done" && result && n === todayN() && (counts || restored))
+      saveLine("ss", `${result.rows.map(x => (x.right ? "\u{1F7E9}" : "\u{1F7E5}")).join("")} ${result.hits}/6`);
+  }, [phase, result, n, counts, restored]);
 
   function choose(id) {
     if (phase !== "pick") return;

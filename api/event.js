@@ -14,7 +14,12 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // Handoff's game-day bonus pair (#/handoff?a=..&b=..) opened / solved.
   'nextup_startsit', 'nextup_fourdowns', 'nextup_handoff', 'bonus_open', 'bonus_win', 'bonus_loss', 'bonus_share',
   // "Add to home screen" line under Today's three: tapped it, and installed (Android).
-  'a2hs_tap', 'a2hs_installed']);
+  'a2hs_tap', 'a2hs_installed',
+  // Return and share loops (src/daily.js, src/NextUp.js, App.js): finished a
+  // game while on a 2+ day PlayDraft streak, added the calendar reminder,
+  // arrived from that reminder, shared the whole day's card, and arrived
+  // from any shared result link.
+  'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open']);
 const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES]);
 // Finishing a game, per game. Credited to the player's first-touch source so
 // an ad variant can be judged on finished games, not clicks.
