@@ -148,6 +148,12 @@ feed.carousels = (fs.existsSync(SO_CARDS) ? fs.readdirSync(SO_CARDS) : [])
 
 fs.mkdirSync(path.join(ROOT, 'public/daily'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'public/daily/feed.json'), JSON.stringify(feed));
+// Tomorrow's Handoff teaser on Today's three (src/NextUp.js): just the two
+// names per date from yesterday on, so the result screen never downloads the
+// whole feed. The names are the prompt, never the route.
+const yIso = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+fs.writeFileSync(path.join(ROOT, 'public/daily/handoff-pairs.json'),
+  JSON.stringify(Object.fromEntries(feed.handoff.filter(h => h.date >= yIso).map(h => [h.date, [h.a, h.b]]))));
 
 // ---- static puzzle pages ----
 const outDir = path.join(ROOT, 'public/puzzles');

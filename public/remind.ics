@@ -1,0 +1,23 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//PlayDraft//Daily reminder//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:PlayDraft
+BEGIN:VEVENT
+UID:daily-reminder@playdraft.app
+DTSTAMP:20261217T000000Z
+DTSTART:20261218T090000
+DURATION:PT5M
+RRULE:FREQ=DAILY
+SUMMARY:PlayDraft: today's games are live
+DESCRIPTION:Start/Sit\, Four Downs and Handoff. Keep your streak alive: https://playdraft.app/cal
+URL:https://playdraft.app/cal
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:PlayDraft: today's games are live
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { playedLineupToday } from "./lineupMeta";
 import { isMe, ident, isPhone } from "./startSitUi";
+import { streakInfo, markPlayed, dayCard, etDay } from "./daily";
+import FeedbackBox from "./Feedback";
 
 /* ------------------------------------------------------------------ *
  * "Today's three": the return hook on every result screen.
@@ -16,13 +18,12 @@ import { isMe, ident, isPhone } from "./startSitUi";
  * ------------------------------------------------------------------ */
 
 const DISPLAY = "'Barlow Condensed','Arial Narrow',sans-serif";
-const etDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 
 const fourDownsDone = () => {
   try { const s = JSON.parse(localStorage.getItem("draft_v1")) || {}; return s.lastPlayed === new Date().toDateString(); } catch { return false; }
 };
 const handoffDone = () => {
-  try { const s = JSON.parse(localStorage.getItem("pd_handoff_v1")) || {}; return !!s.done && s.day === etDay(); } catch { return false; }
+  try { const s = JSON.parse(localStorage.getItem("pd_handoff_v1")) || {}; return !!s.done && s.day === etDay(0); } catch { return false; }
 };
 
 const GAMES = [
@@ -92,9 +93,81 @@ function track(type) {
   } catch {}
 }
 
+/* ------------------------------------------------------------------ *
+ * Daily reminder in the player's own calendar: no email, no account, no
+ * push permission. Apple/Outlook get a static repeating event
+ * (public/remind.ics); Google gets its "add event" link. Both open
+ * playdraft.app/cal, which lands with utm_source=calendar so the stats can
+ * count calendar returns (cal_open, fired in App.js).
+ * ------------------------------------------------------------------ */
+const googleCal = () => {
+  const d = new Date(Date.now() + 86400000);
+  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: "\u{1F3C8} PlayDraft: today's games are live",
+    details: "Start/Sit, Four Downs and Handoff. Keep your streak alive: https://playdraft.app/cal",
+    dates: `${ymd}T090000/${ymd}T090500`,
+    recur: "RRULE:FREQ=DAILY",
+  });
+  return `https://calendar.google.com/calendar/render?${q}`;
+};
+const calHidden = () => { try { return !!localStorage.getItem("pd_cal"); } catch { return true; } };
+
+function CalendarLine({ muted, fg, line }) {
+  const [off, setOff] = useState(calHidden);
+  if (off) return null;
+  const add = (via) => {
+    track("cal_add");
+    try { localStorage.setItem("pd_cal", via); } catch {}
+    if (via === "google") window.open(googleCal(), "_blank", "noopener");
+    else window.location.href = "/remind.ics";
+    setTimeout(() => setOff(true), 1500);
+  };
+  const btn = { background: "none", border: `1px solid ${line}`, borderRadius: 8, padding: "6px 10px", cursor: "pointer", color: fg, fontSize: 13, fontWeight: 600 };
+  const apple = isIOS() || /Macintosh/i.test(navigator.userAgent || "");
+  const opts = apple ? [["apple", "Apple Calendar"], ["google", "Google"]] : [["google", "Google Calendar"], ["apple", "Outlook / other"]];
+  return (
+    <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${line}`, fontSize: 13, color: muted }}>
+      <div style={{ marginBottom: 6 }}>{"\u{1F4C5}"} <b style={{ color: fg }}>Never miss a day.</b> Add a daily 9am reminder to your calendar.</div>
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        {opts.map(([v, l]) => <button key={v} onClick={() => add(v)} style={btn}>{l}</button>)}
+        <button onClick={() => { try { localStorage.setItem("pd_cal", "x"); } catch {} setOff(true); }} aria-label="Dismiss"
+          style={{ marginLeft: "auto", background: "none", border: "none", color: muted, fontSize: 16, cursor: "pointer", padding: "0 2px" }}>×</button>
+      </div>
+    </div>
+  );
+}
+
+/* Tomorrow's Handoff pair, from public/daily/handoff-pairs.json (written by
+   scripts/build-seo.mjs). The two names are the puzzle's prompt, not its
+   answer, and an open question overnight is a reason to come back. */
+let pairsCache = null;
+function useTomorrowPair() {
+  const [pair, setPair] = useState(null);
+  useEffect(() => {
+    let live = true;
+    const pick = p => { const t = p && p[etDay(1)]; if (live && t) setPair(t); };
+    if (pairsCache) pick(pairsCache);
+    else fetch("/daily/handoff-pairs.json").then(r => (r.ok ? r.json() : null)).then(p => { pairsCache = p; pick(p); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return pair;
+}
+
+const SHORT = { startsit: "ss", fourdowns: "fd", handoff: "ho" };
+
 export default function NextUp({ current, dark }) {
   const [, tick] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const [info, setInfo] = useState(streakInfo);
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(t); }, []);
+  // Today's three only shows after a daily game is finished, so this is
+  // where a day counts toward the PlayDraft streak.
+  // (Start/Sit also shows it after a replayed or challenge week, so that one
+  // counts only when today's week is done.)
+  useEffect(() => { if (current !== "startsit" || playedLineupToday()) setInfo(markPlayed()); }, [current]);
+  const tomorrow = useTomorrowPair();
   const fg = dark ? "#E5E7EB" : "#111827", muted = dark ? "#9CA3AF" : "#6B7280";
   const panel = dark ? "#131A26" : "#fff", line = dark ? "#263042" : "#E5E7EB";
   const rows = GAMES.map(g => ({ ...g, played: g.id === current || g.done() }));
@@ -104,8 +177,28 @@ export default function NextUp({ current, dark }) {
     window.location.hash = g.hash;
     try { window.scrollTo(0, 0); } catch {}
   };
+  // One message with every game played today, Wordle-style. Shown once two
+  // are done; a single game already has its own share button above.
+  const shareDay = () => {
+    const txt = dayCard(rows.filter(r => r.played).map(r => SHORT[r.id]));
+    track("day_share");
+    if (isPhone() && navigator.share) { navigator.share({ text: txt }).catch(() => {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
+  };
+  const { streak, best } = info;
   return (
     <div style={{ margin: "14px 0 0", background: panel, border: `1px solid ${line}`, borderRadius: 14, padding: "12px 14px", textAlign: "left", color: fg }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, paddingBottom: 10, borderBottom: `1px solid ${line}` }}>
+        <span style={{ fontSize: 26, lineHeight: 1 }}>{"\u{1F525}"}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: 22, lineHeight: 1 }}>
+            {streak <= 1 ? "STREAK STARTED: DAY 1" : `${streak}-DAY STREAK`}{best > streak ? <span style={{ fontSize: 14, color: muted, fontWeight: 700 }}> · BEST {best}</span> : null}
+          </span>
+          <span style={{ display: "block", fontSize: 13, color: muted, marginTop: 2 }}>
+            {streak <= 1 ? "Play any game tomorrow to make it 2." : "Play any one game tomorrow to keep it alive."}
+          </span>
+        </span>
+      </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 13, letterSpacing: "1.2px", color: muted }}>
           TODAY'S THREE · {3 - left.length}/3 PLAYED
@@ -127,7 +220,22 @@ export default function NextUp({ current, dark }) {
             clipPath: "polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)" }}>PLAY</span>
         </button>
       ))}
+      {left.length <= 1 && (
+        <button onClick={shareDay} style={{ width: "100%", marginTop: 10, padding: "11px", borderRadius: 10, border: "none", background: fg, color: panel,
+          fontFamily: DISPLAY, fontWeight: 800, fontSize: 17, letterSpacing: ".04em", cursor: "pointer" }}>
+          {copied ? "COPIED" : `\u{1F4F2} SHARE YOUR DAY (${3 - left.length}/3)`}
+        </button>
+      )}
+      {tomorrow && (
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${line}`, fontSize: 13, color: muted }}>
+          <span style={{ fontFamily: DISPLAY, fontWeight: 800, letterSpacing: "1.2px" }}>TOMORROW'S HANDOFF</span>
+          <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 19, color: fg, lineHeight: 1.1, marginTop: 2 }}>{tomorrow[0]} {"\u279C"} {tomorrow[1]}</div>
+          <div>Can you connect them? Unlocks in {untilReset()}.</div>
+        </div>
+      )}
+      <CalendarLine muted={muted} fg={fg} line={line} />
       <HomeScreenLine muted={muted} line={line} />
+      <FeedbackBox game={current} dark={dark} fg={fg} muted={muted} line={line} />
     </div>
   );
 }

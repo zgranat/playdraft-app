@@ -1,0 +1,4 @@
+{
+  "note": "Written by the Social Grower agent. api/threads-repost.js posts these as Threads replies (4pm and 10pm ET runs): max 12 a day, never twice to one post, no links, 500 characters max. Take post ids from https://www.playdraft.app/api/threads-repost?inbox=1",
+  "replies": []
+}
