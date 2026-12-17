@@ -160,13 +160,13 @@ const PHONE_JS = () => {
       if (!k) return;
       k.classList.add("dn");
       let pop = null;
-      if (/^[a-z]$/.test(id)) { pop = document.createElement("div"); pop.className = "pop"; pop.textContent = id; k.appendChild(pop); }
+      if (/^[a-z]$/.test(id) && !window.__pdx.input) { pop = document.createElement("div"); pop.className = "pop"; pop.textContent = id; k.appendChild(pop); }
       setTimeout(() => { k.classList.remove("dn"); pop && pop.remove(); }, 110);
     }, true);
     // Word suggestions bar: the word being typed, like the real one.
     addEventListener("input", e => {
       if (!isText(e.target)) return;
-      const w = (e.target.value.split(" ").pop() || "");
+      const w = window.__pdx && window.__pdx.input ? "" : (e.target.value.split(" ").pop() || "");
       const s = sug.children;
       s[0].textContent = w ? `"${w}"` : ""; s[1].textContent = ""; s[2].textContent = "";
     }, true);
@@ -191,7 +191,8 @@ const PHONE_JS = () => {
           }
         }
       }
-      for (const el of document.querySelectorAll('input[type="text"],input:not([type]),[role="listbox"]')) el.classList.toggle("pdx-blur", !!input);
+      // The keyboard too: its key pops and word bar would spell the answer.
+      for (const el of document.querySelectorAll('input[type="text"],input:not([type]),[role="listbox"],.pdx-kb')) el.classList.toggle("pdx-blur", !!input);
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
