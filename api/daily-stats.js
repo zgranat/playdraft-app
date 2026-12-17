@@ -72,7 +72,8 @@ export default async function handler(req, res) {
       'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share', 'handoff_hint',
       'handoff_rookie', 'handoff_rookie_win',
       'bonus_win', 'bonus_loss', 'bonus_share',
-      'a2hs_tap', 'a2hs_installed'];
+      'a2hs_tap', 'a2hs_installed',
+      'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -256,6 +257,8 @@ export default async function handler(req, res) {
         ${tr2('Shared', wShared, `${show(pct(wShared, wFinished), '%')} of finishers`)}
         ${viaTxt ? tr2('Start/Sit share buttons', viaTxt) : ''}
         ${tr2('Challenge links opened', gw.ss.challenges, 'vault posts and friend links')}
+        ${tr2('"Share your day" cards sent', wk.ev.day_share, 'all of a day\'s games in one message')}
+        ${tr2('Visits from shared links', wk.ev.share_open, 'player-days, new and returning')}
         ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}`;
 
     const backHtml = `
@@ -265,6 +268,8 @@ export default async function handler(req, res) {
         ${tr2('Returning visitors, 7 days', wk.retV)}
         ${tr2('Start/Sit reminder signups, 7 days', gw.ss.subs)}
         ${tr2('Reminder subscribers, total', Number(subCount) || 0)}
+        ${tr2('On a 2+ day streak, 7 days', wk.ev.streak_on, 'player-days that kept a PlayDraft streak going')}
+        ${tr2('Calendar reminders, 7 days', `${wk.ev.cal_add} added`, `${wk.ev.cal_open} visits from a reminder`)}
         ${tr2('Add to home screen, 7 days', `${wk.ev.a2hs_tap} tapped`, `${wk.ev.a2hs_installed} installed (Android only reports this)`)}`)}
       ${retRows.length ? `<div style="height:8px"></div>${table(`
         <tr><td style="${td}color:#888;">First-touch source</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td><td style="${td}text-align:right;color:#888;">Rate</td></tr>

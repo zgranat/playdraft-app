@@ -4,6 +4,7 @@ import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineu
 import NextUp from "./NextUp";
 import FeedbackBox from "./Feedback";
 import { threadsIntentUrl } from "./threadsIntent";
+import { saveLine } from "./daily";
 // The lineup bank is big, so Start/Sit loads only when someone opens it.
 const StartSit = lazy(() => import("./StartSitDraft"));
 const Handoff = lazy(() => import("./Handoff"));
@@ -2023,7 +2024,9 @@ const buildShare = (puzzle, solvedOnly, wrong, ms, streak, mode, won) => {
   const line = won ? `⚡ ${fmt(ms)}${wrong===0?" · 🔒 CLEAN GAME":""}` : "🏴 TURNOVER ON DOWNS";
   const streakLine = (mode==="daily" && streak>=3) ? `\n🔥 ${streak}-day streak` : "";
   const cta = won ? `\nCan you beat ${fmt(ms)}?` : "\nThink you can solve it?";
-  return `${header}${guestLine}\n${line}\n\n${rows}${streakLine}\n${cta}\nplaydraft.app`;
+  // playdraft.app/fd redirects to Four Downs with utm_source=share (vercel.json),
+  // so the stats can count who arrives from a shared result.
+  return `${header}${guestLine}\n${line}\n\n${rows}${streakLine}\n${cta}\nplaydraft.app/fd`;
 };
 
 // ============================================================
@@ -2359,6 +2362,9 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
 
   // Only daily shares count toward the 'share' stat; practice shares don't.
   const fireShareEvent=()=>{ if(mode==="daily") trackEvent('share'); };
+  // Today's line for the "Share your day" card on Today's three (src/daily.js).
+  const dayLine=[1,2,3,4].map(d=>(solvedOnly||solved).some(g=>g.difficulty===d)?DIFF_EMOJIS[d]:"⬛").join("")+(won?` ${fmt(ms)}`:" 🏴");
+  useEffect(()=>{ if(mode==="daily") saveLine("fd",dayLine); },[mode,dayLine]);
   const copy=()=>{navigator.clipboard.writeText(shareText).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2200);});fireShareEvent();};
   const shareToThreads=()=>{window.open(threadsIntentUrl(`${shareText}\n@playdraftgame`,{blocks:true}),"_blank","noopener");fireShareEvent();};
   const nativeShare=()=>{ if(navigator.share){navigator.share({title:"PlayDraft",text:shareText});}else{copy();} fireShareEvent(); };
@@ -3041,6 +3047,12 @@ export default function App() {
         localStorage.setItem('pd_anon_id', anonId);
       }
       captureSource();
+      // Return and share loops, counted on every arrival (not just the first,
+      // which is all pd_src remembers): a calendar reminder tapped
+      // (playdraft.app/cal) or a friend's shared result (/fd, /ho, /day, /c/).
+      const via = new URLSearchParams(window.location.search).get('utm_source');
+      if (via === 'calendar') trackEvent('cal_open');
+      if (via === 'share') trackEvent('share_open');
       if (localStorage.getItem('pd_me') === '1') return;   // owner's own visits never count
       if (navigator.webdriver) return;   // headless browsers (scripts, previews) aren't visitors
       fetch('/api/track', {

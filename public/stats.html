@@ -101,6 +101,10 @@ form button{font:600 16px 'Libre Franklin',sans-serif;min-height:44px;padding:0 
     <div class="chart"><svg id="sources" height="220"></svg><div class="tip"></div></div>
     <div class="scroll" style="margin-top:10px"><table id="srcTable"></table></div>
 
+    <h2>Coming back and sharing</h2>
+    <p class="note">Players per day (from Dec 17, 2026). Streak: finished a game while on a 2+ day PlayDraft streak. Calendar: added the daily reminder / arrived from it. Day cards: shared all of a day's games at once. From shares: visits that came through a shared result link.</p>
+    <div class="scroll"><table id="loopTable"></table></div>
+
     <h2>What players told us</h2>
     <p class="note" id="fbNote">From the feedback box on every result screen and the home page.</p>
     <div id="feedback"></div>
@@ -249,6 +253,7 @@ function render() {
   document.querySelectorAll('#metric button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === metric));
 
   const gsum = (a, k) => sum(a, d => sum(GAMES, ([g]) => d.games[g][k]));
+  const loop = (a, k) => sum(a, d => (d.loops || {})[k] || 0);
   const socialNew = a => sum(a, d => srcGroups(d).social);
   // 3-day return: first visits 4+ days old, so every cohort has had its 3 days.
   const mature = done.filter(d => d.d <= isoAgo(4)).slice(-7);
@@ -260,6 +265,7 @@ function render() {
     ['Games finished, 7 days', gsum(last7, 'finished'), delta(gsum(last7, 'finished'), gsum(prev7, 'finished'))],
     ['Shares, 7 days', gsum(last7, 'shared'), delta(gsum(last7, 'shared'), gsum(prev7, 'shared'))],
     ['New from social, 7 days', socialNew(last7), delta(socialNew(last7), socialNew(prev7))],
+    ['On a 2+ day streak, 7 days', loop(last7, 'streak_on'), delta(loop(last7, 'streak_on'), loop(prev7, 'streak_on'))],
     ['Came back within 3 days', pct(back, newM), `<span>${back} of ${newM} new</span>`],
   ];
   $('#kpis').innerHTML = k.map(([l, v, d]) => `<div class="kpi"><span>${l}</span><b>${v}</b>${d || ''}</div>`).join('');
@@ -292,6 +298,10 @@ function render() {
   const rows = Object.entries(srcs).sort((a, b) => (b[1].n + b[1].b) - (a[1].n + a[1].b)).slice(0, 12);
   $('#srcTable').innerHTML = `<thead><tr><th>Source</th><th>Group</th><th>New</th><th>Return visits</th><th>Games finished</th></tr></thead><tbody>` +
     rows.map(([s, v]) => `<tr><td>${esc(s)}</td><td>${GROUPS.find(x => x[0] === group(s))[3]}</td><td>${v.n}</td><td>${v.b}</td><td>${v.f}</td></tr>`).join('') + '</tbody>';
+
+  const L = (d, k) => (d.loops || {})[k] || 0;
+  $('#loopTable').innerHTML = `<thead><tr><th>Day</th><th>Players</th><th>On a streak</th><th>Calendar added / opened</th><th>Day cards shared</th><th>Visits from shares</th></tr></thead><tbody>` +
+    days.slice(-14).reverse().map(d => `<tr><td>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</td><td>${d.dau}</td><td>${L(d, 'streak_on')}</td><td>${L(d, 'cal_add')} / ${L(d, 'cal_open')}</td><td>${L(d, 'day_share')}</td><td>${L(d, 'share_open')}</td></tr>`).join('') + '</tbody>';
 
   // feedback: taps in range, then every written comment (newest first)
   const FBG = { fourdowns: 'Four Downs', startsit: 'Start/Sit', handoff: 'Handoff', home: 'Home page' };

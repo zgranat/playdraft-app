@@ -80,6 +80,41 @@
       "source": "/g/:id",
       "destination": "/?utm_source=gameday&utm_content=:id#/handoff?g=:id",
       "permanent": false
+    },
+    {
+      "source": "/fd",
+      "destination": "/?utm_source=share#/four-downs",
+      "permanent": false
+    },
+    {
+      "source": "/ho",
+      "destination": "/?utm_source=share#/handoff",
+      "permanent": false
+    },
+    {
+      "source": "/day",
+      "destination": "/?utm_source=share#/",
+      "permanent": false
+    },
+    {
+      "source": "/cal",
+      "destination": "/?utm_source=calendar#/",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/remind.ics",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/calendar; charset=utf-8"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline; filename=\"playdraft-reminder.ics\""
+        }
+      ]
     }
   ]
 }

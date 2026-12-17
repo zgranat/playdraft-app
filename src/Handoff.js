@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } from "./startSitUi";
 import NextUp from "./NextUp";
 import { threadsIntentUrl } from "./threadsIntent";
+import { saveLine } from "./daily";
 
 /* ------------------------------------------------------------------ *
  * Handoff: the off-season connections game.
@@ -27,7 +28,9 @@ import { threadsIntentUrl } from "./threadsIntent";
  * at runtime, so a puzzle refill is a data commit and never a code change.
  * ------------------------------------------------------------------ */
 
-const LINK = "playdraft.app/#/handoff";
+// Short link: vercel.json redirects /ho to #/handoff with utm_source=share,
+// so friends who tap a shared result are counted as coming from a share.
+const LINK = "playdraft.app/ho";
 const ACCENT = "#16A34A";
 // Four downs to score. Every guess uses a down, right or wrong. A right guess
 // is a completion (he joins the chain); when he played with the end player
@@ -312,6 +315,11 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   // the touchdown and "B" a step back; neither uses a down.
   const downsUsed = plays.filter(x => x === "T" || x === "W" || x === "F").length;
   const best = Math.max(1, puzzle.par - 1);   // fewest downs to score (par 2 = TD on 1st down)
+  // Today's line for the "Share your day" card (src/daily.js). Not the bonus pair.
+  useEffect(() => {
+    if (done && !puzzle.bonus && puzzle.key === todayKey())
+      saveLine("ho", plays.filter(x => x !== "B").map(x => SQ[x]).join("") + (done === "won" ? "" : " \u{1F3F4}"));
+  }, [done, plays, puzzle]);
 
   useEffect(() => {
     const s = load(SK);
