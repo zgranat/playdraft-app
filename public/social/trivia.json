@@ -320,5 +320,21 @@
    "Tom Brady",
    "Mark Ingram"
   ]
+ },
+ "2027-01-06": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Raiders and the Patriots. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
+  "answers": [
+   "Antonio Brown",
+   "Chandler Jones",
+   "Jakobi Meyers",
+   "Cordarrelle Patterson",
+   "Nelson Agholor",
+   "Austin Hooper",
+   "Jimmy Garoppolo"
+  ],
+  "used": [
+   "LV-NE"
+  ]
  }
 }
