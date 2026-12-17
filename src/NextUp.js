@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { playedLineupToday } from "./lineupMeta";
 import { isMe, ident, isPhone } from "./startSitUi";
+import FeedbackBox from "./Feedback";
 
 /* ------------------------------------------------------------------ *
  * "Today's three": the return hook on every result screen.
@@ -128,6 +129,7 @@ export default function NextUp({ current, dark }) {
         </button>
       ))}
       <HomeScreenLine muted={muted} line={line} />
+      <FeedbackBox game={current} dark={dark} fg={fg} muted={muted} line={line} />
     </div>
   );
 }

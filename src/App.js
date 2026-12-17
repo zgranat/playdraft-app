@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineupNumber } from "./lineupMeta";
 import NextUp from "./NextUp";
+import FeedbackBox from "./Feedback";
 import { threadsIntentUrl } from "./threadsIntent";
 // The lineup bank is big, so Start/Sit loads only when someone opens it.
 const StartSit = lazy(() => import("./StartSitDraft"));
@@ -2780,6 +2781,7 @@ function GridIcon(){
 
 function Landing({onPlay,onPlayLineup,onPlayHandoff,onPractice,dark,mode}) {
   const isPractice=mode==="practice";
+  const [showFeedback,setShowFeedback]=useState(false);
   const fd=loadStats(), streak=liveStreak(fd), fdDone=fd.lastPlayed===new Date().toDateString();
   const ls=loadLineupStats(), lsDone=playedLineupToday();
   const day=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}).toUpperCase();
@@ -2849,8 +2851,11 @@ function Landing({onPlay,onPlayLineup,onPlayHandoff,onPractice,dark,mode}) {
 
       <div style={{marginTop:"8px",display:"flex",gap:"6px",alignItems:"center",flexWrap:"wrap",justifyContent:"center"}}>
         {!isPractice&&onPractice&&hasPracticeArchive()&&link("FOUR DOWNS ARCHIVE →",onPractice)}
-        {link("CONTACT US →",null,FEEDBACK_URL)}
+        {link("FEEDBACK →",()=>setShowFeedback(v=>!v))}
       </div>
+      {showFeedback&&<div style={{width:"100%",maxWidth:"440px",background:dark?"#131A26":"#fff",border:`1px solid ${dark?"#263042":"#E5E7EB"}`,borderRadius:"14px",padding:"12px 14px",marginTop:"6px"}}>
+        <FeedbackBox game="home" dark={dark} always bare title="WHAT DO YOU THINK OF PLAYDRAFT?"/>
+      </div>}
     </div>
   );
 }
