@@ -14,8 +14,10 @@
 //
 // ?kind=vault (7pm ET cron) posts a vault card image instead of the teaser.
 // ?kind=trivia (1pm ET cron) posts today's no-link question from social/trivia.json.
-// ?kind=reel (noon ET cron) posts today's Handoff video as an Instagram Reel
+// ?kind=reel (noon ET cron) posts today's play-through clip as an Instagram Reel
 // only (Threads gets the same video in the teaser on Handoff days).
+// ?kind=tiktok (6:30pm ET) posts today's clip to TikTok through Zernio;
+// ?kind=tiktok&what=carousel (12:30pm ET) the photo carousel.
 // ?dry=1 returns the post text without publishing.
 
 const GRAPH = 'https://graph.threads.net';
@@ -108,14 +110,56 @@ export function buildPost(feed, today) {
   return { game: 'startsit', topic: 'Fantasy Football', text: withAlso(text, alsoToday(feed, today, 'startsit')), link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
 }
 
-// Midday Instagram Reel: today's Handoff as a 9:16 "can you connect them?"
-// video (public/handoff/reels/<date>.mp4, from scripts/social/handoff-reels.mjs).
+// Midday Instagram Reel: a screen recording of someone playing today's game
+// (scripts/social/play-clips.mjs). The game follows the 10am teaser: Handoff
+// days use public/handoff/reels/<date>.mp4, Four Downs and Start/Sit days
+// public/social/reels/<date>-<game>.mp4 (feed.reels).
 export function buildReel(feed, today) {
+  const r = (feed.reels || []).find(x => x.date === today);
+  if (r) return buildGameClip(feed, today, r, 'ig');
   const h = (feed.handoff || []).find(x => x.date === today);
   if (!h || !h.reel) return null;
   const tags = tagLine(h.tags || []);
   const text = `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Four downs to score.\n\n▶ Play it free, no signup: DM us PLAY for the link, or tap the link in bio\nDrop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}${alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : ''}`;
   return { game: 'reel', hashtags: '#nfl #nfltrivia #footballtrivia #fantasyfootball #nflfootball #sportstrivia', n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
+}
+
+// Caption for a Four Downs / Start/Sit clip. `where` is 'ig' (DM PLAY / link
+// in bio) or 'tiktok' (no DM keyword there).
+export function buildGameClip(feed, today, r, where = 'ig') {
+  const cta = where === 'ig' ? '▶ Play it free, no signup: DM us PLAY for the link, or tap the link in bio' : '▶ Free, no signup: playdraft.app (link in bio)';
+  const also = alsoToday(feed, today, r.game);
+  if (r.game === 'fourdowns') {
+    const n = daysBetween(feed.fdLaunch, today) + 1;
+    const text = `Four Downs #${n} 🏈 16 NFL players, 4 hidden groups. One is a gimme. One is a trap.\n\n${cta}\nHow many downs did you need? 👇${also ? `\n\n${also}` : ''}`;
+    return { game: 'reel', hashtags: '#nfl #nfltrivia #footballtrivia #fantasyfootball #nflfootball #sportstrivia', n, text, video: `${SITE}${r.video}` };
+  }
+  const ssDay = daysBetween(feed.ssLaunch, today);
+  const b = feed.startSit[ssDay % feed.startSit.length];
+  const qb = b.qbs && b.qbs.length >= 2 ? ` ${b.qbs[0]} or ${b.qbs[1]}?` : '';
+  const text = `Start/Sit #${ssDay + 1} 📋 It's Week ${b.week}, ${b.season}.${qb}\n\nSet your lineup with only what you'd have known at kickoff, then see if you beat the House.\n\n${cta}\nDrop your score 👇${also ? `\n\n${also}` : ''}`;
+  return { game: 'reel', hashtags: '#fantasyfootball #nfl #startsit #fantasyfootballadvice #nflfootball #fantasyfootballtips', n: ssDay + 1, text, video: `${SITE}${r.video}` };
+}
+
+// TikTok (posted through Zernio, see postTikTok): ?kind=tiktok posts today's
+// clip, ?kind=tiktok&what=carousel today's photo carousel (stills of the clip).
+export function buildTikTok(feed, today, what) {
+  const hashtags = '#nfl #football #fantasyfootball #nfltrivia #puzzle';
+  let base = null;
+  const r = (feed.reels || []).find(x => x.date === today);
+  if (r) base = buildGameClip(feed, today, r, 'tiktok');
+  else {
+    const h = (feed.handoff || []).find(x => x.date === today);
+    if (h && h.reel) base = { n: h.n, video: `${SITE}/handoff/reels/${h.date}.mp4`, text: `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nConnect them one real teammate at a time. Four downs to score.\n\n▶ Free, no signup: playdraft.app (link in bio)\nDrop your chain 👇` };
+  }
+  if (!base) return null;
+  const text = `${base.text}\n\n${hashtags}`;
+  if (what === 'carousel') {
+    const c = (feed.carousels || []).find(x => x.date === today);
+    if (!c) return null;
+    return { game: 'tiktok', what, n: base.n, text, images: c.images.map(u => `${SITE}${u}`) };
+  }
+  return { game: 'tiktok', what: 'video', n: base.n, text, video: base.video };
 }
 
 // Evening post: a vault card image. Walks the cards biggest line first, one a
@@ -142,7 +186,7 @@ export default async function handler(req, res) {
     || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
   const dry = String((req.query || {}).dry || '') === '1';
   const kq = String((req.query || {}).kind || '');
-  const kind = ['vault', 'reel', 'trivia'].includes(kq) ? kq : 'teaser';
+  const kind = ['vault', 'reel', 'trivia', 'tiktok'].includes(kq) ? kq : 'teaser';
   const today = etToday();
 
   let feed;
@@ -161,11 +205,15 @@ export default async function handler(req, res) {
       const t = r.ok ? (await r.json())[today] : null;
       post = t ? { game: 'trivia', topic: 'NFL', text: t.text, poll: t.poll } : null;
     } catch { post = null; }
-  } else post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : buildPost(feed, today);
+  } else if (kind === 'tiktok') post = buildTikTok(feed, today, String((req.query || {}).what || '') === 'carousel' ? 'carousel' : 'video');
+  else post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : buildPost(feed, today);
   if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
   if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
 
-  if (kind === 'reel') {
+  if (kind === 'tiktok') {
+    if (!process.env.ZERNIO_API_KEY) return res.status(200).json({ skipped: 'ZERNIO_API_KEY not set', today, preview: post });
+    if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
+  } else if (kind === 'reel') {
     if (!IG_ACCESS_TOKEN) return res.status(200).json({ skipped: 'IG_ACCESS_TOKEN not set', today });
     if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
   } else if (!THREADS_ACCESS_TOKEN) return res.status(200).json({ skipped: 'THREADS_ACCESS_TOKEN not set', tokenUnderOtherName: !!THREADS_ACCESS_SECRET, today, preview: post });
@@ -193,6 +241,19 @@ export default async function handler(req, res) {
     if (!r.ok || j.error) throw new Error(`threads ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
     return j;
   };
+
+  if (kind === 'tiktok') {
+    const key = `tiktok:posted:${post.what}:${today}`;
+    if (await redis('GET', key)) return res.status(200).json({ skipped: 'already posted today', today, what: post.what });
+    try {
+      const out = await postTikTok(post);
+      await redis('SET', key, String(out.id || 'ok'), 'EX', 3 * 86400);
+      return res.status(200).json({ ok: true, today, ...out });
+    } catch (e) {
+      await alert(e.message, 'TikTok').catch(() => {});
+      return res.status(500).json({ error: e.message, today });
+    }
+  }
 
   try {
     // ---- Instagram: the evening vault card and the Handoff card also go to
@@ -376,4 +437,52 @@ async function publishPendingInstagram({ redis, envToken }) {
   await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
   await redis('DEL', 'ig:pending');
   return { ok: true, id: pub.id, retried: pending.date };
+}
+
+// ---- TikTok through Zernio ----
+// TikTok's own Content Posting API only lets unaudited apps post privately,
+// and its audit refuses tools that post to your own account, so PlayDraft
+// posts through Zernio (an approved TikTok partner; free tier, Zack's pick
+// Dec 17 2026). ZERNIO_API_KEY in Vercel; ZERNIO_TIKTOK_ACCOUNT_ID is
+// optional (else the first connected TikTok account). Zernio fetches the
+// media from our URLs and publishes it publicly right away.
+const ZERNIO = 'https://zernio.com/api/v1';
+async function zernio(pathAndQuery, body) {
+  const r = await fetch(`${ZERNIO}${pathAndQuery}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.ZERNIO_API_KEY}` },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(`zernio ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
+  return j;
+}
+export async function postTikTok(post) {
+  let accountId = process.env.ZERNIO_TIKTOK_ACCOUNT_ID;
+  if (!accountId) {
+    const a = await zernio('/accounts?platform=tiktok');
+    const acct = (a.accounts || []).find(x => x.platform === 'tiktok' && x.isActive !== false);
+    if (!acct) throw new Error('zernio: no TikTok account connected');
+    accountId = acct._id;
+  }
+  const common = { privacy_level: 'PUBLIC_TO_EVERYONE', allow_comment: true, content_preview_confirmed: true, express_consent_given: true };
+  const body = post.what === 'carousel'
+    ? {
+      // Photo posts: `content` becomes the 90-char title; the caption is `description`.
+      content: post.text.split('\n')[0].replace(/#\S+/g, '').trim().slice(0, 90),
+      mediaItems: post.images.map(url => ({ type: 'image', url })),
+      platforms: [{ platform: 'tiktok', accountId }],
+      tiktokSettings: { ...common, media_type: 'photo', photo_cover_index: 0, description: post.text, auto_add_music: true },
+      publishNow: true,
+    }
+    : {
+      content: post.text,
+      mediaItems: [{ type: 'video', url: post.video }],
+      platforms: [{ platform: 'tiktok', accountId }],
+      tiktokSettings: { ...common, allow_duet: true, allow_stitch: true },
+      publishNow: true,
+    };
+  const res = await zernio('/posts', body);
+  const p = res.post || res;
+  return { id: p._id || p.id, status: p.status, what: post.what, n: post.n };
 }

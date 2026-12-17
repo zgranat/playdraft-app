@@ -1,0 +1,44 @@
+# Daily "someone playing it on their phone" clips (scripts/social/play-clips.mjs):
+# one screen recording a day of the live site, for the game the 10am Threads
+# teaser is about, plus TikTok carousel stills. Keeps the next 10 days ready;
+# api/threads-post.js posts them (IG Reel at noon ET, TikTok via Buffer).
+# Runs every morning, and right away when the recorder changes on main.
+name: Social clips
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 6am EST / 7am EDT
+  push:
+    branches: [main]
+    paths:
+      - scripts/social/play-clips.mjs
+      - .github/workflows/social-clips.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: social-clips
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Render clips for the next 10 days
+        run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node scripts/social/play-clips.mjs --days 10
+      - name: Commit
+        run: |
+          git add -A public/handoff/reels public/social/reels public/social/carousels
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Social clips: next 10 days"
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 10; done
+          exit 1

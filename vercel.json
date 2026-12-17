@@ -43,6 +43,14 @@
     {
       "path": "/api/threads-repost",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/threads-post?kind=tiktok&what=carousel",
+      "schedule": "30 17 * * *"
+    },
+    {
+      "path": "/api/threads-post?kind=tiktok",
+      "schedule": "30 23 * * *"
     }
   ],
   "rewrites": [
