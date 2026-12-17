@@ -19,7 +19,7 @@
 // The subject line covers both games. The old one only knew about the Four
 // Downs daily, so a day with Start/Sit games read "no finishers".
 
-import { upstash, liveDays, saveSnapshots, dashboardUrl } from '../lib/metrics.js';
+import { upstash, liveDays, saveSnapshots, dashboardUrl, readFeedback, escapeHtml } from '../lib/metrics.js';
 import statsFeed from '../lib/statsFeed.js';
 
 // The target Zack set on 2026-12-11. Every email leads with progress on it.
@@ -205,6 +205,16 @@ export default async function handler(req, res) {
     });
     const sourceRows = Object.entries(sources).sort((a, b) => (b[1].new + b[1].back) - (a[1].new + a[1].back)).slice(0, 10);
 
+    // ---- Player feedback (src/Feedback.js) ----
+    // Taps by rating and written comments from the last 7 days. Every comment
+    // is listed in full: at this traffic level each one matters.
+    const fbAll = await readFeedback(pipe, 300);
+    const fbWeek = fbAll.filter(f => f.d >= week[6] && f.d <= week[0]);
+    const fbTaps = { up: 0, meh: 0, down: 0 };
+    fbWeek.forEach(f => { if (!f.text && fbTaps[f.rating] !== undefined) fbTaps[f.rating] += 1; });
+    const fbComments = fbWeek.filter(f => f.text);
+    const fbYesterday = fbWeek.filter(f => f.d === yesterday);
+
     // ---------------- HTML ----------------
     const F = 'font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;';
     const td = `padding:6px 8px;${F}font-size:14px;`;
@@ -284,6 +294,16 @@ export default async function handler(req, res) {
         : `<p style="${F}color:#888;font-size:13px;">No source data.</p>`}
       <p style="${F}color:#888;font-size:12px;margin-top:6px;">7-day visitors: ${wk.visitors} (${wk.newV} new).</p>`;
 
+    const GAME_NAME = { fourdowns: 'Four Downs', startsit: 'Start/Sit', handoff: 'Handoff', home: 'Home' };
+    const RATE_NAME = { up: 'Loved it', meh: "It's OK", down: 'Not for me', none: '' };
+    const fbHtml = `
+      ${h3('What players told us · last 7 days', `Feedback box on every result screen and the home page. ${fbYesterday.length} new yesterday.`)}
+      ${fbWeek.length ? `${table(`
+        ${tr2('Loved it · It\'s OK · Not for me', `${fbTaps.up} · ${fbTaps.meh} · ${fbTaps.down}`)}
+        ${tr2('Written comments', fbComments.length)}`)}
+      ${fbComments.length ? `<div style="margin-top:6px;">${fbComments.slice(0, 25).map(f => `<p style="${F}font-size:14px;line-height:1.4;margin:6px 0;padding:6px 8px;background:#F9FAFB;border-left:3px solid ${f.rating === 'down' ? '#B91C1C' : f.rating === 'up' ? '#16A34A' : '#9CA3AF'};">“${escapeHtml(f.text)}”<br><span style="color:#888;font-size:12px;">${GAME_NAME[f.game] || f.game}${RATE_NAME[f.rating] ? ` · ${RATE_NAME[f.rating]}` : ''} · ${f.new ? 'first-day player' : 'returning player'} · ${escapeHtml(f.src || '')} · ${f.d}</span></p>`).join('')}</div>` : ''}`
+      : `<p style="${F}color:#888;font-size:13px;">No feedback yet.</p>`}`;
+
     let weeklyHtml = '';
     let weeklySubject = '';
     if (prev) {
@@ -345,6 +365,7 @@ export default async function handler(req, res) {
         ${growthHtml}
         ${weeklyHtml}
         ${yesterdayHtml}
+        ${fbHtml}
         ${loopHtml}
         ${backHtml}
         ${detailHtml}
@@ -377,6 +398,7 @@ export default async function handler(req, res) {
         via, fromShareNew, fromShareFin, startsit: ls },
       returns: { rate: pct(retTotal.b, retTotal.n), back: retTotal.b, of: retTotal.n, bySource: ret },
       subscribers: Number(subCount) || 0, sources, growth,
+      feedback: { taps: fbTaps, comments: fbComments.length, yesterday: fbYesterday.length },
     });
   } catch (err) {
     return res.status(500).json({ error: String(err).slice(0, 300) });
