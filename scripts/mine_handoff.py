@@ -50,6 +50,16 @@ KNOWN_OFF, KNOWN_DEF = 220, 45    # who counts as a recognizable link in the mid
 # A casual fan knows Jalen Hurts and Tom Brady, not a 2005 Jaguars receiver.
 RECENT, FADE = 5, 0.8
 NO_REPEAT_DAYS = 21               # an endpoint doesn't come back for three weeks
+# JOURNEYMAN SUNDAY: every Sunday's puzzle ends at a well-traveled player
+# ("Six Degrees of Josh Johnson"). A journeyman has played for at least
+# 7 franchises with fame rank under 400, or 6 under 300 (JM_TEAMS; relocated
+# teams count once), or is a cult journeyman named in JM_ALWAYS. The first
+# Journeyman Sunday goes to JM_FIRST; after that each one rests JM_REST_WEEKS.
+JM_TEAMS = ((7, 400), (6, 300))  # (at least this many franchises, fame rank under this)
+JM_ALWAYS = {"Josh Johnson", "Chase Daniel"}
+JM_FIRST = "Josh Johnson"
+JM_REST_WEEKS = 26
+SAME_FRANCHISE = {"OAK": "LV", "SD": "LAC", "STL": "LA", "LAR": "LA"}
 FIX = {"BLT": "BAL", "HST": "HOU", "ARZ": "ARI", "CLV": "CLE", "SL": "STL"}
 
 
@@ -244,6 +254,10 @@ DAY_RULES = {
     0: (6, 10**9, False), 1: (4, 12, False), 2: (3, 8, False), 3: (2, 5, False),
     4: (1, 3, False), 5: (1, 2, None), 6: (1, 2, True),
 }
+# Journeyman Sunday (replaces the Sunday rule above): a journeyman has so many
+# teammates that the hard part is spotting which one, so a known teammate-only
+# route must exist and up to six known connectors are fine.
+JM_RULE = (1, 6, False)
 
 
 def connectors(g, a, b):
@@ -260,11 +274,37 @@ def connectors(g, a, b):
     return out
 
 
-def make_puzzle(g, famous, rng, date, recent):
+def franchises(p):
+    return len({SAME_FRANCHISE.get(s[:-2], s[:-2]) for s in p["s"]})
+
+
+def journeymen(players):
+    """Pool indexes of Journeyman Sunday end players, most-traveled first."""
+    ok = lambda p: p["n"] in JM_ALWAYS or any(franchises(p) >= t and p["r"] < r for t, r in JM_TEAMS)
+    return sorted((i for i, p in enumerate(players) if ok(p)), key=lambda i: (-franchises(players[i]), players[i]["r"]))
+
+
+def pick_journeyman(g, jm, rng, rested):
+    """The first Journeyman Sunday ends at JM_FIRST; later ones draw from the
+    rested journeymen, weighted toward the most-traveled."""
+    pool = [i for i in jm if g.P[i]["id"] not in rested]
+    first = [i for i in pool if g.P[i]["n"] == JM_FIRST]
+    if first and not rested:
+        return first[0]
+    return rng.choices(pool, weights=[franchises(g.P[i]) - 4 for i in pool])[0]
+
+
+def make_puzzle(g, famous, rng, date, recent, end=None):
     lo, hi, need_wild = DAY_RULES[date.weekday()]
+    if end is not None:
+        lo, hi, need_wild = JM_RULE
     known_cap = KNOWN_OFF
     for _ in range(6000):
         a, b = rng.sample(famous, 2)
+        if end is not None:
+            b = end
+            if a == b:
+                continue
         if a in recent or b in recent or b in g.mates[a] or g.wild_ok(a, b):
             continue
         con = connectors(g, a, b)
@@ -278,9 +318,14 @@ def make_puzzle(g, famous, rng, date, recent):
             continue
         best = (plain or known)[0]
         alts = (plain + [u for u in known if con[u]])[:5]
-        return {"a": g.P[a]["id"], "b": g.P[b]["id"], "par": 2, "routes": len(con), "known": len(known),
-                "route": [g.P[a]["id"], g.P[best]["id"], g.P[b]["id"]], "alts": [g.P[u]["id"] for u in alts],
-                "wild": bool(con[best])}
+        pz = {"a": g.P[a]["id"], "b": g.P[b]["id"], "par": 2, "routes": len(con), "known": len(known),
+              "route": [g.P[a]["id"], g.P[best]["id"], g.P[b]["id"]], "alts": [g.P[u]["id"] for u in alts],
+              "wild": bool(con[best])}
+        if end is not None:
+            pz.update(theme="journeyman", teams=franchises(g.P[b]))
+        return pz
+    if end is not None:
+        return None
     raise SystemExit(f"no puzzle found for {date}")
 
 
@@ -312,6 +357,18 @@ def main():
         pz = puzzles[d]
         if dt.date.fromisoformat(d) >= start and not all(x in index for x in pz["route"] + pz.get("alts", [])):
             del puzzles[d]
+    # Journeyman Sunday: any Sunday after today that was made before the theme
+    # existed is remade (nobody has seen it yet; today's puzzle never changes).
+    remade = []
+    for d in list(puzzles):
+        day = dt.date.fromisoformat(d)
+        if day > today and start <= day < start + dt.timedelta(days=args.days) and day.weekday() == 6 and puzzles[d].get("theme") != "journeyman":
+            del puzzles[d]
+            remade.append(d)
+            for stale in (OUT / "cards" / f"{d}.jpg", OUT / "reels" / f"{d}.mp4"):
+                stale.unlink(missing_ok=True)
+    jm = journeymen(data["players"])
+    print(f"{len(jm)} journeymen: " + ", ".join(f"{data['players'][i]['n']} ({franchises(data['players'][i])})" for i in jm[:12]) + " ...")
     added = 0
     for k in range(args.days):
         date = start + dt.timedelta(days=k)
@@ -324,12 +381,25 @@ def main():
             if old:
                 recent |= {index.get(old["a"]), index.get(old["b"])}
         rng = random.Random(f"handoff-{key}")
-        puzzles[key] = make_puzzle(g, famous, rng, date, recent)
+        pz = None
+        if date.weekday() == 6:
+            rested = {old["b"] for j in range(1, JM_REST_WEEKS + 1)
+                      if (old := puzzles.get((date - dt.timedelta(weeks=j)).isoformat())) and old.get("theme") == "journeyman"}
+            ever = any(v.get("theme") == "journeyman" for d, v in puzzles.items() if d < key)
+            for _ in range(20):  # a journeyman nobody famous avoids can fail; draw another
+                end = pick_journeyman(g, jm, rng, rested if ever else set())
+                if end in recent:
+                    rested.add(g.P[end]["id"]); continue
+                pz = make_puzzle(g, famous, rng, date, recent, end=end)
+                if pz:
+                    break
+                rested.add(g.P[end]["id"])
+        puzzles[key] = pz or make_puzzle(g, famous, rng, date, recent)
         added += 1
     puzzles = dict(sorted(puzzles.items()))
     pfile.write_text(json.dumps(puzzles, indent=0, separators=(",", ":")) + "\n")
     print(f"{len(data['players'])} players, {len(famous)} famous; {added} puzzles added, {len(puzzles)} total")
-    for key in list(puzzles)[-3:] if added else []:
+    for key in (sorted(set(list(puzzles)[-3:]) | set(remade)) if added else []):
         pz = puzzles[key]
         names = " > ".join(data["players"][index[x]]["n"] for x in pz["route"])
         print(f"  {key}: {pz['known']} known of {pz['routes']} links{', wild card' if pz['wild'] else ''}: {names}")

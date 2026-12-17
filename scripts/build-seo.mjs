@@ -127,6 +127,8 @@ feed.handoff = hoKeys.map((date, i) => {
     date, n: i + 1, par: pz.par, a: A.n, b: B.n,
     aTeams: hoTeams(A), bTeams: hoTeams(B),
     tags: [hoCurrent(A), hoCurrent(B)].filter(Boolean),
+    // Journeyman Sunday: how many franchises the end player has played for (0 = a regular day).
+    jm: pz.theme === 'journeyman' ? pz.teams : 0,
     card: fs.existsSync(path.join(ROOT, `public/handoff/cards/${date}.jpg`)),
     // 9:16 "can you connect them?" video (scripts/social/handoff-reels.mjs).
     reel: fs.existsSync(path.join(ROOT, `public/handoff/reels/${date}.mp4`)),

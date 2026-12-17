@@ -74,7 +74,9 @@ export function buildHandoff(feed, today) {
   const h = (feed.handoff || []).find(x => x.date === today);
   if (!h) return null;
   const tags = tagLine(h.tags || []);
-  const head = `Handoff #${h.n} 🔗\n\n${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par is ${h.par}, and you get one wild card (a shared coach or college).${tags ? `\n\n${tags}` : ''}`;
+  const head = h.jm
+    ? `Handoff #${h.n} 🔗 Journeyman Sunday\n\n${h.a} ➜ ? ➜ ${h.b}\n\n${h.b} has played for ${h.jm} NFL teams. Find the one teammate who links him to ${h.a}.${tags ? `\n\n${tags}` : ''}`
+    : `Handoff #${h.n} 🔗\n\n${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par is ${h.par}, and you get one wild card (a shared coach or college).${tags ? `\n\n${tags}` : ''}`;
   const link = `${SITE}/?utm_source=threads&utm_content=ho${h.n}#/handoff`;
   const video = h.reel ? `${SITE}/handoff/reels/${h.date}.mp4` : undefined;
   const also = alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : '';
@@ -120,7 +122,7 @@ export function buildReel(feed, today) {
   const h = (feed.handoff || []).find(x => x.date === today);
   if (!h || !h.reel) return null;
   const tags = tagLine(h.tags || []);
-  const text = `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Four downs to score.\n\n▶ Play it free, no signup: DM us PLAY for the link, or tap the link in bio\nDrop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}${alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : ''}`;
+  const text = `Handoff #${h.n} 🔗 ${h.jm ? 'Journeyman Sunday: ' : ''}${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Four downs to score.\n\n▶ Play it free, no signup: DM us PLAY for the link, or tap the link in bio\nDrop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}${alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : ''}`;
   return { game: 'reel', hashtags: '#nfl #nfltrivia #footballtrivia #fantasyfootball #nflfootball #sportstrivia', n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
 }
 

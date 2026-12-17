@@ -54,7 +54,7 @@ const playerBlock = (p) => {
 <div><div class="name">${esc(p.n)}</div><div class="chips">${chips}</div></div></div>`;
 };
 
-const card = (n, A, B, par, wild) => `<!doctype html><html><head><meta charset="utf-8"><style>
+const card = (n, A, B, par, wild, jm) => `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:BC;src:url(${font("barlow-condensed-latin-800-normal.woff2")});font-weight:800}
 @font-face{font-family:BC;src:url(${font("barlow-condensed-latin-700-normal.woff2")});font-weight:700}
 @font-face{font-family:B;src:url(${font("barlow-latin-600-normal.woff2")});font-weight:600}
@@ -78,8 +78,8 @@ body{width:1080px;height:1350px;background:#0B1730;color:#fff;font-family:B,sans
 .cta b{display:block;font-family:BC;font-weight:800;font-size:58px;line-height:1.05}
 .cta span{display:block;font-size:34px;color:#A9B8D6;margin-top:10px}
 </style></head><body><div class="turf"></div><div class="bar"></div><div class="wrap">
-<div class="kick">HANDOFF #${n} · DAILY NFL PUZZLE</div>
-<div class="title">Connect them.</div>
+<div class="kick">HANDOFF #${n} · ${jm ? "JOURNEYMAN SUNDAY" : "DAILY NFL PUZZLE"}</div>
+<div class="title">${jm ? `${jm} teams. Find the link.` : "Connect them."}</div>
 <div class="mid">${playerBlock(A)}
 <div class="chain">${Array.from({ length: Math.max(1, par - 1) }, () => `<div class="stick"></div><div class="dot">?</div>`).join("")}<div class="stick"></div></div>
 ${playerBlock(B)}</div>
@@ -97,7 +97,7 @@ for (const k of todo) {
   const pz = puzzles[k];
   const A = byId.get(pz.a), B = byId.get(pz.b);
   if (!A || !B) { console.warn(`skip ${k}: player missing`); continue; }
-  await page.setContent(card(keys.indexOf(k) + 1, A, B, pz.par, pz.wild));
+  await page.setContent(card(keys.indexOf(k) + 1, A, B, pz.par, pz.wild, pz.theme === "journeyman" ? pz.teams : 0));
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: path.join(outDir, `${k}.jpg`), type: "jpeg", quality: 80 });
   made++;
