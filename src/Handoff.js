@@ -442,9 +442,12 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
     setPlays([...plays, "B"]);
   };
 
+  // Journeyman Sunday (scripts/mine_handoff.py): every Sunday ends at a
+  // well-traveled player. Same game and rules, just a label and one line.
+  const jm = puzzle.theme === "journeyman";
   const shareText = () => {
     const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
-    const head = (puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number} 🏈`) + (rookie ? " · ROOKIE" : "");
+    const head = (puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "");
     const tipTxt = tips ? ` · 💡${tips > 1 ? `×${tips}` : ""}` : "";
     const line = (done === "won" ? `Touchdown on ${ORD[downsUsed - 1]} down` : "Turnover on downs") + tipTxt;
     return `${head}\n${A.n} ➜ ${B.n}\n${grid}\n${line}\n${puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
@@ -497,7 +500,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       <style>{`@keyframes hoShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
         <div>
-          <div style={label}>{puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : `OFF-SEASON DAILY · #${puzzle.number}`}</div>
+          <div style={label}>{puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : jm ? `JOURNEYMAN SUNDAY · #${puzzle.number}` : `OFF-SEASON DAILY · #${puzzle.number}`}</div>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "40px", lineHeight: .95, textTransform: "uppercase" }}>Handoff</div>
         </div>
         <button onClick={() => setHowOpen(o => !o)} style={{ background: "none", border: `1px solid ${C.line}`, color: C.muted, borderRadius: "6px", padding: "6px 10px", fontFamily: DISPLAY, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>
@@ -514,7 +517,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
           <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is an <b style={{ color: C.fg }}>incomplete pass</b>. Every guess uses a down. No touchdown by 4th down is a turnover on downs.</div>
           <div style={{ marginTop: "6px" }}>💡 <b style={{ color: C.fg }}>Stuck?</b> Tap <b style={{ color: C.fg }}>Coach's tip</b> for a roster to look at. Tap again for the position and initials.</div>
           <div style={{ marginTop: "6px" }}>🎓 <b style={{ color: C.fg }}>Rookie or Veteran:</b> Veterans type any player. Rookies pick from four faces, one of them a real teammate. A Rookie solve is marked ROOKIE and doesn't count toward your 1st-down TDs.</div>
-          <div style={{ marginTop: "6px" }}>🏈 Best score: a touchdown on 1st down. Mondays are easy; by the weekend only one or two players connect the pair.</div>
+          <div style={{ marginTop: "6px" }}>🏈 Best score: a touchdown on 1st down. Mondays are easy; by the weekend only one or two players connect the pair. Sundays are Journeyman Sunday: the end player has been everywhere.</div>
         </div>
       )}
 
@@ -605,6 +608,11 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
 
       {done !== "won" && <LinkBar pending />}
       <PlayerRow p={B} tag="END" />
+      {jm && puzzle.teams && (
+        <div style={{ fontSize: "13px", color: C.muted, padding: "6px 2px 0" }}>
+          🧳 <b style={{ color: C.fg }}>Journeyman Sunday:</b> {B.n} has played for {puzzle.teams} NFL teams. Every road leads to him.
+        </div>
+      )}
 
       {done && (
         <div style={{ ...card, marginTop: "16px", padding: "16px", textAlign: "center" }}>
