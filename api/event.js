@@ -52,6 +52,8 @@ export default async function handler(req, res) {
     const anonId = (body && body.id) || 'unknown';
     const wrong = Number.isFinite(body && body.wrong) ? body.wrong : null;
 
+    if (type === 'feedback') return res.status(200).json(await saveFeedback(body, anonId));
+
     if (!ALLOWED.has(type)) {
       return res.status(200).json({ ok: false, reason: 'bad type' });
     }
@@ -117,4 +119,50 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(200).json({ ok: false, error: String(err).slice(0, 300) });
   }
+}
+
+// ---- Player feedback (src/Feedback.js) ----
+// Kept as a capped Upstash list, newest first: feedback:log holds JSON lines
+// {t, d, game, rating, text, src, new}. The daily stats email, the /stats
+// feed and the weekly Analyst agent read it (lib/metrics.js readFeedback).
+// Free text is stored as typed (trimmed, 500 chars max) and escaped wherever
+// it is shown. At most 6 entries per player per day, so one person can't
+// flood it.
+const FB_GAMES = new Set(['fourdowns', 'startsit', 'handoff', 'home']);
+const FB_RATINGS = new Set(['up', 'meh', 'down', 'none']);
+const FEEDBACK_KEY = 'feedback:log';
+
+async function saveFeedback(body, anonId) {
+  const game = FB_GAMES.has(body.game) ? body.game : 'home';
+  const rating = FB_RATINGS.has(body.rating) ? body.rating : 'none';
+  const text = String(body.text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 500);
+  if (rating === 'none' && !text) return { ok: false, reason: 'empty' };
+
+  const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN } = process.env;
+  const base = UPSTASH_REDIS_REST_URL.replace(/\/+$/, '');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const pipe = async (cmds) => {
+    const r = await fetch(`${base}/pipeline`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${UPSTASH_REDIS_REST_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cmds),
+    });
+    if (!r.ok) throw new Error(`upstash ${r.status}`);
+    return (await r.json()).map(x => x.result);
+  };
+
+  const rlKey = `fb:rl:${today}:${String(anonId).slice(0, 64)}`;
+  const [count, , isNew] = await pipe([['INCR', rlKey], ['EXPIRE', rlKey, '172800'], ['SISMEMBER', `visitors:new:${today}`, anonId]]);
+  if (Number(count) > 6) return { ok: false, reason: 'limit' };
+
+  const entry = { t: new Date().toISOString(), d: today, game, rating, text, src: cleanSrc(body.src), new: Number(isNew) === 1 };
+  await pipe([
+    ['LPUSH', FEEDBACK_KEY, JSON.stringify(entry)],
+    ['LTRIM', FEEDBACK_KEY, '0', '999'],
+    // Per-day counts: taps by rating, plus written comments. A comment follows
+    // its own tap (src/Feedback.js), so it counts as 'text', not a second tap.
+    ['HINCRBY', `fb:day:${today}`, text ? 'text' : rating, '1'],
+    ['EXPIRE', `fb:day:${today}`, '3888000'],
+  ]);
+  return { ok: true };
 }

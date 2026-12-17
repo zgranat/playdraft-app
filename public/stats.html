@@ -105,6 +105,10 @@ form button{font:600 16px 'Libre Franklin',sans-serif;min-height:44px;padding:0 
     <p class="note">Players per day (from Dec 17, 2026). Streak: finished a game while on a 2+ day PlayDraft streak. Calendar: added the daily reminder / arrived from it. Day cards: shared all of a day's games at once. From shares: visits that came through a shared result link.</p>
     <div class="scroll"><table id="loopTable"></table></div>
 
+    <h2>What players told us</h2>
+    <p class="note" id="fbNote">From the feedback box on every result screen and the home page.</p>
+    <div id="feedback"></div>
+
     <details>
       <summary>Every day as a table</summary>
       <div class="scroll"><table id="dayTable"></table></div>
@@ -140,7 +144,15 @@ async function load(key) {
   }
   const j = await r.json();
   if (!j.ok) { $('#sub').textContent = 'Could not load stats: ' + (j.error || r.status); return; }
-  setKey(key); data = j; $('#login').hidden = true; $('#app').hidden = false; render();
+  setKey(key); data = j;
+  // ?raw=1 prints the feed as plain JSON (last 42 days plus feedback), for the
+  // weekly Analyst agent, which reads the page text in Zack's browser.
+  if (new URLSearchParams(location.search).get('raw') === '1') {
+    document.body.innerHTML = '<pre id="raw" style="white-space:pre-wrap;font:12px/1.4 monospace;padding:12px"></pre>';
+    document.getElementById('raw').textContent = JSON.stringify({ ...j, days: j.days.slice(-42) });
+    return;
+  }
+  $('#login').hidden = true; $('#app').hidden = false; render();
 }
 
 // ---- charts ----
@@ -290,6 +302,18 @@ function render() {
   const L = (d, k) => (d.loops || {})[k] || 0;
   $('#loopTable').innerHTML = `<thead><tr><th>Day</th><th>Players</th><th>On a streak</th><th>Calendar added / opened</th><th>Day cards shared</th><th>Visits from shares</th></tr></thead><tbody>` +
     days.slice(-14).reverse().map(d => `<tr><td>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</td><td>${d.dau}</td><td>${L(d, 'streak_on')}</td><td>${L(d, 'cal_add')} / ${L(d, 'cal_open')}</td><td>${L(d, 'day_share')}</td><td>${L(d, 'share_open')}</td></tr>`).join('') + '</tbody>';
+
+  // feedback: taps in range, then every written comment (newest first)
+  const FBG = { fourdowns: 'Four Downs', startsit: 'Start/Sit', handoff: 'Handoff', home: 'Home page' };
+  const FBR = { up: 'Loved it', meh: "It's OK", down: 'Not for me' };
+  const from = days.length ? days[0].d : '';
+  const fb = (data.feedback || []).filter(f => f.d >= from);
+  const taps = { up: 0, meh: 0, down: 0 }; fb.forEach(f => { if (!f.text && taps[f.rating] !== undefined) taps[f.rating]++; });
+  const said = fb.filter(f => f.text);
+  $('#fbNote').textContent = fb.length
+    ? `In this range: ${taps.up} loved it, ${taps.meh} it's OK, ${taps.down} not for me, and ${said.length} written comment${said.length === 1 ? '' : 's'}.`
+    : 'From the feedback box on every result screen and the home page. Nothing in this range yet.';
+  $('#feedback').innerHTML = said.slice(0, 60).map(f => `<div class="game" style="border-left:4px solid var(--c);--c:${f.rating === 'down' ? 'var(--claret)' : f.rating === 'up' ? 'var(--ho)' : '#9a8f8a'};margin-bottom:8px"><div>“${esc(f.text)}”</div><div class="facts">${esc(FBG[f.game] || f.game)}${FBR[f.rating] ? ' · ' + FBR[f.rating] : ''} · ${f.new ? 'first-day player' : 'returning player'} · ${esc(f.src || '')} · ${fmtDay(f.d)}</div></div>`).join('');
 
   $('#dayTable').innerHTML = `<thead><tr><th>Day</th><th>Players</th><th>Visitors</th><th>New</th>` + GAMES.map(([, n]) => `<th>${n} opened / finished / shared</th>`).join('') + `</tr></thead><tbody>` +
     days.slice().reverse().map(d => `<tr><td>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</td><td>${d.dau}</td><td>${d.visitors}</td><td>${d.new}</td>` + GAMES.map(([g]) => { const x = d.games[g]; return `<td>${x.opened} / ${x.finished} / ${x.shared}</td>`; }).join('') + '</tr>').join('') + '</tbody>';
