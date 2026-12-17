@@ -39,6 +39,10 @@
     {
       "path": "/api/threads-post?kind=trivia",
       "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/threads-repost",
+      "schedule": "0 3 * * *"
     }
   ],
   "rewrites": [
@@ -72,6 +76,9 @@
       "maxDuration": 60
     },
     "api/gameday-post.js": {
+      "maxDuration": 60
+    },
+    "api/threads-repost.js": {
       "maxDuration": 60
     }
   },
