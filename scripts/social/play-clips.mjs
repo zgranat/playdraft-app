@@ -1,0 +1,548 @@
+// Daily "someone playing it on their phone" clips for all three games, for
+// Instagram Reels, Threads and TikTok. Each one is a real screen recording of
+// the live site, played the way a person plays it:
+//   - a phone status bar, the iOS-style "show touches" dot on every tap
+//   - an on-screen keyboard; names typed letter by letter, with a typo fixed
+//   - pauses to think, a changed mind, one or two wrong guesses first
+//   - plain casual captions (white boxes), no voiceover, no motion template
+// It never shows an answer: anything correct (a right Handoff link, a solved
+// Four Downs group, Start/Sit results) is blurred the way people cover
+// spoilers, with a "no spoilers" caption. Every clip ends on "play free".
+//
+// One clip a day, for the game the 10am Threads teaser is about that day
+// (same rotation as buildPost in api/threads-post.js):
+//   Handoff    -> public/handoff/reels/<date>.mp4  (Threads teaser video + IG Reel)
+//   Four Downs -> public/social/reels/<date>-fourdowns.mp4  (IG Reel + TikTok)
+//   Start/Sit  -> public/social/reels/<date>-startsit.mp4   (IG Reel + TikTok)
+// Handoff clips go to TikTok too (api/tiktok-post.js).
+//
+//   node scripts/social/play-clips.mjs --days 10            next 10 days missing a clip
+//   node scripts/social/play-clips.mjs --date 2026-12-18 [--game fourdowns] [--out x.mp4] [--force]
+//
+// --site defaults to https://www.playdraft.app; /api/* calls are blocked so
+// recordings never count as plays. The page clock is set to the clip's date.
+// Needs ffmpeg on PATH and Playwright's Chromium.
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { execFileSync } from "child_process";
+import { fileURLToPath } from "url";
+import { createRequire } from "module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "../..");
+const HO_DIR = path.join(root, "public/handoff/reels");
+const SO_DIR = path.join(root, "public/social/reels");
+const CA_DIR = path.join(root, "public/social/carousels");
+for (const d of [HO_DIR, SO_DIR, CA_DIR]) fs.mkdirSync(d, { recursive: true });
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > -1 ? process.argv[i + 1] : d; };
+const force = process.argv.includes("--force");
+const SITE = arg("--site", "https://www.playdraft.app").replace(/\/$/, "");
+const puzzles = JSON.parse(fs.readFileSync(path.join(root, "public/handoff/puzzles.json"), "utf8"));
+const data = JSON.parse(fs.readFileSync(path.join(root, "public/handoff/players.json"), "utf8"));
+const byId = new Map(data.players.map(p => [p.id, p]));
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+
+// Same rotation as buildPost in api/threads-post.js (FD launch 2026-07-03).
+export const gameFor = date => ["fourdowns", "startsit", "handoff"][((daysBetween("2026-07-03", date) % 3) + 3) % 3];
+const outFor = (date, game) => game === "handoff" ? path.join(HO_DIR, `${date}.mp4`) : path.join(SO_DIR, `${date}-${game}.mp4`);
+
+// Four Downs groups, read from the app source like scripts/build-seo.mjs.
+const appSrc = fs.readFileSync(path.join(root, "src/App.js"), "utf8");
+const arrayAfter = (src, marker) => {
+  const start = src.indexOf(marker);
+  const open = src.indexOf("[", start);
+  let depth = 0, i = open, q = null;
+  for (; i < src.length; i++) {
+    const c = src[i];
+    if (q) { if (c === "\\") { i++; continue; } if (c === q) q = null; continue; }
+    if (c === '"' || c === "'" || c === "`") { q = c; continue; }
+    if (c === "[") depth++;
+    else if (c === "]" && --depth === 0) break;
+  }
+  return new Function(`return ${src.slice(open, i + 1)};`)();
+};
+const FD_PUZZLES = arrayAfter(appSrc, "const PUZZLES = [");
+
+// ---------------------------------------------------------------- helpers
+let seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const pick = a => a[Math.floor(rnd() * a.length)];
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+// A believable fat-finger: a key next to the intended one.
+const neighbor = ch => {
+  const c = ch.toLowerCase();
+  for (const row of KEY_ROWS) {
+    const i = row.indexOf(c);
+    if (i > -1) return row[i + (i === row.length - 1 ? -1 : i === 0 ? 1 : rnd() < .5 ? -1 : 1)];
+  }
+  return null;
+};
+
+// Injected into every page: the touch dots, the keyboard, and spoiler blur.
+const PHONE_JS = () => {
+  const ready = fn => document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", fn) : fn();
+  ready(() => {
+    const css = document.createElement("style");
+    css.textContent = `
+.pdx-touch{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;pointer-events:none;z-index:2147483647;
+  background:rgba(140,140,140,.55);border:2px solid rgba(255,255,255,.75);box-shadow:0 1px 6px rgba(0,0,0,.25);transition:opacity .28s ease,transform .28s ease}
+.pdx-kb{position:fixed;left:0;right:0;bottom:0;height:262px;background:#D2D4DA;z-index:2147483646;padding:8px 3px 0;box-sizing:border-box;
+  font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;transform:translateY(100%);transition:transform .25s ease;pointer-events:none}
+.pdx-kb.on{transform:none}
+.pdx-sug{display:flex;height:36px;margin:-8px -3px 6px;border-bottom:1px solid #c3c5cb;align-items:center;justify-content:space-around;color:#333;font-size:16px}
+.pdx-sug span{flex:1;text-align:center;border-right:1px solid #c3c5cb}.pdx-sug span:last-child{border:none}
+.pdx-row{display:flex;justify-content:center;gap:6px;margin-bottom:11px}
+.pdx-k{width:33px;height:42px;border-radius:5px;background:#fff;box-shadow:0 1px 0 #8a8b8f;display:flex;align-items:center;justify-content:center;
+  font-size:22px;color:#000;position:relative}
+.pdx-k.w{width:44px;background:#ABAFB8;font-size:16px}.pdx-k.sp{width:190px;font-size:15px}.pdx-k.rt{width:88px;background:#ABAFB8;font-size:15px}
+.pdx-k.dn{background:#ABAFB8}.pdx-k.w.dn{background:#fff}
+.pdx-k .pop{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);width:46px;height:56px;background:#fff;border-radius:8px;
+  box-shadow:0 2px 6px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:32px}
+.pdx-blur{filter:blur(9px) grayscale(1)!important}`;
+    document.head.appendChild(css);
+
+    const dot = (x, y) => {
+      const d = document.createElement("div");
+      d.className = "pdx-touch";
+      d.style.left = x + "px"; d.style.top = y + "px";
+      document.body.appendChild(d);
+      setTimeout(() => { d.style.opacity = "0"; d.style.transform = "scale(.7)"; }, 260);
+      setTimeout(() => d.remove(), 650);
+    };
+    let lastDot = 0;
+    addEventListener("touchstart", e => { lastDot = Date.now(); for (const t of e.changedTouches) dot(t.clientX, t.clientY); }, { capture: true, passive: true });
+    addEventListener("pointerdown", e => { if (Date.now() - lastDot > 80 && e.pointerType !== "mouse") dot(e.clientX, e.clientY); }, { capture: true, passive: true });
+
+    // Keyboard: shows while a text box has focus, lights up the key pressed.
+    const kb = document.createElement("div");
+    kb.className = "pdx-kb";
+    const keys = {};
+    const row = (chars, pre, post) => {
+      const r = document.createElement("div"); r.className = "pdx-row";
+      const add = (label, cls, id) => { const k = document.createElement("div"); k.className = "pdx-k " + (cls || ""); k.textContent = label; r.appendChild(k); keys[id || label] = k; };
+      if (pre) add(pre[0], pre[1], pre[2]);
+      for (const c of chars) add(c, "", c);
+      if (post) add(post[0], post[1], post[2]);
+      return r;
+    };
+    const sug = document.createElement("div"); sug.className = "pdx-sug";
+    sug.innerHTML = "<span></span><span></span><span></span>";
+    kb.appendChild(sug);
+    kb.appendChild(row("qwertyuiop"));
+    kb.appendChild(row("asdfghjkl"));
+    kb.appendChild(row("zxcvbnm", ["⇧", "w", "shift"], ["⌫", "w", "Backspace"]));
+    const last = document.createElement("div"); last.className = "pdx-row";
+    for (const [l, c, id] of [["123", "w"], ["space", "sp", " "], ["return", "rt", "Enter"]]) { const k = document.createElement("div"); k.className = "pdx-k " + c; k.textContent = l; last.appendChild(k); keys[id || l] = k; }
+    kb.appendChild(last);
+    document.body.appendChild(kb);
+    for (const k of Object.values(keys)) if (k.textContent.length === 1 && /[a-z]/.test(k.textContent)) k.style.textTransform = "lowercase";
+    const isText = el => el && el.tagName === "INPUT" && /^(text|search|)$/.test(el.type || "");
+    let pad = null;
+    addEventListener("focusin", e => {
+      if (!isText(e.target)) return;
+      kb.classList.add("on");
+      if (!pad) { pad = document.createElement("div"); pad.style.height = "320px"; document.body.appendChild(pad); }
+      // Like iOS: scroll the box up so it (and its suggestions) clear the keyboard.
+      const r = e.target.getBoundingClientRect();
+      if (r.top > 150) setTimeout(() => window.scrollBy({ top: r.top - 130, behavior: "smooth" }), 60);
+    });
+    addEventListener("focusout", e => { if (isText(e.target)) kb.classList.remove("on"); });
+    addEventListener("keydown", e => {
+      const id = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const k = keys[id];
+      if (!k) return;
+      k.classList.add("dn");
+      let pop = null;
+      if (/^[a-z]$/.test(id)) { pop = document.createElement("div"); pop.className = "pop"; pop.textContent = id; k.appendChild(pop); }
+      setTimeout(() => { k.classList.remove("dn"); pop && pop.remove(); }, 110);
+    }, true);
+    // Word suggestions bar: the word being typed, like the real one.
+    addEventListener("input", e => {
+      if (!isText(e.target)) return;
+      const w = (e.target.value.split(" ").pop() || "");
+      const s = sug.children;
+      s[0].textContent = w ? `"${w}"` : ""; s[1].textContent = ""; s[2].textContent = "";
+    }, true);
+
+    // Spoiler blur. window.__pdx.rules: [{text, up}] blurs the element whose
+    // own text matches (string = exact, case-insensitive; or /regex/), or an
+    // ancestor `up` levels above it. __pdx.input blurs the text box + list.
+    window.__pdx = window.__pdx || { rules: [], input: false };
+    const own = el => [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim();
+    const tick = () => {
+      const { rules, input } = window.__pdx;
+      if (rules.length) {
+        for (const el of document.body.querySelectorAll("div,span,b,button,p,h1,h2,h3")) {
+          if (el.closest(".pdx-kb")) continue;
+          const t = own(el) || (el.tagName === "BUTTON" ? el.textContent.trim() : "");
+          if (!t) continue;
+          for (const r of rules) {
+            const hit = r.re ? new RegExp(r.re, "i").test(t) : t.toUpperCase() === String(r.text).toUpperCase();
+            if (!hit) continue;
+            let x = el; for (let i = 0; i < (r.up || 0) && x.parentElement; i++) x = x.parentElement;
+            x.classList.add("pdx-blur");
+          }
+        }
+      }
+      for (const el of document.querySelectorAll('input[type="text"],input:not([type]),[role="listbox"]')) el.classList.toggle("pdx-blur", !!input);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+};
+
+const captionHtml = (lines, top, cta) => `<!doctype html><html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0}html,body{background:transparent}
+body{width:1080px;height:1920px;position:relative;font-family:'Inter','Helvetica Neue',Arial,sans-serif}
+.c{position:absolute;left:0;right:0;top:${top}px;display:flex;flex-direction:column;align-items:center}
+.cta{background:#16A34A;color:#fff;font-weight:800;font-size:66px;line-height:1.1;padding:14px 34px;border-radius:18px;text-align:center}
+.cta small{display:block;font-weight:700;font-size:40px;opacity:.95;margin-top:4px}
+.l{background:#fff;color:#000;font-weight:700;font-size:54px;line-height:1.18;padding:6px 22px;border-radius:14px;margin-top:-6px;max-width:960px;text-align:center}
+</style></head><body><div class="c">${cta ? `<div class="cta">▶ PLAY FREE TODAY<small>${cta === true ? "DM us PLAY for the link" : cta}</small></div>` : ""}${lines.map(l => `<div class="l">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("")}</div></body></html>`;
+
+// Phone status bar drawn over the top of the frame (1080 wide, 66 tall).
+const statusHtml = (clock, bg) => `<!doctype html><html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0}body{width:1080px;height:66px;background:${bg};color:#fff;font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;
+display:flex;align-items:center;justify-content:space-between;padding:0 54px 0 70px;box-sizing:border-box;font-weight:600;font-size:36px}
+.r{display:flex;align-items:center;gap:14px}.bars{display:flex;align-items:flex-end;gap:4px;height:26px}.bars i{display:block;width:7px;background:#fff;border-radius:2px}
+.bat{width:52px;height:24px;border:3px solid rgba(255,255,255,.55);border-radius:8px;padding:2px;box-sizing:border-box;position:relative}
+.bat:after{content:"";position:absolute;right:-8px;top:6px;width:4px;height:8px;background:rgba(255,255,255,.55);border-radius:0 2px 2px 0}
+.bat i{display:block;height:100%;background:#fff;border-radius:3px}
+</style></head><body><div>${clock}</div><div class="r"><div class="bars"><i style="height:9px"></i><i style="height:14px"></i><i style="height:19px"></i><i style="height:25px"></i></div>
+<svg width="38" height="28" viewBox="0 0 24 18"><path fill="#fff" d="M12 17.5l3.2-3.9a5 5 0 0 0-6.4 0zM5.6 9.8l2 2.4a7.4 7.4 0 0 1 8.8 0l2-2.4a10.6 10.6 0 0 0-12.8 0zM1.8 5.2l2 2.4a13.4 13.4 0 0 1 16.4 0l2-2.4a16.6 16.6 0 0 0-20.4 0z"/></svg>
+<div class="bat"><i style="width:${Math.round(40 + rnd() * 50)}%"></i></div></div></body></html>`;
+
+// ---------------------------------------------------------------- recorder
+// Records one session. `play(pg, h)` drives the page; h.say() queues a caption
+// at the current moment; returns the mp4 path.
+async function recordClip(browser, { date, hash, play, out }) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "clip-"));
+  // 414x710 page + 66px status bar = 1080x1920 after scaling.
+  const ctx = await browser.newContext({ viewport: { width: 414, height: 710 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => {
+    localStorage.setItem("pd_handoff_v1", JSON.stringify({ seen: true }));
+    localStorage.setItem("pd_a2hs_v1", JSON.stringify({ dismissed: true }));
+  });
+  await ctx.addInitScript(PHONE_JS);
+  await ctx.route(/\/api\//, r => r.fulfill({ status: 204, body: "" }));
+  for (const f of ["puzzles.json", "players.json"]) {
+    await ctx.route(new RegExp(`/handoff/${f.replace(".", "\\.")}`), r =>
+      r.fulfill({ status: 200, contentType: "application/json", body: fs.readFileSync(path.join(root, "public/handoff", f)) }));
+  }
+  const pg = await ctx.newPage();
+  const frames = [];
+  const cdp = await ctx.newCDPSession(pg);
+  cdp.on("Page.screencastFrame", async f => {
+    const file = path.join(tmp, `s${String(frames.length).padStart(5, "0")}.jpg`);
+    fs.writeFileSync(file, Buffer.from(f.data, "base64"));
+    frames.push({ file, t: f.metadata.timestamp });
+    cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
+  });
+  await pg.clock.setSystemTime(new Date(`${date}T17:00:00Z`));
+  await pg.goto(`${SITE}/${hash}`, { waitUntil: "networkidle" });
+  await pg.waitForTimeout(900);
+  // Status bar color: the site header's background.
+  const bg = await pg.evaluate(() => {
+    let el = document.elementFromPoint(200, 10);
+    while (el) { const c = getComputedStyle(el).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c; el = el.parentElement; }
+    return "#0B1530";
+  });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: 828, maxHeight: 1420, everyNthFrame: 1 });
+  await pg.waitForTimeout(400);
+  const wall0 = Date.now() / 1000;   // CDP timestamps are wall-clock seconds
+  const caps = [];
+  const now = () => Date.now() / 1000 - wall0;
+  const h = {
+    pause: (a, b = a) => pg.waitForTimeout(Math.round(a + rnd() * (b - a))),
+    // Caption from now for `dur` seconds (or until the next caption at that spot).
+    say: (lines, { at = "low", dur = 2.2 } = {}) => { caps.push({ lines, top: at === "top" ? 300 : at === "mid" ? 820 : 1290, from: now(), to: now() + dur }); },
+    async tap(loc) { await loc.scrollIntoViewIfNeeded().catch(() => {}); await loc.tap(); },
+    // Types like a thumb: uneven gaps, a pause between words, maybe one typo fixed.
+    async type(text, { typo = false } = {}) {
+      const at = typo ? 2 + Math.floor(rnd() * Math.max(1, text.length - 4)) : -1;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (i === at && /[a-z]/i.test(ch) && neighbor(ch)) {
+          await pg.keyboard.type(neighbor(ch)); await h.pause(120, 200);
+          await pg.keyboard.type(text[i + 1] || ""); await h.pause(260, 420);  // a beat before noticing
+          await pg.keyboard.press("Backspace"); await h.pause(110, 170);
+          await pg.keyboard.press("Backspace"); await h.pause(140, 220);
+        }
+        await pg.keyboard.type(ch);
+        await h.pause(ch === " " ? 160 : 75, ch === " " ? 320 : 190);
+      }
+    },
+    blur: rules => pg.evaluate(r => { window.__pdx.rules.push(...r); }, rules),
+    blurInput: on => pg.evaluate(v => { window.__pdx.input = v; }, on),
+    scroll: (dy) => pg.evaluate(y => window.scrollBy({ top: y, behavior: "smooth" }), dy),
+  };
+  const info = await play(pg, h);
+  const tEnd = now() + 0.1;
+  // End card: the play button up top over the last 2.6s of screen.
+  caps.push({ lines: info.end || [], top: 1290, from: tEnd, to: tEnd + 2.8 });
+  caps.push({ lines: [], top: 170, cta: true, from: tEnd + 0.5, to: tEnd + 2.8 });
+  await pg.waitForTimeout(2900);
+  const tStop = now();
+  await cdp.send("Page.stopScreencast");
+  await ctx.close();
+
+  // Constant 30fps from the change-only screencast frames.
+  const seqDir = path.join(tmp, "seq"); fs.mkdirSync(seqDir);
+  let fi = 0, k = 0;
+  for (let t = 0; t < tStop; t += 1 / 30, k++) {
+    while (fi + 1 < frames.length && frames[fi + 1].t - wall0 <= t) fi++;
+    fs.linkSync(frames[fi].file, path.join(seqDir, `f${String(k).padStart(5, "0")}.jpg`));
+  }
+  // Captions: one PNG each, shown between its times; a later caption at the
+  // same spot cuts the earlier one short.
+  for (const c of caps) {
+    const next = caps.find(d => d !== c && d.top === c.top && d.from > c.from);
+    if (next && next.from < c.to) c.to = next.from - 0.05;
+  }
+  const cap = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
+  const inputs = [];
+  for (const [i, c] of caps.entries()) {
+    await cap.setContent(captionHtml(c.lines, c.top, c.cta));
+    const f = path.join(tmp, `cap${i}.png`);
+    await cap.screenshot({ path: f, omitBackground: true });
+    inputs.push(f);
+  }
+  await cap.setViewportSize({ width: 1080, height: 66 });
+  const hr = 7 + Math.floor(rnd() * 6), mi = Math.floor(rnd() * 60);
+  await cap.setContent(statusHtml(`${hr > 12 ? hr - 12 : hr}:${String(mi).padStart(2, "0")}`, bg));
+  const sb = path.join(tmp, "status.png");
+  await cap.screenshot({ path: sb });
+  await cap.close();
+
+  const filter = [`[0:v]scale=1080:1854:flags=lanczos,setsar=1,pad=1080:1920:0:66[b0]`, `[b0][1:v]overlay=0:0[v0]`];
+  caps.forEach((c, i) => filter.push(`[v${i}][${i + 2}:v]overlay=0:0:enable='between(t,${c.from.toFixed(2)},${c.to.toFixed(2)})'[v${i + 1}]`));
+  const args = ["-y", "-loglevel", "error", "-framerate", "30", "-i", path.join(seqDir, "f%05d.jpg"), "-i", sb];
+  for (const f of inputs) args.push("-i", f);
+  args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+    "-filter_complex", filter.join(";"), "-map", `[v${caps.length}]`, "-map", `${inputs.length + 2}:a`, "-shortest",
+    "-r", "30", "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", "21", "-g", "30",
+    "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out);
+  execFileSync("ffmpeg", args);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  return { secs: k / 30, caps, ...info };
+}
+
+// ---------------------------------------------------------------- games
+const linkedHO = (a, b) => {
+  const coachesOf = p => new Set(p.s.flatMap(s => data.coaches[s] || []));
+  const sb = new Set(b.s);
+  if (a.s.some(s => sb.has(s))) return true;
+  const cb = coachesOf(b);
+  if ([...coachesOf(a)].some(c => cb.has(c))) return true;
+  return a.c.some(c => b.c.includes(c));
+};
+const teamsHO = p => new Set(p.s.map(s => s.slice(0, -2)));
+
+// Handoff: one or two believable fumbles (a famous player from the END
+// player's team who never played with the start player), then the real
+// route typed under a blur, touchdown, answer block blurred.
+function handoffPlay(date) {
+  const pz = puzzles[date];
+  const A = byId.get(pz.a), B = byId.get(pz.b);
+  const route = pz.route.map(id => byId.get(id));
+  const mids = route.slice(1, -1);
+  const pool = data.players
+    .filter(p => p.f && ![A.id, B.id, ...pz.route, ...(pz.alts || [])].includes(p.id) && [...teamsHO(p)].some(t => teamsHO(B).has(t)) && !linkedHO(A, p))
+    .sort((x, y) => x.r - y.r);
+  const fumbles = pool.slice(0, mids.length >= 3 ? 1 : rnd() < .5 ? 1 : 2);
+  if (!fumbles.length) throw new Error(`${date}: no fumble candidate`);
+  const sharedTeam = p => [...teamsHO(p)].find(t => teamsHO(B).has(t));
+  return async (pg, h) => {
+    h.say(pick([
+      [`${A.n} to ${B.n}`, `in ${pz.par} links. let's see`],
+      [`today's handoff:`, `${A.n} → ${B.n}`, `this can't be that hard`],
+      [`connect ${A.n}`, `to ${B.n}?? 🤔`],
+    ]), { at: "top", dur: 3.4 });
+    await h.pause(1700, 2300);
+    const input = pg.getByLabel("Name the next player");
+    await h.tap(input);
+    await h.pause(500, 800);
+    for (const [i, f] of fumbles.entries()) {
+      const words = f.n.split(" ");
+      await h.type(`${words[0]} ${words.slice(1).join(" ").slice(0, 3)}`, { typo: i === 0 });
+      await h.pause(500, 900);
+      await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(f.n)}\\b`) }).first());
+      await pg.getByText(/Incomplete\./).first().waitFor({ timeout: 3000 });
+      h.say(i === 0 ? pick([[`nope 💀`], [`wait he was never on the`, `same team as ${A.n.split(" ").pop()}?? 😭`], [`incomplete 💀`]]) : [pick([`not him either 😭`, `ok i'm cooked`])], { dur: 1.9 });
+      await h.pause(1900, 2400);
+      await h.tap(input);
+      await h.pause(400, 700);
+    }
+    // The real links, typed under a blur.
+    await h.blurInput(true);
+    await h.blur([...mids.map(p => ({ text: p.n, up: 2 })), { re: "^Teammates ·|^🃏 Wild card ·", up: 0 }, { text: "THE 1ST-DOWN TOUCHDOWN", up: 1 }]);
+    h.say([pick([`ok wait i got it`, `OH wait`, `hold on...`]), `(no spoilers 🤫)`], { dur: 2.6 });
+    for (const [i, p] of mids.entries()) {
+      if (i > 0) { await h.pause(700, 1100); await h.tap(input); }
+      await h.type(p.n.split(" ")[0] + " " + p.n.split(" ").slice(1).join(" ").slice(0, 2));
+      await h.pause(400, 700);
+      await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(p.n)}\\b`) }).first());
+    }
+    await h.blurInput(false);
+    await pg.getByText("TOUCHDOWN", { exact: true }).first().waitFor({ timeout: 5000 });
+    await h.pause(500, 700);
+    await pg.getByText("TOUCHDOWN", { exact: true }).first().evaluate(el => el.scrollIntoView({ behavior: "smooth", block: "center" }));
+    const down = ["1st", "2nd", "3rd", "4th"][fumbles.length];
+    h.say([`TOUCHDOWN 😤`, `${down} down tho`], { dur: 2.6 });
+    await h.pause(2600, 3000);
+    return { game: "handoff", end: [pick([`can you do it on 1st down?`, `you get it in fewer? 👇`, `send this to the group chat`])] };
+  };
+}
+
+// Four Downs: dismiss the how-to, think, pick a group that's one away (or
+// just wrong), clear, then solve the gimme group under a blur.
+function fourDownsPlay() {
+  return async (pg, h) => {
+    await h.pause(1200, 1600);
+    const gotIt = pg.getByText(/GOT IT/).first();
+    if (await gotIt.isVisible().catch(() => false)) { await h.tap(gotIt); await h.pause(700, 1000); }
+    const names = (await pg.locator("button").allInnerTexts()).map(s => s.replace(/\s+/g, " ").trim().toUpperCase());
+    const pz = FD_PUZZLES.find(p => p.players.filter(n => names.includes(n.toUpperCase())).length === 16);
+    if (!pz) throw new Error("four downs: today's board not found in PUZZLES");
+    const round = (await pg.getByText(/^ROUND \d+/).first().innerText().catch(() => "")).replace(/\D/g, "");
+    const groups = [...pz.groups].sort((a, b) => a.difficulty - b.difficulty);
+    const easy = groups[0];
+    const trap = groups[2 + Math.floor(rnd() * 2)];
+    const decoy = pick(groups[1].players);
+    const wrong = [...trap.players.slice(0, 3), decoy];
+    h.say(pick([
+      [`four downs #${round}`, `16 names. 4 groups. no help`],
+      [`everyone says the first`, `group is easy...`],
+      [`find the 4 groups`, `how hard can it be 🏈`],
+    ]), { at: "top", dur: 3.2 });
+    const tile = n => pg.getByRole("button", { name: n, exact: true }).first();
+    await h.pause(1500, 2200);
+    // Changes their mind once: taps a tile, taps it again to unselect.
+    const second = pick(groups[3].players.filter(n => !wrong.includes(n)));
+    for (const [i, n] of wrong.entries()) {
+      if (i === 2) { await h.tap(tile(second)); await h.pause(700, 1000); await h.tap(tile(second)); await h.pause(500, 800); }
+      await h.tap(tile(n)); await h.pause(450, 900);
+    }
+    await h.pause(600, 1000);
+    await h.tap(pg.getByText("SUBMIT", { exact: true }));
+    await h.pause(300, 400);
+    h.say([pick([`ONE AWAY?? 😭`, `one away. which one`, `nooo one away`])], { dur: 2.2 });
+    await h.pause(2200, 2600);
+    await h.tap(pg.getByText("CLEAR", { exact: true }));
+    await h.pause(1100, 1600);
+    // The gimme, blurred tile by tile as it's tapped.
+    h.say([`ok this one's free`, `(no spoilers 🤫)`], { dur: 3.5 });
+    await h.blur([{ text: easy.label, up: 1 }]);
+    for (const n of easy.players) {
+      await h.blur([{ text: n, up: 0 }]);
+      await h.tap(tile(n)); await h.pause(350, 650);
+    }
+    await h.pause(500, 800);
+    await h.tap(pg.getByText("SUBMIT", { exact: true }));
+    await h.pause(900, 1200);
+    h.say([`1 down, 3 to go`, `already lost a down 💀`], { dur: 2.4 });
+    await h.pause(2300, 2600);
+    return { game: "fourdowns", round, end: [pick([`how many downs did you need? 👇`, `bet you can't get all 4`, `send this to your league chat`])] };
+  };
+}
+
+// Start/Sit: read each call, hover between the two, change a pick once,
+// lock it, results blurred.
+function startSitPlay() {
+  return async (pg, h) => {
+    await h.pause(400, 600);
+    const head = (await pg.locator("body").innerText()).replace(/\s+/g, " ");
+    const season = (head.match(/THE SEASON (\d{4})/i) || [])[1] || "";
+    const week = (head.match(/WEEK (\d+)/i) || [])[1] || "";
+    const cards = () => pg.locator('button:has-text("PTS/G")');
+    const qbs = (await cards().allInnerTexts()).map(s => s.split("\n")[1]).filter(Boolean);
+    const last = n => (n || "").split(" ").slice(-1)[0].toLowerCase();
+    h.say(pick([
+      [`it's week ${week}, ${season}`, `${last(qbs[0])} or ${last(qbs[1])}? 🤔`],
+      [`start/sit but it's ${season}`, `you only get what you knew at kickoff`],
+      [`week ${week}, ${season}.`, `who you starting at QB`],
+    ]), { at: "top", dur: 3.4 });
+    await h.pause(2200, 2800);
+    const undoAt = 1 + Math.floor(rnd() * 4);
+    for (let i = 0; i < 6; i++) {
+      const c = cards();
+      await c.first().waitFor({ timeout: 4000 });
+      const pickIdx = rnd() < .55 ? 0 : 1;
+      await h.pause(i === 0 ? 300 : 900, i === 0 ? 600 : 1900);
+      if (i === undoAt) {
+        await h.tap(c.nth(pickIdx));
+        await h.pause(600, 900);
+        h.say([pick([`wait no`, `hmm actually`, `no no no`])], { dur: 1.6 });
+        await h.tap(pg.getByText(/Undo last pick/).first());
+        await h.pause(900, 1300);
+        await h.tap(cards().nth(1 - pickIdx));
+      } else await h.tap(c.nth(pickIdx));
+      await h.pause(300, 500);
+    }
+    await h.pause(1200, 1700);
+    h.say([pick([`locking it in 🔒`, `ok locked. pray for me`])], { dur: 1.8 });
+    await h.pause(500, 900);
+    await h.tap(pg.getByText(/LOCK LINEUP/).first());
+    // Results rows (green/red, real points) and the score banner, blurred.
+    await h.blur([{ re: "^over [A-Z]", up: 3 }, { re: "RIGHT CALLS|HOUSE|^SWING$|WIN PROB", up: 1 }]);
+    await h.pause(1200, 1500);
+    h.say([`did i beat the house?`, `(not spoiling it 🤫)`], { dur: 2.6 });
+    await h.pause(2600, 3000);
+    return { game: "startsit", season, week, end: [pick([`drop your score 👇`, `you'd have started who?`, `beat the house. i dare you`])] };
+  };
+}
+
+export async function renderDay(browser, date, game = gameFor(date), out = outFor(date, game)) {
+  seed = (Number(date.replace(/-/g, "")) * 7 + game.length) % 2147483646 + 1;
+  const play = game === "handoff" ? handoffPlay(date) : game === "fourdowns" ? fourDownsPlay() : startSitPlay();
+  const hash = game === "handoff" ? "#/handoff" : game === "fourdowns" ? "#/four-downs" : "#/start-sit";
+  const r = await recordClip(browser, { date, hash, play, out });
+  // TikTok photo carousel: stills of the clip at its captions (the hook, the
+  // reactions) plus the last frame with the play button. Screenshots with
+  // text on them, the way people post carousels.
+  if (!arg("--out") || process.argv.includes("--carousel")) {
+    const dir = path.join(arg("--carousel-dir", CA_DIR), date);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    const story = r.caps.filter(c => !c.cta && c.lines.length).slice(0, -1);
+    const picks = [story[0], ...story.slice(1).filter((_, i, a) => a.length <= 3 || i % Math.ceil(a.length / 3) === 0).slice(0, 3)].filter(Boolean);
+    const times = [...picks.map(c => (c.from + Math.min(c.to, c.from + 1.6)) / 2), r.secs - 0.3];
+    for (const [i, t] of times.entries()) {
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", t.toFixed(2), "-i", out, "-frames:v", "1", "-q:v", "3", path.join(dir, `${i + 1}.jpg`)]);
+    }
+  }
+  console.log(`play-clips: ${date} ${game} ${r.secs.toFixed(1)}s ${Math.round(fs.statSync(out).size / 1024)} KB -> ${path.relative(root, out)}`);
+  return r;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  // Past days' clips are dropped so the repo holds only the next ~10 days.
+  for (const dir of [HO_DIR, SO_DIR]) for (const f of fs.readdirSync(dir)) {
+    if (/^\d{4}-\d{2}-\d{2}.*\.mp4$/.test(f) && f.slice(0, 10) < today) fs.unlinkSync(path.join(dir, f));
+  }
+  for (const d of fs.readdirSync(CA_DIR)) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < today) fs.rmSync(path.join(CA_DIR, d), { recursive: true, force: true });
+  let todo;
+  if (arg("--date")) todo = [[arg("--date"), arg("--game") || gameFor(arg("--date"))]];
+  else {
+    const n = Number(arg("--days", "10"));
+    todo = Array.from({ length: n }, (_, i) => { const d = new Date(Date.parse(`${today}T12:00:00Z`) + i * 86400000).toISOString().slice(0, 10); return [d, gameFor(d)]; })
+      .filter(([d, g]) => g !== "handoff" || puzzles[d]);
+  }
+  todo = todo.filter(([d, g]) => force || arg("--out") || !fs.existsSync(outFor(d, g)) || !fs.existsSync(path.join(CA_DIR, d, "1.jpg")));
+  if (!todo.length) { console.log("play-clips: nothing to render"); process.exit(0); }
+  const browser = await chromium.launch();
+  let failed = 0;
+  for (const [d, g] of todo) {
+    try { await renderDay(browser, d, g, arg("--out") || outFor(d, g)); }
+    catch (e) { failed++; console.warn(`play-clips: ${d} ${g} failed: ${e.message}`); }
+  }
+  await browser.close();
+  if (failed === todo.length) process.exit(1);
+}

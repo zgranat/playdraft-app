@@ -47,13 +47,6 @@ jobs:
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           node scripts/social/handoff-cards.mjs
-      - name: Reels for the next 10 days
-        # api/threads-post.js posts public/handoff/reels/<date>.mp4 as an
-        # Instagram Reel daily and as the Threads video on Handoff days.
-        # Screen recordings of the live game with plain captions (handoff-clips).
-        run: |
-          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          node scripts/social/handoff-clips.mjs --days 10
       - name: Commit
         run: |
           git add -A public/handoff

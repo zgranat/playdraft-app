@@ -133,6 +133,19 @@ feed.handoff = hoKeys.map((date, i) => {
   };
 }).filter(Boolean);
 
+// Screen-recorded "someone playing it" clips for the other two games
+// (scripts/social/play-clips.mjs): public/social/reels/<date>-<game>.mp4,
+// with TikTok photo-carousel slides in public/social/carousels/<date>/.
+const SO_REELS = path.join(ROOT, 'public/social/reels');
+const SO_CARDS = path.join(ROOT, 'public/social/carousels');
+feed.reels = (fs.existsSync(SO_REELS) ? fs.readdirSync(SO_REELS) : [])
+  .map(f => f.match(/^(\d{4}-\d{2}-\d{2})-(fourdowns|startsit)\.mp4$/)).filter(Boolean)
+  .map(([f, date, game]) => ({ date, game, video: `/social/reels/${f}` }));
+feed.carousels = (fs.existsSync(SO_CARDS) ? fs.readdirSync(SO_CARDS) : [])
+  .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+  .map(date => ({ date, images: fs.readdirSync(path.join(SO_CARDS, date)).filter(f => /^\d+\.jpg$/.test(f)).sort((a, b) => parseInt(a) - parseInt(b)).map(f => `/social/carousels/${date}/${f}`) }))
+  .filter(c => c.images.length >= 2);
+
 fs.mkdirSync(path.join(ROOT, 'public/daily'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'public/daily/feed.json'), JSON.stringify(feed));
 
