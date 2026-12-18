@@ -73,6 +73,10 @@ const FD_PUZZLES = arrayAfter(appSrc, "const PUZZLES = [");
 let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const pick = a => a[Math.floor(rnd() * a.length)];
+// People don't put an emoji on every caption. Each clip keeps emoji on at most
+// one or two captions (chosen at random); the rest are stripped.
+const EMOJI = /\s*(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+/gu;
+const plain = l => l.replace(EMOJI, "").trim();
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 // A believable fat-finger: a key next to the intended one.
@@ -261,10 +265,14 @@ async function recordClip(browser, { date, hash, play, out }) {
   const wall0 = Date.now() / 1000;   // CDP timestamps are wall-clock seconds
   const caps = [];
   const now = () => Date.now() / 1000 - wall0;
+  let emojiLeft = rnd() < .5 ? 1 : 2;
   const h = {
     pause: (a, b = a) => pg.waitForTimeout(Math.round(a + rnd() * (b - a))),
     // Caption from now for `dur` seconds (or until the next caption at that spot).
-    say: (lines, { at = "low", dur = 2.2 } = {}) => { caps.push({ lines, top: at === "top" ? 300 : at === "mid" ? 820 : 1290, from: now(), to: now() + dur }); },
+    say: (lines, { at = "low", dur = 2.2 } = {}) => {
+      const has = lines.some(l => plain(l) !== l);
+      if (has && emojiLeft > 0 && rnd() < .6) emojiLeft--; else lines = lines.map(plain).filter(Boolean);
+      caps.push({ lines, top: at === "top" ? 300 : at === "mid" ? 820 : 1290, from: now(), to: now() + dur }); },
     async tap(loc) { await loc.scrollIntoViewIfNeeded().catch(() => {}); await loc.tap(); },
     // Types like a thumb: uneven gaps, a pause between words, maybe one typo fixed.
     async type(text, { typo = false } = {}) {
@@ -287,9 +295,10 @@ async function recordClip(browser, { date, hash, play, out }) {
   };
   const info = await play(pg, h);
   const tEnd = now() + 0.1;
-  // End card: the play button up top over the last 2.6s of screen.
-  caps.push({ lines: info.end || [], top: 1290, from: tEnd, to: tEnd + 2.8 });
-  caps.push({ lines: [], top: 170, cta: true, from: tEnd + 0.5, to: tEnd + 2.8 });
+  // End: the question, then a plain "where to play" line in the same caption
+  // style (no ad-style button).
+  caps.push({ lines: (info.end || []).map(plain), top: 1290, from: tEnd, to: tEnd + 2.8 });
+  caps.push({ lines: [pick([`it's free. playdraft.app`, `playdraft.app if you wanna try`, `free on playdraft.app, no app needed`, `it's on playdraft.app (free)`])], top: 300, from: tEnd + 0.6, to: tEnd + 2.8 });
   await pg.waitForTimeout(2900);
   const tStop = now();
   await cdp.send("Page.stopScreencast");
@@ -363,7 +372,9 @@ function handoffPlay(pz, { hook, end } = {}) {
   return async (pg, h) => {
     h.say(hook || pick([
       [`${A.n} to ${B.n}`, `in ${pz.par} links. let's see`],
-      [`today's handoff:`, `${A.n} → ${B.n}`, `this can't be that hard`],
+      [`today's handoff:`, `${A.n} to ${B.n}`, `this can't be that hard`],
+      [`how do i get from ${A.n}`, `to ${B.n}`],
+      [`ok ${A.n} to ${B.n}`, `only teammates count. easy`],
       [`connect ${A.n}`, `to ${B.n}?? 🤔`],
     ]), { at: "top", dur: 3.4 });
     await h.pause(1700, 2300);
@@ -376,7 +387,7 @@ function handoffPlay(pz, { hook, end } = {}) {
       await h.pause(500, 900);
       await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(f.n)}\\b`) }).first());
       await pg.getByText(/Incomplete\./).first().waitFor({ timeout: 3000 });
-      h.say(i === 0 ? pick([[`nope 💀`], [`wait he was never on the`, `same team as ${A.n.split(" ").pop()}?? 😭`], [`incomplete 💀`]]) : [pick([`not him either 😭`, `ok i'm cooked`])], { dur: 1.9 });
+      h.say(i === 0 ? pick([[`nope 💀`], [`wait he was never on the`, `same team as ${A.n}??`], [`incomplete lol`], [`i was so sure`], [`how was that not right 😭`]]) : [pick([`not him either 😭`, `ok i'm cooked`, `bro`, `come on`])], { dur: 1.9 });
       await h.pause(1900, 2400);
       await h.tap(input);
       await h.pause(400, 700);
@@ -384,7 +395,7 @@ function handoffPlay(pz, { hook, end } = {}) {
     // The real links, typed under a blur.
     await h.blurInput(true);
     await h.blur([...mids.map(p => ({ text: p.n, up: 2 })), { re: "^Teammates ·|^🃏 Wild card ·", up: 0 }, { text: "THE 1ST-DOWN TOUCHDOWN", up: 1 }]);
-    h.say([pick([`ok wait i got it`, `OH wait`, `hold on...`]), `(no spoilers 🤫)`], { dur: 2.6 });
+    h.say(pick([[`ok wait i got it`], [`OH wait`], [`hold on...`]]).concat(pick([[`(blurring it so i don't spoil it)`], [`(not showing the answer)`], [`(no spoilers 🤫)`], []])), { dur: 2.6 });
     for (const [i, p] of mids.entries()) {
       if (i > 0) { await h.pause(700, 1100); await h.tap(input); }
       await h.type(p.n.split(" ")[0] + " " + p.n.split(" ").slice(1).join(" ").slice(0, 2));
@@ -396,9 +407,9 @@ function handoffPlay(pz, { hook, end } = {}) {
     await h.pause(500, 700);
     await pg.getByText("TOUCHDOWN", { exact: true }).first().evaluate(el => el.scrollIntoView({ behavior: "smooth", block: "center" }));
     const down = ["1st", "2nd", "3rd", "4th"][fumbles.length];
-    h.say([`TOUCHDOWN 😤`, `${down} down tho`], { dur: 2.6 });
+    h.say(pick([[`TOUCHDOWN 😤`, `${down} down tho`], [`finally`, `${down} down but it counts`], [`got it on ${down} down`], [`TD. took me long enough`]]), { dur: 2.6 });
     await h.pause(2600, 3000);
-    return { game: "handoff", end: end || [pick([`can you do it on 1st down?`, `you get it in fewer? 👇`, `send this to the group chat`])] };
+    return { game: "handoff", end: end || [pick([`can you do it on 1st down?`, `you get it in fewer?`, `send this to the group chat`, `how fast did you get it`, `there's a shorter way i bet`])] };
   };
 }
 
@@ -422,6 +433,8 @@ function fourDownsPlay() {
       [`four downs #${round}`, `16 names. 4 groups. no help`],
       [`everyone says the first`, `group is easy...`],
       [`find the 4 groups`, `how hard can it be 🏈`],
+      [`four downs before work`, `let's go`],
+      [`ok today's four downs`, `i already see one group`],
     ]), { at: "top", dur: 3.2 });
     const tile = n => pg.getByRole("button", { name: n, exact: true }).first();
     await h.pause(1500, 2200);
@@ -434,12 +447,12 @@ function fourDownsPlay() {
     await h.pause(600, 1000);
     await h.tap(pg.getByText("SUBMIT", { exact: true }));
     await h.pause(300, 400);
-    h.say([pick([`ONE AWAY?? 😭`, `one away. which one`, `nooo one away`])], { dur: 2.2 });
+    h.say([pick([`ONE AWAY?? 😭`, `one away. which one`, `nooo one away`, `one away again`, `i hate this game`])], { dur: 2.2 });
     await h.pause(2200, 2600);
     await h.tap(pg.getByText("CLEAR", { exact: true }));
     await h.pause(1100, 1600);
     // The gimme, blurred tile by tile as it's tapped.
-    h.say([`ok this one's free`, `(no spoilers 🤫)`], { dur: 3.5 });
+    h.say(pick([[`ok this one's free`], [`fine. the easy one first`], [`ok this one for sure`]]).concat(pick([[`(not showing it)`], [`(no spoilers 🤫)`], [`(blurred, sorry)`]])), { dur: 3.5 });
     await h.blur([{ text: easy.label, up: 1 }]);
     for (const n of easy.players) {
       await h.blur([{ text: n, up: 0 }]);
@@ -448,9 +461,9 @@ function fourDownsPlay() {
     await h.pause(500, 800);
     await h.tap(pg.getByText("SUBMIT", { exact: true }));
     await h.pause(900, 1200);
-    h.say([`1 down, 3 to go`, `already lost a down 💀`], { dur: 2.4 });
+    h.say(pick([[`1 down, 3 to go`, `already lost a down 💀`], [`one group. three left`, `and one down gone`], [`ok one. this is gonna take a while`]]), { dur: 2.4 });
     await h.pause(2300, 2600);
-    return { game: "fourdowns", round, end: [pick([`how many downs did you need? 👇`, `bet you can't get all 4`, `send this to your league chat`])] };
+    return { game: "fourdowns", round, end: [pick([`how many downs did you need?`, `bet you can't get all 4`, `send this to your league chat`, `the last group is evil today`])] };
   };
 }
 
@@ -469,6 +482,7 @@ function startSitPlay() {
       [`it's week ${week}, ${season}`, `${last(qbs[0])} or ${last(qbs[1])}? 🤔`],
       [`start/sit but it's ${season}`, `you only get what you knew at kickoff`],
       [`week ${week}, ${season}.`, `who you starting at QB`],
+      [`start/sit, week ${week} ${season}`, `i don't remember any of this`],
     ]), { at: "top", dur: 3.4 });
     await h.pause(2200, 2800);
     const undoAt = 1 + Math.floor(rnd() * 4);
@@ -480,7 +494,7 @@ function startSitPlay() {
       if (i === undoAt) {
         await h.tap(c.nth(pickIdx));
         await h.pause(600, 900);
-        h.say([pick([`wait no`, `hmm actually`, `no no no`])], { dur: 1.6 });
+        h.say([pick([`wait no`, `hmm actually`, `no no no`, `changed my mind`])], { dur: 1.6 });
         await h.tap(pg.getByText(/Undo last pick/).first());
         await h.pause(900, 1300);
         await h.tap(cards().nth(1 - pickIdx));
@@ -488,15 +502,15 @@ function startSitPlay() {
       await h.pause(300, 500);
     }
     await h.pause(1200, 1700);
-    h.say([pick([`locking it in 🔒`, `ok locked. pray for me`])], { dur: 1.8 });
+    h.say([pick([`locking it in 🔒`, `ok locked. pray for me`, `locked. no regrets`])], { dur: 1.8 });
     await h.pause(500, 900);
     await h.tap(pg.getByText(/LOCK LINEUP/).first());
     // Results rows (green/red, real points) and the score banner, blurred.
     await h.blur([{ re: "^over [A-Z]", up: 3 }, { re: "RIGHT CALLS|HOUSE|^SWING$|WIN PROB", up: 1 }]);
     await h.pause(1200, 1500);
-    h.say([`did i beat the house?`, `(not spoiling it 🤫)`], { dur: 2.6 });
+    h.say(pick([[`did i beat the house?`, `(not spoiling it 🤫)`], [`not showing my score`, `it's bad`], [`did i win? not telling`]]), { dur: 2.6 });
     await h.pause(2600, 3000);
-    return { game: "startsit", season, week, end: [pick([`drop your score 👇`, `you'd have started who?`, `beat the house. i dare you`])] };
+    return { game: "startsit", season, week, end: [pick([`what'd you score?`, `you'd have started who?`, `beat the house. i dare you`, `the house is too good at this`])] };
   };
 }
 
@@ -535,11 +549,12 @@ export async function renderGame(browser, g, bonus, out = path.join(GD_DIR, `${g
   const A = byId.get(bonus.a), B = byId.get(bonus.b);
   const when = SLOT_WORD[g.slot] || "today";
   const hook = pick([
-    [`${g.label} ${when} 🏈`, `connect ${ln(A.n)} to ${ln(B.n)}`],
-    [`${ln(A.n)} vs ${ln(B.n)} ${when}`, `but can you connect them? 🤔`],
-    [`before ${g.label} kicks off:`, `${A.n} → ${B.n}`],
+    [`${g.label} ${when}`, `connect ${ln(A.n)} to ${ln(B.n)}`],
+    [`${ln(A.n)} vs ${ln(B.n)} ${when}`, `but can you connect them?`],
+    [`before ${g.label} kicks off`, `${ln(A.n)} to ${ln(B.n)}. go`],
+    [`killing time before ${g.label}`, `${ln(A.n)} to ${ln(B.n)}`],
   ]);
-  const end = [pick([`bonus game, free till kickoff`, `do it before kickoff 👇`, `connect them before the game`])];
+  const end = [pick([`it's only up till kickoff`, `do it before kickoff`, `connect them before the game`])];
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.parse(g.kickoff) - 5 * 3600e3));
   const r = await recordClip(browser, { date, hash: `#/handoff?g=${g.id}`, play: handoffPlay(bonus, { hook, end }), out });
   console.log(`play-clips: game ${g.id} ${r.secs.toFixed(1)}s ${Math.round(fs.statSync(out).size / 1024)} KB -> ${path.relative(root, out)}`);
