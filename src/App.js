@@ -2095,9 +2095,9 @@ function Header({dark,onDark,onStats,onHome,onHow,onScoring,mode,onMode,showMode
           : svg(<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>)}</button>
       </div>
     </header>
-    {/* Games bar: always one tap to home or either game. */}
+    {/* Games bar: always one tap to home or any game, in home-page order. */}
     <nav aria-label="Games" style={{display:"flex",background:"#16223F",borderBottom:"3px solid #E11D2E",height:"40px"}}>
-      {[["home","HOME",onHome],["startsit","START/SIT",onStartSit],["game","FOUR DOWNS",onFourDowns],["handoff","HANDOFF",onHandoff]].map(([id,label,go])=>{
+      {[["home","HOME",onHome],["handoff","HANDOFF",onHandoff],["game","FOUR DOWNS",onFourDowns],["startsit","START/SIT",onStartSit]].map(([id,label,go])=>{
         const on=screen===id;
         return (
           <button key={id} onClick={go} aria-current={on?"page":undefined}
@@ -2117,12 +2117,12 @@ function Header({dark,onDark,onStats,onHome,onHow,onScoring,mode,onMode,showMode
 // ============================================================
 // Both games share these help screens. The tabs open on whichever game the
 // player came from, so the HOW button inside Start/Sit explains Start/Sit.
-function GameTabs({game,setGame,dark}) {
+function GameTabs({game,setGame,dark,handoff=false}) {
   const tab=(id,label,color)=>(
     <button key={id} onClick={()=>setGame(id)} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"15px",letterSpacing:"0.7px",padding:"10px 0",borderRadius:"6px",cursor:"pointer",
       border:`1px solid ${game===id?color:(dark?"#2a2a2a":"#E5E7EB")}`,background:game===id?color:"transparent",color:game===id?"#fff":(dark?"#777":"#888")}}>{label}</button>
   );
-  return <div style={{display:"flex",gap:"8px",marginBottom:"18px"}}>{tab("fourdowns","FOUR DOWNS","#B45309")}{tab("startsit","START/SIT","#1D4ED8")}</div>;
+  return <div style={{display:"flex",gap:"8px",marginBottom:"18px"}}>{handoff&&tab("handoff","HANDOFF","#16A34A")}{tab("fourdowns","FOUR DOWNS","#B45309")}{tab("startsit","START/SIT","#1D4ED8")}</div>;
 }
 
 function HelpSteps({steps,dark,accent}) {
@@ -2141,15 +2141,23 @@ function HelpSteps({steps,dark,accent}) {
 function HowTo({dark,game:initial="fourdowns",onClose,onPlay}) {
   const [game,setGame]=useState(initial);
   const bg=dark?"#0B0F19":"#F3F4F6", fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#222":"#E5E7EB";
-  const ss=game==="startsit", accent=ss?"#1D4ED8":"#B45309";
+  const ss=game==="startsit", ho=game==="handoff", accent=ho?"#16A34A":ss?"#1D4ED8":"#B45309";
   return (
     <div style={{background:bg,minHeight:"calc(100vh - 52px)",padding:"20px 16px 40px",overflowY:"auto"}}>
       <div style={{maxWidth:"480px",margin:"0 auto"}}>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"clamp(32px,8vw,48px)",letterSpacing:"1.4px",color:"#B45309",marginBottom:"12px"}}>HOW TO PLAY</div>
-        <GameTabs game={game} setGame={setGame} dark={dark}/>
+        <GameTabs game={game} setGame={setGame} dark={dark} handoff/>
         <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:dark?"#666":"#888",fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>
-          {ss?"Nine fantasy calls on real NFL weeks. Beat the House.":"Group the players. Find the connection. Beat your time."}</div>
-        {ss ? (
+          {ho?"Two players who never shared a locker room. Connect them through teammates.":ss?"Nine fantasy calls on real NFL weeks. Beat the House.":"Group the players. Find the connection. Beat your time."}</div>
+        {ho ? (
+          <HelpSteps dark={dark} accent={accent} steps={[
+            {n:"01",icon:"🏈",title:"START TO END",desc:"You get a start player and an end player. Build a chain of teammates from one to the other."},
+            {n:"02",icon:"🟩",title:"NAME A TEAMMATE",desc:"Each down, name someone who shared a game-day roster with the last player in your chain. Played with the end player too? Touchdown."},
+            {n:"03",icon:"🃏",title:"ONE WILD CARD",desc:"Once per puzzle, the link can be the same head coach or the same college instead of the same team."},
+            {n:"04",icon:"🟥",title:"FOUR DOWNS",desc:"A miss is an incomplete pass. No touchdown by 4th down is a turnover on downs."},
+            {n:"05",icon:"💡",title:"STUCK?",desc:"Coach's tip shows a roster to look at. Rookie mode lets you pick from four faces instead of typing."},
+          ]}/>
+        ) : ss ? (
           <>
             <HelpSteps dark={dark} accent={accent} steps={[
               {n:"01",icon:"🏈",title:"ONE REAL WEEK",desc:"A twelve-man roster from one week of a real NFL season: two QBs, four RBs, four WRs, two TEs."},
@@ -2195,8 +2203,8 @@ function HowTo({dark,game:initial="fourdowns",onClose,onPlay}) {
             </div>
           </>
         )}
-        <button onClick={()=>onPlay?onPlay(game):onClose()} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"16px",letterSpacing:"1px",padding:"16px",background:accent,color:ss?"#fff":"#111827",border:"none",borderRadius:"8px",cursor:"pointer"}}>
-          {ss?"SET TODAY'S LINEUP":"PLAY FOUR DOWNS"}</button>
+        <button onClick={()=>onPlay?onPlay(game):onClose()} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"16px",letterSpacing:"1px",padding:"16px",background:accent,color:ss||ho?"#fff":"#111827",border:"none",borderRadius:"8px",cursor:"pointer"}}>
+          {ho?"PLAY HANDOFF":ss?"SET TODAY'S LINEUP":"PLAY FOUR DOWNS"}</button>
         <button onClick={onClose} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"1px",padding:"13px",background:"transparent",color:"#888",border:`1px solid ${dark?"#2a2a2a":"#ccc"}`,borderRadius:"8px",cursor:"pointer",marginTop:"8px"}}>BACK</button>
       </div>
     </div>
@@ -2873,21 +2881,21 @@ function Landing({onPlay,onPlayLineup,onPlayHandoff,onPractice,dark,mode}) {
         <span style={{fontFamily:F,fontWeight:800,fontSize:"15px",letterSpacing:"1px",color:dark?"#A3ACBA":"#4B5563"}}>{day} · THREE DAILY GAMES</span>
       </div>
 
-      {!isPractice&&tile("#2563EB",onPlayLineup,"Play Start/Sit",<>
-        {head("DAILY FANTASY","Start/Sit","Set a lineup from a real NFL week. Beat the House.",<LineupIcon/>)}
-        {foot(<>{ls.played>0&&chip(`${lineupRecord(ls)} VS THE HOUSE`,true)}{lsDone&&chip("LOCKED IN")}{ls.perfects>0&&chip(`${ls.perfects} PERFECT`)}</>,
-          lsDone?"RESULT":"PLAY","#2563EB")}
-      </>)}
 
+      {!isPractice&&onPlayHandoff&&tile("#16A34A",onPlayHandoff,"Play Handoff",<>
+        {head("DAILY TEAMMATE CHAIN","Handoff","Two players who never shared a locker room. Connect them through teammates.",<ChainIcon/>)}
+        {foot(<>{handoffDone()?chip("PLAYED"):chip("NEW? START HERE",true)}</>,handoffDone()?"RESULT":"PLAY","#16A34A")}
+      </>)}
       {tile("#F97316",onPlay,"Play Four Downs",<>
         {head("DAILY NFL PUZZLE","Four Downs","Sixteen players. Four hidden groups. Four downs.",<GridIcon/>)}
         {foot(<>{!isPractice&&streak>0&&chip(`${streak}-DAY STREAK`,true)}{!isPractice&&fdDone&&chip("SOLVED")}</>,
           fdDone&&!isPractice?"SOLVED":"PLAY","#F97316")}
       </>)}
 
-      {!isPractice&&onPlayHandoff&&tile("#16A34A",onPlayHandoff,"Play Handoff",<>
-        {head("OFF-SEASON DAILY","Handoff","Two players who never shared a locker room. Connect them through teammates.",<ChainIcon/>)}
-        {foot(<>{handoffDone()&&chip("PLAYED")}</>,handoffDone()?"RESULT":"PLAY","#16A34A")}
+      {!isPractice&&tile("#2563EB",onPlayLineup,"Play Start/Sit",<>
+        {head("DAILY FANTASY","Start/Sit","Set a lineup from a real NFL week. Beat the House.",<LineupIcon/>)}
+        {foot(<>{ls.played>0&&chip(`${lineupRecord(ls)} VS THE HOUSE`,true)}{lsDone&&chip("LOCKED IN")}{ls.perfects>0&&chip(`${ls.perfects} PERFECT`)}</>,
+          lsDone?"RESULT":"PLAY","#2563EB")}
       </>)}
 
       <div style={{marginTop:"8px",display:"flex",gap:"6px",alignItems:"center",flexWrap:"wrap",justifyContent:"center"}}>
@@ -3122,16 +3130,19 @@ export default function App() {
   const [showScoring,setShowScoring]=useState(false);
   // Help, scoring and the Locker Room open on the game the player came from,
   // and BACK returns them there.
-  const [helpFor,setHelpFor]=useState("fourdowns");
+  const [helpFor,setHelpFor]=useState("handoff");
   const [helpFrom,setHelpFrom]=useState("home");
   const openHelp=target=>{
     if(!["howto","scoring","locker"].includes(screen)){
-      setHelpFor(screen==="startsit"?"startsit":"fourdowns");
+      // From home, help opens on Handoff, the first game on the page.
+      setHelpFor(screen==="startsit"?"startsit":screen==="game"?"fourdowns":"handoff");
       setHelpFrom(screen);
     }
     setScreen(target);
   };
-  const closeHelp=()=>setScreen(helpFrom==="game"||helpFrom==="startsit"?helpFrom:"home");
+  const closeHelp=()=>setScreen(["game","startsit","handoff"].includes(helpFrom)?helpFrom:"home");
+  // Scoring and the Locker Room cover Four Downs and Start/Sit only.
+  const statsFor=helpFor==="handoff"?"fourdowns":helpFor;
   const [mode,setMode]=useState("daily");
   // Server-side "opened" for each game, so the stats email can compare them
   // on equal terms. Fires however the player arrived (button or deep link).
@@ -3183,9 +3194,9 @@ export default function App() {
         onHandoff={()=>setScreen("handoff")}/>
       {screen==="home"&&<Landing onPlay={()=>{evFourDowns("opened",{mode});setScreen("game");}} onPlayLineup={()=>setScreen("startsit")} onPlayHandoff={()=>setScreen("handoff")} onPractice={()=>{handleModeChange("practice");setScreen("game");}} dark={dark} mode={mode}/>}
       {screen==="game"&&<Game key={`${puzzle.id}-${mode}`} puzzle={puzzle} dark={dark} mode={mode} onFinish={handleFinish}/>}
-      {screen==="howto"&&<HowTo dark={dark} game={helpFor} onClose={closeHelp} onPlay={g=>{if(g==="startsit")setScreen("startsit");else{setMode("daily");setScreen("game");}}}/>}
-      {screen==="scoring"&&<ScoringPage dark={dark} game={helpFor} onClose={closeHelp}/>}
-      {screen==="locker"&&<LockerRoom dark={dark} game={helpFor} onClose={closeHelp} onPlay={()=>{setMode("daily");setScreen("game");}} onPlayLineup={()=>setScreen("startsit")}/>}
+      {screen==="howto"&&<HowTo dark={dark} game={helpFor} onClose={closeHelp} onPlay={g=>{if(g==="startsit"||g==="handoff")setScreen(g);else{setMode("daily");setScreen("game");}}}/>}
+      {screen==="scoring"&&<ScoringPage dark={dark} game={statsFor} onClose={closeHelp}/>}
+      {screen==="locker"&&<LockerRoom dark={dark} game={statsFor} onClose={closeHelp} onPlay={()=>{setMode("daily");setScreen("game");}} onPlayLineup={()=>setScreen("startsit")}/>}
       {screen==="handoff"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><Handoff dark={dark} onExit={()=>setScreen("home")}/></Suspense>}
       {screen==="startsit"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><StartSit dark={dark} onExit={()=>setScreen("home")} mode={playedLineupToday()?"practice":"daily"}/></Suspense>}
       {/* The tutorial explains Four Downs, so it waits until someone opens
