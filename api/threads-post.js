@@ -481,10 +481,12 @@ export async function postTikTok(post) {
   const body = post.what === 'carousel'
     ? {
       // Photo posts: `content` becomes the 90-char title; the caption is `description`.
+      // No auto music: TikTok picks a random track (Zack found it odd, Dec 18);
+      // the API can't choose a specific sound, so carousels go out silent.
       content: post.text.split('\n')[0].replace(/#\S+/g, '').trim().slice(0, 90),
       mediaItems: post.images.map(url => ({ type: 'image', url })),
       platforms: [{ platform: 'tiktok', accountId }],
-      tiktokSettings: { ...common, media_type: 'photo', photo_cover_index: 0, description: post.text, auto_add_music: true },
+      tiktokSettings: { ...common, media_type: 'photo', photo_cover_index: 0, description: post.text, auto_add_music: false },
       publishNow: true,
     }
     : {
