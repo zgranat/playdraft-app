@@ -302,7 +302,10 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   const [rookie, setRookie] = useState(fresh ? !!fresh.rookie : false);
   const [missed, setMissed] = useState({ at: -1, ids: [] });   // wrong Rookie picks at this link
   const setMode = m => { setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch {} };
-  const [howOpen, setHowOpen] = useState(!saved.seen && !(fresh && fresh.done));
+  // First visit: a three-line primer that keeps the board above the fold on a
+  // phone. RULES opens the full rules.
+  const [howOpen, setHowOpen] = useState(false);
+  const [primer, setPrimer] = useState(!saved.seen && !(fresh && fresh.done));
   const [copied, setCopied] = useState(false);
   const inputRef = useRef(null);
 
@@ -352,7 +355,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
 
   const finish = (result, nDowns, isRookie = rookie) => {
     setDone(result);
-    setHowOpen(false);
+    setHowOpen(false); setPrimer(false);
     if (puzzle.bonus) {
       // Bonus plays count toward Handoff's finishes in the stats email.
       evRaw(result === "won" ? "bonus_win" : "bonus_loss");
@@ -500,14 +503,21 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       <style>{`@keyframes hoShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
         <div>
-          <div style={label}>{puzzle.team ? `TEAM HANDOFF · ALL ${puzzle.team.toUpperCase()}` : puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : jm ? `JOURNEYMAN SUNDAY · #${puzzle.number}` : `OFF-SEASON DAILY · #${puzzle.number}`}</div>
+          <div style={label}>{puzzle.team ? `TEAM HANDOFF · ALL ${puzzle.team.toUpperCase()}` : puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : jm ? `JOURNEYMAN SUNDAY · #${puzzle.number}` : `DAILY · #${puzzle.number}`}</div>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "40px", lineHeight: .95, textTransform: "uppercase" }}>Handoff</div>
         </div>
-        <button onClick={() => setHowOpen(o => !o)} style={{ background: "none", border: `1px solid ${C.line}`, color: C.muted, borderRadius: "6px", padding: "6px 10px", fontFamily: DISPLAY, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>
+        <button onClick={() => { setPrimer(false); setHowOpen(o => !o); }} style={{ background: "none", border: `1px solid ${C.line}`, color: C.muted, borderRadius: "6px", padding: "6px 10px", fontFamily: DISPLAY, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>
           {howOpen ? "HIDE RULES" : "RULES"}
         </button>
       </div>
 
+      {primer && !howOpen && (
+        <div style={{ ...card, padding: "10px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
+          <b style={{ color: C.fg }}>Get from the first player to the last in four downs.</b> Each down, name a teammate of the last player in your chain.
+          Name one who also played with the end player and it's a touchdown.{" "}
+          <button onClick={() => { setPrimer(false); setHowOpen(true); }} style={{ background: "none", border: "none", padding: 0, color: ACCENT, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>Full rules</button>
+        </div>
+      )}
       {howOpen && (
         <div style={{ ...card, padding: "12px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
           <b style={{ color: C.fg }}>Four downs to get from the first player to the last.</b> Each down, name a teammate of the last player in your chain:
@@ -522,8 +532,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       )}
 
       <div style={{ display: "flex", gap: "8px", marginBottom: "12px", flexWrap: "wrap" }}>
-        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: C.fg }}>{DOWNS} DOWNS TO SCORE</span>
-        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: wildUsed ? C.dim : "#A16207" }}>{wildUsed ? "🃏 WILD CARD USED" : "🃏 WILD CARD: ONE COACH OR COLLEGE LINK"}</span>
+        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: wildUsed ? C.dim : "#A16207" }}>{wildUsed ? "🃏 WILD CARD USED" : "🃏 WILD CARD: COACH OR COLLEGE"}</span>
         <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: downsUsed >= DOWNS - 1 ? C.loss : downsUsed ? "#A16207" : C.fg }}>
           {done ? `${DOWNS - downsUsed} DOWN${DOWNS - downsUsed === 1 ? "" : "S"} LEFT` : `${DOWN_NAMES[Math.min(downsUsed, DOWNS - 1)].toUpperCase()} DOWN${downsUsed === DOWNS - 1 ? " · LAST CHANCE" : ""}`}
         </span>
