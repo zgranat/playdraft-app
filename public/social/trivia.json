@@ -336,5 +336,18 @@
   "used": [
    "LV-NE"
   ]
+ },
+ "2027-01-07": {
+  "kind": "poll",
+  "text": "Better career: Julio Jones or Brandin Cooks? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Jones",
+   "option_b": "Cooks"
+  },
+  "answers": [],
+  "used": [
+   "Julio Jones",
+   "Brandin Cooks"
+  ]
  }
 }

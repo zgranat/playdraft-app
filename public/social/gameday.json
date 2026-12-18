@@ -1,23 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_15_SF_LAC",
-   "kickoff": "2026-12-17T20:15:00-05:00",
-   "slot": "TNF",
-   "away": "SF",
-   "home": "LAC",
-   "label": "SF @ LAC",
-   "qbA": {
-    "id": "00-0037834",
-    "n": "Brock Purdy"
-   },
-   "qbB": {
-    "id": "00-0036355",
-    "n": "Justin Herbert"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_15_SEA_PHI",
    "kickoff": "2026-12-19T17:00:00-05:00",
    "slot": "Saturday",
@@ -101,6 +84,125 @@
     "n": "Patrick Mahomes"
    },
    "par": 2
+  },
+  {
+   "id": "2026_16_HOU_PHI",
+   "kickoff": "2026-12-24T20:15:00-05:00",
+   "slot": "TNF",
+   "away": "HOU",
+   "home": "PHI",
+   "label": "HOU @ PHI",
+   "qbA": {
+    "id": "00-0039163",
+    "n": "C.J. Stroud"
+   },
+   "qbB": {
+    "id": "00-0039398",
+    "n": "Joe Milton III"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_16_GB_CHI",
+   "kickoff": "2026-12-25T13:00:00-05:00",
+   "slot": "Christmas",
+   "away": "GB",
+   "home": "CHI",
+   "label": "GB @ CHI",
+   "qbA": {
+    "id": "00-0036264",
+    "n": "Jordan Love"
+   },
+   "qbB": {
+    "id": "00-0039918",
+    "n": "Caleb Williams"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_16_BUF_DEN",
+   "kickoff": "2026-12-25T16:30:00-05:00",
+   "slot": "Christmas",
+   "away": "BUF",
+   "home": "DEN",
+   "label": "BUF @ DEN",
+   "qbA": {
+    "id": "00-0034857",
+    "n": "Josh Allen"
+   },
+   "qbB": {
+    "id": "00-0039732",
+    "n": "Bo Nix"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_16_LA_SEA",
+   "kickoff": "2026-12-25T20:15:00-05:00",
+   "slot": "Christmas",
+   "away": "LA",
+   "home": "SEA",
+   "label": "LA @ SEA",
+   "qbA": {
+    "id": "00-0026498",
+    "n": "Matthew Stafford"
+   },
+   "qbB": {
+    "id": "00-0034869",
+    "n": "Sam Darnold"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_16_CIN_IND",
+   "kickoff": "2026-12-26T16:30:00-05:00",
+   "slot": "Saturday",
+   "away": "CIN",
+   "home": "IND",
+   "label": "CIN @ IND",
+   "qbA": {
+    "id": "00-0036442",
+    "n": "Joe Burrow"
+   },
+   "qbB": {
+    "id": "00-0039164",
+    "n": "Anthony Richardson"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_16_WAS_MIN",
+   "kickoff": "2026-12-26T20:00:00-05:00",
+   "slot": "Saturday",
+   "away": "WAS",
+   "home": "MIN",
+   "label": "WAS @ MIN",
+   "qbA": {
+    "id": "00-0039910",
+    "n": "Jayden Daniels"
+   },
+   "qbB": {
+    "id": "00-0029604",
+    "n": "Kirk Cousins"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_16_TB_ATL",
+   "kickoff": "2026-12-27T13:00:00-05:00",
+   "slot": "Sunday",
+   "away": "TB",
+   "home": "ATL",
+   "label": "TB @ ATL",
+   "qbA": {
+    "id": "00-0034855",
+    "n": "Baker Mayfield"
+   },
+   "qbB": {
+    "id": "00-0027973",
+    "n": "Andy Dalton"
+   },
+   "par": 1
   }
  ]
 }
