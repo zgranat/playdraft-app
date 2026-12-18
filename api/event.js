@@ -31,6 +31,7 @@ const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES]);
 // an ad variant can be judged on finished games, not clicks.
 const FINISH_GAME = { win: 'fourdowns', loss: 'fourdowns', lineup_win: 'startsit', lineup_loss: 'startsit', lineup_push: 'startsit',
   handoff_win: 'handoff', handoff_loss: 'handoff', bonus_win: 'handoff', bonus_loss: 'handoff' };
+const START_GAME = { start: 'fourdowns', lineup_start: 'startsit', handoff_start: 'handoff' };
 const cleanSrc = s => String(s || 'unknown').toLowerCase().replace(/[^a-z0-9._/-]/g, '').slice(0, 60) || 'unknown';
 
 // Only real players on the live site count. Preview and dev deployments, and
@@ -77,10 +78,12 @@ export default async function handler(req, res) {
       `${base}/sadd/${encodeURIComponent(key)}/${encodeURIComponent(anonId)}`,
       { headers }
     );
+    const addBody = await addRes.text();
     if (!addRes.ok) {
-      const addBody = await addRes.text();
       return res.status(200).json({ ok: false, upstashStatus: addRes.status, upstashBody: addBody.slice(0, 300) });
     }
+    let added = 0;
+    try { added = JSON.parse(addBody).result; } catch {}
 
     // Expire after 45 days, matching the visitor keys.
     await fetch(`${base}/expire/${encodeURIComponent(key)}/3888000`, { headers });
@@ -88,14 +91,21 @@ export default async function handler(req, res) {
     // Finishes by source and game: counted once per player per game per day
     // (only when the SADD above added a new member, so replays don't inflate).
     if (FINISH_GAME[type]) {
-      let added = 0;
-      try { added = JSON.parse(await addRes.text()).result; } catch {}
       if (added === 1) {
         const finKey = `src:finish:${today}`;
         const field = `${FINISH_GAME[type]}|${cleanSrc(body.src)}`;
         await fetch(`${base}/hincrby/${encodeURIComponent(finKey)}/${encodeURIComponent(field)}/1`, { headers });
         await fetch(`${base}/expire/${encodeURIComponent(finKey)}/3888000`, { headers });
       }
+    }
+
+    // Game starts by source and game, the same way, so each growth channel's
+    // funnel (visitors -> starts -> finishes) can be read on /stats.
+    if (START_GAME[type] && added === 1) {
+      const stKey = `src:start:${today}`;
+      const field = `${START_GAME[type]}|${cleanSrc(body.src)}`;
+      await fetch(`${base}/hincrby/${encodeURIComponent(stKey)}/${encodeURIComponent(field)}/1`, { headers });
+      await fetch(`${base}/expire/${encodeURIComponent(stKey)}/3888000`, { headers });
     }
 
     // Which share button was used (sheet / sms / whatsapp / copy), per day.

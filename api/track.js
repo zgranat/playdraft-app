@@ -87,6 +87,13 @@ export default async function handler(req, res) {
           const k = `src:ret3:${first}`;
           await fetch(`${base}/hincrby/${encodeURIComponent(k)}/${encodeURIComponent(src3)}/1`, { headers });
           await fetch(`${base}/expire/${encodeURIComponent(k)}/3888000`, { headers });
+          // Day-2 return: back the very next day. Their first return always
+          // lands here (added === 1), so no second set is needed.
+          if (gap === 1) {
+            const k1 = `src:ret1:${first}`;
+            await fetch(`${base}/hincrby/${encodeURIComponent(k1)}/${encodeURIComponent(src3)}/1`, { headers });
+            await fetch(`${base}/expire/${encodeURIComponent(k1)}/3888000`, { headers });
+          }
         }
       }
     }

@@ -21,6 +21,8 @@
 
 import { upstash, liveDays, saveSnapshots, dashboardUrl, readFeedback, escapeHtml } from '../lib/metrics.js';
 import statsFeed from '../lib/statsFeed.js';
+import { CHANNELS, channelOf } from '../lib/channels.js';
+import { snapshotFollowers, readFollowers } from '../lib/followers.js';
 
 // The target Zack set on 2026-12-11. Every email leads with progress on it.
 const DAU_GOAL = 50;
@@ -305,6 +307,33 @@ export default async function handler(req, res) {
         : `<p style="${F}color:#888;font-size:13px;">No source data.</p>`}
       <p style="${F}color:#888;font-size:12px;margin-top:6px;">7-day visitors: ${wk.visitors} (${wk.newV} new).</p>`;
 
+    // ---- Growth channels, last 7 days (lib/channels.js) ----
+    // The same sources rolled up by channel, with 3-day return on cohorts old
+    // enough to have had their 3 days, and today's follower counts (saved
+    // here once a day for the /stats Channels section).
+    const today = etDay(0);
+    const fol = await snapshotFollowers(pipe, today).catch(() => ({}));
+    const folLog = await readFollowers(pipe).catch(() => ({}));
+    const folWeekAgo = folLog[etDay(7)] || {};
+    const chan = {};
+    const cb = (src, f, n) => { const c = channelOf(src); chan[c] = chan[c] || { new: 0, back: 0, fin: 0, n3: 0, b3: 0 }; chan[c][f] += n; };
+    Object.entries(srcNew).forEach(([s, v]) => cb(s, 'new', v));
+    Object.entries(srcRet).forEach(([s, v]) => cb(s, 'back', v));
+    Object.entries(srcFin).forEach(([k, v]) => cb(k.split('|').slice(1).join('|') || 'unknown', 'fin', v));
+    Object.entries(ret).forEach(([s, r]) => { cb(s, 'n3', r.newMature); cb(s, 'b3', r.backMature); });
+    const chanRows = CHANNELS.filter(c => chan[c.id] && (chan[c.id].new || chan[c.id].back || chan[c.id].fin));
+    const folLine = ['threads', 'instagram'].filter(k => Number.isFinite(fol[k])).map(k => {
+      const d = Number.isFinite(folWeekAgo[k]) ? fol[k] - folWeekAgo[k] : null;
+      return `${k === 'threads' ? 'Threads' : 'Instagram'} ${fol[k]} followers${d === null ? '' : ` (${d >= 0 ? '+' : ''}${d} this week)`}`;
+    }).join(' · ');
+    const channelsHtml = `
+      ${h3('Channels · last 7 days', 'Each first-touch source rolled up by channel. Back ≤3d is for first visits 4-10 days ago.')}
+      ${chanRows.length ? table(`
+        <tr><td style="${td}color:#888;">Channel</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Return visits</td><td style="${td}text-align:right;color:#888;">Finished</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td></tr>
+        ${chanRows.map(c => { const v = chan[c.id]; return `<tr><td style="${td}">${c.name}</td><td style="${num}">${v.new}</td><td style="${num}">${v.back}</td><td style="${num}">${v.fin}</td><td style="${num}">${v.n3 ? `${v.b3}/${v.n3}` : 'n/a'}</td></tr>`; }).join('')}`)
+        : `<p style="${F}color:#888;font-size:13px;">No channel data.</p>`}
+      ${folLine ? `<p style="${F}color:#888;font-size:12px;margin-top:6px;">${folLine}</p>` : ''}`;
+
     // ---- Discord bot (scripts/social/discord-post.mjs) ----
     // Its links carry utm_source=discord&utm_content=<game>.<server id>, so
     // every source key "discord/..." is a Discord arrival; the server count
@@ -405,6 +434,7 @@ export default async function handler(req, res) {
         ${loopHtml}
         ${backHtml}
         ${detailHtml}
+        ${channelsHtml}
         ${sourcesHtml}
         ${discordHtml}
       </div>`;
@@ -434,7 +464,7 @@ export default async function handler(req, res) {
       week: { visitors: wk.visitors, new: wk.newV, returning: wk.retV, games: gw, finished: wFinished, shared: wShared,
         via, fromShareNew, fromShareFin, startsit: ls },
       returns: { rate: pct(retTotal.b, retTotal.n), back: retTotal.b, of: retTotal.n, bySource: ret },
-      subscribers: Number(subCount) || 0, sources, growth,
+      subscribers: Number(subCount) || 0, sources, channels: chan, followers: fol, growth,
       feedback: { taps: fbTaps, comments: fbComments.length, yesterday: fbYesterday.length },
     });
   } catch (err) {
