@@ -229,11 +229,12 @@ async function recordClip(browser, { date, hash, play, out }) {
   const ctx = await browser.newContext({ viewport: { width: 414, height: 710 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => {
     localStorage.setItem("pd_handoff_v1", JSON.stringify({ seen: true }));
+    localStorage.setItem("pd_handoff_bonus_v1", JSON.stringify({ seen: true }));
     localStorage.setItem("pd_a2hs_v1", JSON.stringify({ dismissed: true }));
   });
   await ctx.addInitScript(PHONE_JS);
   await ctx.route(/\/api\//, r => r.fulfill({ status: 204, body: "" }));
-  for (const f of ["puzzles.json", "players.json"]) {
+  for (const f of ["puzzles.json", "players.json", "bonus.json"]) {
     await ctx.route(new RegExp(`/handoff/${f.replace(".", "\\.")}`), r =>
       r.fulfill({ status: 200, contentType: "application/json", body: fs.readFileSync(path.join(root, "public/handoff", f)) }));
   }
@@ -349,8 +350,7 @@ const teamsHO = p => new Set(p.s.map(s => s.slice(0, -2)));
 // Handoff: one or two believable fumbles (a famous player from the END
 // player's team who never played with the start player), then the real
 // route typed under a blur, touchdown, answer block blurred.
-function handoffPlay(date) {
-  const pz = puzzles[date];
+function handoffPlay(pz, { hook, end } = {}) {
   const A = byId.get(pz.a), B = byId.get(pz.b);
   const route = pz.route.map(id => byId.get(id));
   const mids = route.slice(1, -1);
@@ -358,10 +358,10 @@ function handoffPlay(date) {
     .filter(p => p.f && ![A.id, B.id, ...pz.route, ...(pz.alts || [])].includes(p.id) && [...teamsHO(p)].some(t => teamsHO(B).has(t)) && !linkedHO(A, p))
     .sort((x, y) => x.r - y.r);
   const fumbles = pool.slice(0, mids.length >= 3 ? 1 : rnd() < .5 ? 1 : 2);
-  if (!fumbles.length) throw new Error(`${date}: no fumble candidate`);
+  if (!fumbles.length) throw new Error("handoff: no fumble candidate");
   const sharedTeam = p => [...teamsHO(p)].find(t => teamsHO(B).has(t));
   return async (pg, h) => {
-    h.say(pick([
+    h.say(hook || pick([
       [`${A.n} to ${B.n}`, `in ${pz.par} links. let's see`],
       [`today's handoff:`, `${A.n} → ${B.n}`, `this can't be that hard`],
       [`connect ${A.n}`, `to ${B.n}?? 🤔`],
@@ -398,7 +398,7 @@ function handoffPlay(date) {
     const down = ["1st", "2nd", "3rd", "4th"][fumbles.length];
     h.say([`TOUCHDOWN 😤`, `${down} down tho`], { dur: 2.6 });
     await h.pause(2600, 3000);
-    return { game: "handoff", end: [pick([`can you do it on 1st down?`, `you get it in fewer? 👇`, `send this to the group chat`])] };
+    return { game: "handoff", end: end || [pick([`can you do it on 1st down?`, `you get it in fewer? 👇`, `send this to the group chat`])] };
   };
 }
 
@@ -502,7 +502,7 @@ function startSitPlay() {
 
 export async function renderDay(browser, date, game = gameFor(date), out = outFor(date, game)) {
   seed = (Number(date.replace(/-/g, "")) * 7 + game.length) % 2147483646 + 1;
-  const play = game === "handoff" ? handoffPlay(date) : game === "fourdowns" ? fourDownsPlay() : startSitPlay();
+  const play = game === "handoff" ? handoffPlay(puzzles[date]) : game === "fourdowns" ? fourDownsPlay() : startSitPlay();
   const hash = game === "handoff" ? "#/handoff" : game === "fourdowns" ? "#/four-downs" : "#/start-sit";
   const r = await recordClip(browser, { date, hash, play, out });
   // TikTok photo carousel: stills of the clip at its captions (the hook, the
@@ -523,7 +523,52 @@ export async function renderDay(browser, date, game = gameFor(date), out = outFo
   return r;
 }
 
+// Game-day clips: the bonus Handoff for each big game (public/handoff/bonus.json,
+// from scripts/social/gameday.py) played on its own page, for an extra Reel and
+// TikTok a few hours before kickoff (api/threads-post.js ?kind=gameclip).
+// Written to public/social/gameday/<game_id>.mp4.
+const GD_DIR = path.join(root, "public/social/gameday");
+const SLOT_WORD = { TNF: "tonight", SNF: "tonight", MNF: "tonight", Saturday: "saturday", Christmas: "christmas day", Sunday: "today" };
+export async function renderGame(browser, g, bonus, out = path.join(GD_DIR, `${g.id}.mp4`)) {
+  seed = (Number(g.id.replace(/\D/g, "").slice(-8)) * 13 + 7) % 2147483646 + 1;
+  const ln = n => n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "").split(" ").pop();
+  const A = byId.get(bonus.a), B = byId.get(bonus.b);
+  const when = SLOT_WORD[g.slot] || "today";
+  const hook = pick([
+    [`${g.label} ${when} 🏈`, `connect ${ln(A.n)} to ${ln(B.n)}`],
+    [`${ln(A.n)} vs ${ln(B.n)} ${when}`, `but can you connect them? 🤔`],
+    [`before ${g.label} kicks off:`, `${A.n} → ${B.n}`],
+  ]);
+  const end = [pick([`bonus game, free till kickoff`, `do it before kickoff 👇`, `connect them before the game`])];
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.parse(g.kickoff) - 5 * 3600e3));
+  const r = await recordClip(browser, { date, hash: `#/handoff?g=${g.id}`, play: handoffPlay(bonus, { hook, end }), out });
+  console.log(`play-clips: game ${g.id} ${r.secs.toFixed(1)}s ${Math.round(fs.statSync(out).size / 1024)} KB -> ${path.relative(root, out)}`);
+}
+
+async function renderGames(browser) {
+  fs.mkdirSync(GD_DIR, { recursive: true });
+  const read = f => { try { return JSON.parse(fs.readFileSync(path.join(root, f), "utf8")); } catch { return null; } };
+  const sched = read("public/social/gameday.json") || {};
+  const bonus = read("public/handoff/bonus.json") || {};
+  const now = Date.now();
+  const games = (sched.games || []).filter(g => bonus[g.id] && Date.parse(g.kickoff) > now && Date.parse(g.kickoff) - now < 4 * 86400e3);
+  const keep = new Set(games.map(g => `${g.id}.mp4`));
+  for (const f of fs.readdirSync(GD_DIR)) if (f.endsWith(".mp4") && !keep.has(f)) fs.unlinkSync(path.join(GD_DIR, f));
+  let failed = 0;
+  for (const g of games) {
+    if (!force && fs.existsSync(path.join(GD_DIR, `${g.id}.mp4`))) continue;
+    try { await renderGame(browser, g, bonus[g.id]); } catch (e) { failed++; console.warn(`play-clips: game ${g.id} failed: ${e.message}`); }
+  }
+  return failed;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  if (process.argv.includes("--games")) {
+    const browser = await chromium.launch();
+    const failed = await renderGames(browser);
+    await browser.close();
+    process.exit(failed ? 1 : 0);
+  }
   // Past days' clips are dropped so the repo holds only the next ~10 days.
   for (const dir of [HO_DIR, SO_DIR]) for (const f of fs.readdirSync(dir)) {
     if (/^\d{4}-\d{2}-\d{2}.*\.mp4$/.test(f) && f.slice(0, 10) < today) fs.unlinkSync(path.join(dir, f));
