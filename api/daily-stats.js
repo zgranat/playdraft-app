@@ -75,7 +75,7 @@ export default async function handler(req, res) {
       'a2hs_tap', 'a2hs_installed',
       'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open',
       'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd',
-      'discord_add'];
+      'discord_add', 'discord_line'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -320,10 +320,11 @@ export default async function handler(req, res) {
     Object.entries(srcNew).forEach(([k, v]) => { if (isDiscord(k)) { dc.new += v; if (serverOf(k)) dc.servers.add(serverOf(k)); } });
     Object.entries(srcRet).forEach(([k, v]) => { if (isDiscord(k)) dc.back += v; });
     Object.entries(srcFin).forEach(([k, v]) => { if (isDiscord(k.split('|').slice(1).join('|'))) dc.fin += v; });
-    const discordHtml = (discordServers || dc.new || dc.back || wk.ev.discord_add) ? `
+    const discordHtml = (discordServers || dc.new || dc.back || wk.ev.discord_add || wk.ev.discord_line) ? `
       ${h3('Discord bot · last 7 days', 'Daily post in every server that added the bot (playdraft.app/discord).')}
       ${table(`
         ${tr2('Servers with the bot', discordServers === null ? '?' : discordServers)}
+        ${tr2('Result-screen Discord line taps', wk.ev.discord_line || 0)}
         ${tr2('"Add to Discord" taps', wk.ev.discord_add || 0)}
         ${tr2('New players from Discord', dc.new, dc.servers.size ? `from ${dc.servers.size} server${dc.servers.size === 1 ? '' : 's'}` : '')}
         ${tr2('Returning players from Discord', dc.back)}

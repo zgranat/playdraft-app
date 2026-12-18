@@ -63,9 +63,19 @@ export function alsoToday(feed, today, except) {
   const names = { handoff: 'Handoff', fourdowns: 'Four Downs', startsit: 'Start/Sit' };
   return `Also free today: ${Object.entries(names).filter(([k]) => k !== except).map(([, v]) => v).join(' and ')}`;
 }
+// Thursdays (Zack, Dec 18) the extra line points fantasy leagues at the
+// Discord bot instead: TNF day, when league chats are busiest. Otherwise the
+// usual every-other-day "also free today" line.
+export const DISCORD_LINE = 'League on Discord? Get all three posted there every morning: playdraft.app/discord';
+export function extraLine(feed, today, except) {
+  if (new Date(`${today}T12:00:00Z`).getUTCDay() === 4) return DISCORD_LINE;
+  return alsoToday(feed, today, except);
+}
 // Put the line before a trailing link line (playdraft.app/x/N) or "Play free:".
 const withAlso = (text, line) => {
   if (!line) return text;
+  // Threads caps a post at 500 characters: drop the extra line rather than fail.
+  if ([...text].length + [...line].length + 2 > 500) return text;
   const m = text.match(/\n\n((?:@\S+ ?)+\n)?(playdraft\.app\/[a-z]\/\d+|Play free:|Free, no signup:)$/);
   return m ? `${text.slice(0, m.index)}\n\n${line}${text.slice(m.index)}` : `${text}\n\n${line}`;
 };
@@ -79,7 +89,7 @@ export function buildHandoff(feed, today) {
     : `Handoff #${h.n} 🔗\n\n${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Par is ${h.par}, and you get one wild card (a shared coach or college).${tags ? `\n\n${tags}` : ''}`;
   const link = `${SITE}/?utm_source=threads&utm_content=ho${h.n}#/handoff`;
   const video = h.reel ? `${SITE}/handoff/reels/${h.date}.mp4` : undefined;
-  const also = alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : '';
+  const also = extraLine(feed, today, 'handoff') ? `\n\n${extraLine(feed, today, 'handoff')}` : '';
   if (h.card) return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}${also}\n\nplaydraft.app/h/${h.n}`, image: `${SITE}/handoff/cards/${h.date}.jpg`, video, link };
   return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}${also}\n\nPlay free:`, link };
 }
@@ -103,13 +113,13 @@ export function buildPost(feed, today) {
       'Your group chat will get the first group. Nobody gets the fourth.',
     ];
     const text = `Four Downs #${n} 🏈\n\n${p.players.join(' · ')}\n\nFind the 4 hidden groups of 4. ${openers[n % openers.length]}\n\nFree, no signup:`;
-    return { game: 'fourdowns', topic: 'NFL', text: withAlso(text, alsoToday(feed, today, 'fourdowns')), link: `${SITE}/?utm_source=threads&utm_content=fd${n}#/four-downs` };
+    return { game: 'fourdowns', topic: 'NFL', text: withAlso(text, extraLine(feed, today, 'fourdowns')), link: `${SITE}/?utm_source=threads&utm_content=fd${n}#/four-downs` };
   }
   const n = ssDay + 1;
   const b = feed.startSit[ssDay % feed.startSit.length];
   const qb = b.qbs.length >= 2 ? `${b.qbs[0]} or ${b.qbs[1]} at QB?` : `${b.names[0]} or ${b.names[1]}?`;
   const text = `Start/Sit #${n} 📋\n\nIt's Week ${b.week}, ${b.season}. ${qb}\n\nYou get the real stats up to that week. Set 7 slots from 12 players and beat the House's ${b.house} points.${b.qbTeams && b.qbs.length >= 2 && tagLine(b.qbTeams) ? `\n\n${tagLine(b.qbTeams)}` : ''}\n\nPlay free:`;
-  return { game: 'startsit', topic: 'Fantasy Football', text: withAlso(text, alsoToday(feed, today, 'startsit')), link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
+  return { game: 'startsit', topic: 'Fantasy Football', text: withAlso(text, extraLine(feed, today, 'startsit')), link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
 }
 
 // Midday Instagram Reel: a screen recording of someone playing today's game

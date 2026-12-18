@@ -53,7 +53,8 @@
         try {
           if (localStorage.getItem('pd_me') === '1' || navigator.webdriver) return;
           var id = localStorage.getItem('pd_anon_id') || ('d' + Math.random().toString(36).slice(2));
-          var src = localStorage.getItem('pd_src') || 'unknown';
+          var q = new URLSearchParams(location.search);
+          var src = localStorage.getItem('pd_src') || [q.get('utm_source'), q.get('utm_content')].filter(Boolean).join('/') || 'unknown';
           var body = JSON.stringify({ type: 'discord_add', id: id, src: src });
           if (navigator.sendBeacon) navigator.sendBeacon('/api/event', new Blob([body], { type: 'application/json' }));
           else fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
