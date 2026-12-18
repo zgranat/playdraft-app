@@ -124,6 +124,25 @@ export function buildPost(feed, today) {
   return { game: 'startsit', topic: 'Fantasy Football', text: withAlso(text, extraLine(feed, today, 'startsit')), link: `${SITE}/?utm_source=threads&utm_content=ss${n}#/start-sit` };
 }
 
+// Clip captions read like a person posting, not an ad: short, lowercase, one
+// emoji at most, a few hashtags, and the wording changes day to day (picked
+// by date so a re-run gives the same text).
+const dayPick = (key, arr) => { let x = 2166136261; for (const c of String(key)) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return arr[(x >>> 7) % arr.length]; };
+const clipCta = (key, where) => where === 'ig'
+  ? dayPick(key + 'c', ['free, no app. dm us PLAY and we send the link', 'link in bio (free). or dm us PLAY', 'dm PLAY for the link, it\'s free'])
+  : dayPick(key + 'c', ['free at playdraft.app', 'playdraft.app, free, no app', 'it\'s at playdraft.app (link in bio)']);
+const CLIP_TAGS_IG = '#nfl #fantasyfootball #nfltrivia';
+const handoffClipText = (h, where, key) => {
+  const a = h.a, b = h.b;
+  const line = dayPick(key, [
+    `handoff #${h.n}: ${h.a} to ${h.b}. they never played together, so you go through teammates`,
+    `${a} to ${b} in four downs or less. harder than it looks`,
+    `today's handoff took me a few tries. ${h.a} to ${h.b}`,
+    `connect ${a} and ${b} one teammate at a time. how fast can you do it?`,
+  ]);
+  return `${line}\n\n${clipCta(key, where)}`;
+};
+
 // Midday Instagram Reel: a screen recording of someone playing today's game
 // (scripts/social/play-clips.mjs). The game follows the 10am teaser: Handoff
 // days use public/handoff/reels/<date>.mp4, Four Downs and Start/Sit days
@@ -134,51 +153,65 @@ export function buildReel(feed, today) {
   const h = (feed.handoff || []).find(x => x.date === today);
   if (!h || !h.reel) return null;
   const tags = tagLine(h.tags || []);
-  const text = `Handoff #${h.n} 🔗 ${h.jm ? 'Journeyman Sunday: ' : ''}${h.a} ➜ ? ➜ ${h.b}\n\nThey never shared a locker room. Connect them one real teammate at a time. Four downs to score.\n\n▶ Play it free, no signup: DM us PLAY for the link, or tap the link in bio\nDrop your chain in the comments 👇${tags ? `\n\n${tags}` : ''}${alsoToday(feed, today, 'handoff') ? `\n\n${alsoToday(feed, today, 'handoff')}` : ''}`;
-  return { game: 'reel', hashtags: '#nfl #nfltrivia #footballtrivia #fantasyfootball #nflfootball #sportstrivia', n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
+  const text = `${handoffClipText(h, 'ig', today)}${tags ? `\n\n${tags}` : ''}`;
+  return { game: 'reel', hashtags: CLIP_TAGS_IG, n: h.n, text, video: `${SITE}/handoff/reels/${h.date}.mp4` };
 }
 
 // Caption for a Four Downs / Start/Sit clip. `where` is 'ig' (DM PLAY / link
 // in bio) or 'tiktok' (no DM keyword there).
 export function buildGameClip(feed, today, r, where = 'ig') {
-  const cta = where === 'ig' ? '▶ Play it free, no signup: DM us PLAY for the link, or tap the link in bio' : '▶ Free, no signup: playdraft.app (link in bio)';
-  const also = alsoToday(feed, today, r.game);
+  const cta = clipCta(today, where);
   if (r.game === 'fourdowns') {
     const n = daysBetween(feed.fdLaunch, today) + 1;
-    const text = `Four Downs #${n} 🏈 16 NFL players, 4 hidden groups. One is a gimme. One is a trap.\n\n${cta}\nHow many downs did you need? 👇${also ? `\n\n${also}` : ''}`;
-    return { game: 'reel', hashtags: '#nfl #nfltrivia #footballtrivia #fantasyfootball #nflfootball #sportstrivia', n, text, video: `${SITE}${r.video}` };
+    const line = dayPick(today, [
+      `four downs #${n}. walked right into the trap group again`,
+      `16 players, 4 groups. one of them is a trap and i fell for it`,
+      `four downs #${n}. how many downs did you need?`,
+      `the last group in today's four downs is mean`,
+    ]);
+    const text = `${line}\n\n${cta}`;
+    return { game: 'reel', hashtags: CLIP_TAGS_IG, n, text, video: `${SITE}${r.video}` };
   }
   const ssDay = daysBetween(feed.ssLaunch, today);
   const b = feed.startSit[ssDay % feed.startSit.length];
   const qb = b.qbs && b.qbs.length >= 2 ? ` ${b.qbs[0]} or ${b.qbs[1]}?` : '';
-  const text = `Start/Sit #${ssDay + 1} 📋 It's Week ${b.week}, ${b.season}.${qb}\n\nSet your lineup with only what you'd have known at kickoff, then see if you beat the House.\n\n${cta}\nDrop your score 👇${also ? `\n\n${also}` : ''}`;
-  return { game: 'reel', hashtags: '#fantasyfootball #nfl #startsit #fantasyfootballadvice #nflfootball #fantasyfootballtips', n: ssDay + 1, text, video: `${SITE}${r.video}` };
+  const line = dayPick(today, [
+    `start/sit, week ${b.week} ${b.season}.${qb.toLowerCase().replace(/^ /, ' ')} you only know what you knew at kickoff`,
+    `set a week ${b.week} ${b.season} lineup and see if you beat the house. i did not`,
+    `week ${b.week}, ${b.season}.${qb} no looking it up`,
+  ]);
+  const text = `${line}\n\n${cta}`;
+  return { game: 'reel', hashtags: '#fantasyfootball #nfl #startsit', n: ssDay + 1, text, video: `${SITE}${r.video}` };
 }
 
 // Game-day clip captions: Instagram Reel (DM PLAY / link in bio) and TikTok.
 export function buildGameDayClip(g, video) {
   const ln = n => String(n).replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, '').trim().split(/\s+/).pop();
   const kick = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(g.kickoff)).replace(':00', '');
-  const head = `${g.label}, ${kick} ET 🏈 Bonus Handoff: connect ${g.qbA.n} to ${g.qbB.n} one real teammate at a time. Four downs to score.`;
+  const head = dayPick(g.id, [
+    `${g.label} is ${kick} ET. before it starts: connect ${g.qbA.n} to ${g.qbB.n}, teammates only`,
+    `${ln(g.qbA.n)} vs ${ln(g.qbB.n)} ${kick.split(' ')[0].toLowerCase()}. can you connect them through teammates?`,
+    `bonus handoff for ${g.label}: ${g.qbA.n} to ${g.qbB.n}. it's gone at kickoff (${kick} ET)`,
+  ]);
   const tags = tagLine([g.away, g.home]);
   return {
     id: g.id,
     text: head,
-    ig: { game: 'gameclip', hashtags: '#nfl #nflfootball #fantasyfootball #nfltrivia #footballtrivia #sportstrivia', text: `${head}\n\n▶ Free, no signup: DM us PLAY for the link, or tap the link in bio\nDrop your chain before kickoff 👇${tags ? `\n\n${tags}` : ''}`, video },
-    tiktok: { game: 'tiktok', what: 'video', text: `${head}\n\n▶ Free, no signup: playdraft.app (link in bio)\nDrop your chain before kickoff 👇\n\n#nfl #football #fantasyfootball #${String(g.away).toLowerCase()} #${String(g.home).toLowerCase()}`, video },
+    ig: { game: 'gameclip', hashtags: CLIP_TAGS_IG, text: `${head}\n\n${clipCta(g.id, 'ig')}${tags ? `\n\n${tags}` : ''}`, video },
+    tiktok: { game: 'tiktok', what: 'video', text: `${head}\n\n${clipCta(g.id, 'tiktok')}\n\n#nfl #fantasyfootball #${String(g.away).toLowerCase()} #${String(g.home).toLowerCase()}`, video },
   };
 }
 
 // TikTok (posted through Zernio, see postTikTok): ?kind=tiktok posts today's
 // clip, ?kind=tiktok&what=carousel today's photo carousel (stills of the clip).
 export function buildTikTok(feed, today, what) {
-  const hashtags = '#nfl #football #fantasyfootball #nfltrivia #puzzle';
+  const hashtags = '#nfl #fantasyfootball #nfltrivia';
   let base = null;
   const r = (feed.reels || []).find(x => x.date === today);
   if (r) base = buildGameClip(feed, today, r, 'tiktok');
   else {
     const h = (feed.handoff || []).find(x => x.date === today);
-    if (h && h.reel) base = { n: h.n, video: `${SITE}/handoff/reels/${h.date}.mp4`, text: `Handoff #${h.n} 🔗 ${h.a} ➜ ? ➜ ${h.b}\n\nConnect them one real teammate at a time. Four downs to score.\n\n▶ Free, no signup: playdraft.app (link in bio)\nDrop your chain 👇` };
+    if (h && h.reel) base = { n: h.n, video: `${SITE}/handoff/reels/${h.date}.mp4`, text: handoffClipText(h, 'tiktok', today) };
   }
   if (!base) return null;
   const text = `${base.text}\n\n${hashtags}`;
