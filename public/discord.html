@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Add PlayDraft to your Discord</title>
+<meta name="description" content="Get PlayDraft's three free daily NFL puzzles posted in your fantasy league's Discord every morning.">
+<meta property="og:title" content="Add PlayDraft to your Discord">
+<meta property="og:description" content="Four Downs, Start/Sit and Handoff, posted in your league's Discord every morning. Free.">
+<meta property="og:image" content="https://www.playdraft.app/og.png">
+<link rel="icon" href="/favicon-32.png">
+<style>
+  body { margin: 0; background: #0f1923; color: #f4f1ea; font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+    display: flex; justify-content: center; padding: 48px 20px; }
+  main { max-width: 440px; width: 100%; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 0 0 10px; }
+  p { color: #c9ccd1; margin: 0 0 14px; }
+  ul { padding-left: 20px; color: #c9ccd1; margin: 0 0 22px; }
+  li { margin-bottom: 6px; }
+  b { color: #f4f1ea; }
+  .btn { display: block; text-align: center; background: #5865F2; color: #fff; text-decoration: none; font-weight: 700;
+    padding: 14px 18px; border-radius: 10px; font-size: 17px; border: 0; width: 100%; cursor: pointer; }
+  .btn[aria-disabled="true"] { background: #3a4150; cursor: default; }
+  .small { font-size: 13px; color: #8b929c; margin-top: 18px; }
+  a.home { color: #7fd3db; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Put PlayDraft in your league's Discord</h1>
+  <p>Every morning the PlayDraft bot posts the day's three free NFL games in your server, so the whole league plays the same puzzles and argues about it.</p>
+  <ul>
+    <li><b>Four Downs</b>: 16 players, 4 hidden groups.</li>
+    <li><b>Start/Sit</b>: a real week from the past. Set your lineup and beat the House.</li>
+    <li><b>Handoff</b>: link two players one real teammate at a time.</li>
+  </ul>
+  <a id="add" class="btn" href="#" aria-disabled="true">Loading…</a>
+  <p class="small">It posts once a day, in a channel with "playdraft" in its name if you make one, otherwise in your server's welcome channel. It only needs permission to send messages. Remove it any time from Server Settings → Integrations.</p>
+  <p class="small"><a class="home" href="/?utm_source=discord&utm_content=install-page#/">Play today's games →</a></p>
+</main>
+<script>
+  // The bot's id is written by the Discord Action (scripts/social/discord-post.mjs)
+  // the first time it runs with a token, so this page works with no other setup.
+  // 84992 = View Channels + Send Messages + Embed Links + Read Message History.
+  (function () {
+    var btn = document.getElementById('add');
+    fetch('/social/discord.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {
+      if (!s || !/^\d{15,}$/.test(s.appId || '')) throw new Error('no app');
+      btn.href = 'https://discord.com/oauth2/authorize?client_id=' + s.appId + '&scope=bot&permissions=84992';
+      btn.textContent = 'Add to Discord';
+      btn.removeAttribute('aria-disabled');
+      btn.addEventListener('click', function () {
+        try {
+          if (localStorage.getItem('pd_me') === '1' || navigator.webdriver) return;
+          var id = localStorage.getItem('pd_anon_id') || ('d' + Math.random().toString(36).slice(2));
+          var src = localStorage.getItem('pd_src') || 'unknown';
+          var body = JSON.stringify({ type: 'discord_add', id: id, src: src });
+          if (navigator.sendBeacon) navigator.sendBeacon('/api/event', new Blob([body], { type: 'application/json' }));
+          else fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
+        } catch (e) {}
+      });
+    }).catch(function () {
+      btn.textContent = 'Coming soon';
+    });
+  })();
+</script>
+</body>
+</html>

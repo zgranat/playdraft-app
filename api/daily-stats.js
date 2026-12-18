@@ -74,7 +74,8 @@ export default async function handler(req, res) {
       'bonus_win', 'bonus_loss', 'bonus_share',
       'a2hs_tap', 'a2hs_installed',
       'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open',
-      'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd'];
+      'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd',
+      'discord_add'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -304,6 +305,30 @@ export default async function handler(req, res) {
         : `<p style="${F}color:#888;font-size:13px;">No source data.</p>`}
       <p style="${F}color:#888;font-size:12px;margin-top:6px;">7-day visitors: ${wk.visitors} (${wk.newV} new).</p>`;
 
+    // ---- Discord bot (scripts/social/discord-post.mjs) ----
+    // Its links carry utm_source=discord&utm_content=<game>.<server id>, so
+    // every source key "discord/..." is a Discord arrival; the server count
+    // comes from public/social/discord.json, which the Action keeps current.
+    let discordServers = null;
+    try {
+      const r = await fetch('https://www.playdraft.app/social/discord.json', { cache: 'no-store' });
+      if (r.ok) discordServers = Number((await r.json()).servers) || 0;
+    } catch {}
+    const dc = { new: 0, back: 0, fin: 0, servers: new Set() };
+    const isDiscord = k => k === 'discord' || k.startsWith('discord/');
+    const serverOf = k => (k.split('/')[1] || '').split('.')[1] || '';
+    Object.entries(srcNew).forEach(([k, v]) => { if (isDiscord(k)) { dc.new += v; if (serverOf(k)) dc.servers.add(serverOf(k)); } });
+    Object.entries(srcRet).forEach(([k, v]) => { if (isDiscord(k)) dc.back += v; });
+    Object.entries(srcFin).forEach(([k, v]) => { if (isDiscord(k.split('|').slice(1).join('|'))) dc.fin += v; });
+    const discordHtml = (discordServers || dc.new || dc.back || wk.ev.discord_add) ? `
+      ${h3('Discord bot · last 7 days', 'Daily post in every server that added the bot (playdraft.app/discord).')}
+      ${table(`
+        ${tr2('Servers with the bot', discordServers === null ? '?' : discordServers)}
+        ${tr2('"Add to Discord" taps', wk.ev.discord_add || 0)}
+        ${tr2('New players from Discord', dc.new, dc.servers.size ? `from ${dc.servers.size} server${dc.servers.size === 1 ? '' : 's'}` : '')}
+        ${tr2('Returning players from Discord', dc.back)}
+        ${tr2('Games finished by Discord players', dc.fin)}`)}` : '';
+
     const GAME_NAME = { fourdowns: 'Four Downs', startsit: 'Start/Sit', handoff: 'Handoff', home: 'Home' };
     const RATE_NAME = { up: 'Loved it', meh: "It's OK", down: 'Not for me', none: '' };
     const fbHtml = `
@@ -380,6 +405,7 @@ export default async function handler(req, res) {
         ${backHtml}
         ${detailHtml}
         ${sourcesHtml}
+        ${discordHtml}
       </div>`;
 
     const subject = (growth.length ? '🚀 GROWTH · ' : '') + (weeklySubject || `PlayDraft ${yesterday}: DAU ${dauY}/${DAU_GOAL} (7d ${dau7}) · ${y.visitors} visitors · ${yFinished} game${yFinished === 1 ? '' : 's'} finished · ${yShared} shared`);
