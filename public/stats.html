@@ -91,6 +91,8 @@ form button{font:600 16px 'Libre Franklin',sans-serif;min-height:44px;padding:0 
     <h2>Which channels are working</h2>
     <p class="note" id="chNote">Every visitor is credited to the channel they first arrived from (utm_source, else the referring site), for good.</p>
     <div class="scroll"><table class="ch" id="chTable"></table></div>
+    <h3 style="margin:18px 0 6px;font-size:17px">Social accounts</h3>
+    <div class="scroll"><table class="ch" id="socTable"></table></div>
     <p class="note" style="margin-top:8px">New: first-time visitors. Return visits: later visits by people who first came from it (one a day). Starts / finished: games, one per player per game per day. Next day / within 3 days: share of new visitors who came back, counted only for days old enough to know. <b>Working</b>: 5+ new and either 15%+ came back or as many games finished as new visitors. <b>Some pull</b>: visitors who finished a game or came back. Game starts and next-day return are tracked from Dec 19, 2026.</p>
 
     <h2>Each game, day by day</h2>
@@ -358,16 +360,16 @@ function drawChannels(days) {
     if (d.d <= ok3) { x.back3 += v.back3; x.n3 += v.new; }
   }));
   const tracked = days.some(d => d.d >= from);
-  // Followers (Threads, Instagram): latest saved count and the change since the range began.
-  const fol = data.followers || {}, fdays = Object.keys(fol).sort();
-  const first = days.length ? days[0].d : '';
+  // Social accounts (lib/social.js): data.social[<day>][threads|instagram|tiktok].
+  const soc = data.social || {}, sdays = Object.keys(soc).sort();
+  const first = days.length ? days[0].d : '', lastD = days.length ? days[days.length - 1].d : '';
+  const SOCIAL_IDS = ['threads', 'instagram', 'tiktok'];
   const folCell = id => {
-    const k = id === 'threads' ? 'threads' : id === 'instagram' ? 'instagram' : null;
     if (id === 'discord') return discordServers === null ? '' : `${discordServers} server${discordServers === 1 ? '' : 's'}`;
-    if (!k) return '';
-    const have = fdays.filter(d => Number.isFinite((fol[d] || {})[k]));
+    if (!SOCIAL_IDS.includes(id)) return '';
+    const have = sdays.filter(d => Number.isFinite(((soc[d] || {})[id] || {}).followers));
     if (!have.length) return '–';
-    const now = fol[have[have.length - 1]][k], startD = have.find(d => d >= first) || have[0], was = fol[startD][k];
+    const now = soc[have[have.length - 1]][id].followers, startD = have.find(d => d >= first) || have[0], was = soc[startD][id].followers;
     return `${now}${have.length > 1 && startD !== have[have.length - 1] ? ` <span class="${now >= was ? 'up' : 'down'}">${now >= was ? '+' : ''}${now - was}</span>` : ''}`;
   };
   const rows = list.filter(c => t[c.id] && (t[c.id].new || t[c.id].ret || t[c.id].fin))
@@ -386,6 +388,16 @@ function drawChannels(days) {
   $('#chTable').innerHTML = `<thead><tr><th>Channel</th><th>New</th><th>Return visits</th><th>Starts</th><th>Finished</th><th>Back next day</th><th>Back within 3 days</th><th>Followers / servers</th><th></th></tr></thead><tbody>` +
     rows.map(c => { const x = t[c.id]; return `<tr><td>${esc(c.name)}</td><td><span class="bar" style="width:${Math.round(x.new / top * 60)}px"></span>${x.new}</td><td>${x.ret}</td><td>${tracked ? x.starts : '–'}</td><td>${x.fin}</td><td>${tracked ? rate(x.back1, x.n1) : '–'}</td><td>${rate(x.back3, x.n3)}</td><td>${folCell(c.id)}</td><td>${verdict(c.id, x)}</td></tr>`; }).join('') +
     (quiet.length ? `<tr><td colspan="9" style="text-align:left;color:var(--dim)">No visitors in this range: ${quiet.map(c => esc(c.name) + (folCell(c.id) && folCell(c.id) !== '–' ? ` (${folCell(c.id).replace(/<[^>]+>/g, '')} followers)` : '')).join(', ')}</td></tr>` : '') + '</tbody>';
+  // Views and engagement per account over the range, and how many views it
+  // takes to bring one new visitor.
+  const sumSoc = (id, f) => sdays.filter(d => d >= first && d <= lastD).reduce((a, d) => a + ((((soc[d] || {})[id] || {})[f]) || 0), 0);
+  const anySoc = SOCIAL_IDS.filter(id => sdays.some(d => (soc[d] || {})[id]));
+  $('#socTable').innerHTML = anySoc.length ? `<thead><tr><th>Account</th><th>Followers</th><th>Post views</th><th>Likes</th><th>Replies / comments</th><th>Reposts / shares</th><th>New visitors</th><th>Views per new visitor</th></tr></thead><tbody>` +
+    anySoc.map(id => {
+      const v = sumSoc(id, 'views'), nv = (t[id] || {}).new || 0;
+      return `<tr><td>${esc((list.find(c => c.id === id) || { name: id }).name)}</td><td>${folCell(id)}</td><td>${v}</td><td>${sumSoc(id, 'likes')}</td><td>${sumSoc(id, 'replies') + sumSoc(id, 'comments')}</td><td>${sumSoc(id, 'reposts') + sumSoc(id, 'quotes') + sumSoc(id, 'shares')}</td><td>${nv}</td><td>${nv && v ? Math.round(v / nv) : '–'}</td></tr>`;
+    }).join('') + '</tbody>'
+    : '<tbody><tr><td style="text-align:left;color:var(--dim)">Social numbers start with the first daily stats run after this ships (followers, views and engagement for Threads, Instagram and TikTok, read each morning for the day before).</td></tr></tbody>';
   $('#chNote').textContent = `${days.length} days, ${days.length ? fmtDay(days[0].d) : ''} to ${days.length ? fmtDay(days[days.length - 1].d) : ''}. Every visitor is credited to the channel they first arrived from (utm_source, else the referring site), for good.`;
 }
 function isoAgo(n) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(Date.now() - n * 86400000)); }

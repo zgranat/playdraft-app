@@ -22,7 +22,7 @@
 import { upstash, liveDays, saveSnapshots, dashboardUrl, readFeedback, escapeHtml } from '../lib/metrics.js';
 import statsFeed from '../lib/statsFeed.js';
 import { CHANNELS, channelOf } from '../lib/channels.js';
-import { snapshotFollowers, readFollowers } from '../lib/followers.js';
+import { snapshotSocial, readSocial } from '../lib/social.js';
 
 // The target Zack set on 2026-12-11. Every email leads with progress on it.
 const DAU_GOAL = 50;
@@ -311,10 +311,8 @@ export default async function handler(req, res) {
     // The same sources rolled up by channel, with 3-day return on cohorts old
     // enough to have had their 3 days, and today's follower counts (saved
     // here once a day for the /stats Channels section).
-    const today = etDay(0);
-    const fol = await snapshotFollowers(pipe, today).catch(() => ({}));
-    const folLog = await readFollowers(pipe).catch(() => ({}));
-    const folWeekAgo = folLog[etDay(7)] || {};
+    const social = await snapshotSocial(pipe, yesterday).catch(() => ({ errors: {} }));
+    const socialLog = await readSocial(pipe).catch(() => ({}));
     const chan = {};
     const cb = (src, f, n) => { const c = channelOf(src); chan[c] = chan[c] || { new: 0, back: 0, fin: 0, n3: 0, b3: 0 }; chan[c][f] += n; };
     Object.entries(srcNew).forEach(([s, v]) => cb(s, 'new', v));
@@ -322,17 +320,29 @@ export default async function handler(req, res) {
     Object.entries(srcFin).forEach(([k, v]) => cb(k.split('|').slice(1).join('|') || 'unknown', 'fin', v));
     Object.entries(ret).forEach(([s, r]) => { cb(s, 'n3', r.newMature); cb(s, 'b3', r.backMature); });
     const chanRows = CHANNELS.filter(c => chan[c.id] && (chan[c.id].new || chan[c.id].back || chan[c.id].fin));
-    const folLine = ['threads', 'instagram'].filter(k => Number.isFinite(fol[k])).map(k => {
-      const d = Number.isFinite(folWeekAgo[k]) ? fol[k] - folWeekAgo[k] : null;
-      return `${k === 'threads' ? 'Threads' : 'Instagram'} ${fol[k]} followers${d === null ? '' : ` (${d >= 0 ? '+' : ''}${d} this week)`}`;
-    }).join(' · ');
+    // Social accounts: followers now (and the change over 7 days), views and
+    // engagement yesterday and over the last 7 days.
+    const SOC = [['threads', 'Threads'], ['instagram', 'Instagram'], ['tiktok', 'TikTok']];
+    const socWeek = (k, f) => week.reduce((a, d) => a + (((socialLog[d] || {})[k] || {})[f] || 0), 0);
+    const socRows = SOC.filter(([k]) => social[k] || week.some(d => (socialLog[d] || {})[k])).map(([k, name]) => {
+      const y1 = social[k] || {}, ago = (socialLog[etDay(8)] || {})[k] || {};
+      const fl = Number.isFinite(y1.followers) ? `${y1.followers}${Number.isFinite(ago.followers) ? ` (${y1.followers - ago.followers >= 0 ? '+' : ''}${y1.followers - ago.followers})` : ''}` : '?';
+      const eng = x => (x.likes || 0) + (x.replies || 0) + (x.comments || 0) + (x.reposts || 0) + (x.quotes || 0) + (x.shares || 0) + (x.saves || 0);
+      const engW = ['likes', 'replies', 'comments', 'reposts', 'quotes', 'shares', 'saves'].reduce((a, f) => a + socWeek(k, f), 0);
+      return `<tr><td style="${td}">${name}</td><td style="${num}">${fl}</td><td style="${num}">${Number.isFinite(y1.views) ? y1.views : '?'}</td><td style="${num}">${socWeek(k, 'views')}</td><td style="${num}">${y1.views !== undefined || y1.likes !== undefined ? eng(y1) : '?'}</td><td style="${num}">${engW}</td></tr>`;
+    });
+    const folLine = socRows.length ? table(`
+        <tr><td style="${td}color:#888;">Account</td><td style="${td}text-align:right;color:#888;">Followers (7d)</td><td style="${td}text-align:right;color:#888;">Views yday</td><td style="${td}text-align:right;color:#888;">Views 7d</td><td style="${td}text-align:right;color:#888;">Engagement yday</td><td style="${td}text-align:right;color:#888;">Eng. 7d</td></tr>
+        ${socRows.join('')}`) : '';
+    const socErr = Object.entries(social.errors || {}).map(([k, v]) => `${k}: ${escapeHtml(v)}`).join(' · ');
     const channelsHtml = `
       ${h3('Channels · last 7 days', 'Each first-touch source rolled up by channel. Back ≤3d is for first visits 4-10 days ago.')}
       ${chanRows.length ? table(`
         <tr><td style="${td}color:#888;">Channel</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Return visits</td><td style="${td}text-align:right;color:#888;">Finished</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td></tr>
         ${chanRows.map(c => { const v = chan[c.id]; return `<tr><td style="${td}">${c.name}</td><td style="${num}">${v.new}</td><td style="${num}">${v.back}</td><td style="${num}">${v.fin}</td><td style="${num}">${v.n3 ? `${v.b3}/${v.n3}` : 'n/a'}</td></tr>`; }).join('')}`)
         : `<p style="${F}color:#888;font-size:13px;">No channel data.</p>`}
-      ${folLine ? `<p style="${F}color:#888;font-size:12px;margin-top:6px;">${folLine}</p>` : ''}`;
+      ${folLine ? `<p style="${F}color:#555;font-size:13px;margin:10px 0 4px;">Social accounts · engagement = likes, replies/comments, reposts, quotes, shares, saves</p>${folLine}` : ''}
+      ${socErr ? `<p style="${F}color:#888;font-size:11px;margin-top:4px;">Not read: ${socErr}</p>` : ''}`;
 
     // ---- Discord bot (scripts/social/discord-post.mjs) ----
     // Its links carry utm_source=discord&utm_content=<game>.<server id>, so
@@ -464,7 +474,7 @@ export default async function handler(req, res) {
       week: { visitors: wk.visitors, new: wk.newV, returning: wk.retV, games: gw, finished: wFinished, shared: wShared,
         via, fromShareNew, fromShareFin, startsit: ls },
       returns: { rate: pct(retTotal.b, retTotal.n), back: retTotal.b, of: retTotal.n, bySource: ret },
-      subscribers: Number(subCount) || 0, sources, channels: chan, followers: fol, growth,
+      subscribers: Number(subCount) || 0, sources, channels: chan, social, growth,
       feedback: { taps: fbTaps, comments: fbComments.length, yesterday: fbYesterday.length },
     });
   } catch (err) {
