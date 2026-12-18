@@ -105,6 +105,10 @@ form button{font:600 16px 'Libre Franklin',sans-serif;min-height:44px;padding:0 
     <p class="note">Players per day (from Dec 17, 2026). Streak: finished a game while on a 2+ day PlayDraft streak. Calendar: added the daily reminder / arrived from it. Day cards: shared all of a day's games at once. From shares: visits that came through a shared result link.</p>
     <div class="scroll"><table id="loopTable"></table></div>
 
+    <h2>Game to game</h2>
+    <p class="note">People who finished one game and tapped straight into another (from Dec 18, 2026), added up over the chosen range.</p>
+    <div class="scroll"><table id="goTable"></table></div>
+
     <h2>What players told us</h2>
     <p class="note" id="fbNote">From the feedback box on every result screen and the home page.</p>
     <div id="feedback"></div>
@@ -302,6 +306,15 @@ function render() {
   const L = (d, k) => (d.loops || {})[k] || 0;
   $('#loopTable').innerHTML = `<thead><tr><th>Day</th><th>Players</th><th>On a streak</th><th>Calendar added / opened</th><th>Day cards shared</th><th>Visits from shares</th></tr></thead><tbody>` +
     days.slice(-14).reverse().map(d => `<tr><td>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</td><td>${d.dau}</td><td>${L(d, 'streak_on')}</td><td>${L(d, 'cal_add')} / ${L(d, 'cal_open')}</td><td>${L(d, 'day_share')}</td><td>${L(d, 'share_open')}</td></tr>`).join('') + '</tbody>';
+
+  const GO = [['fd', 'Four Downs'], ['ss', 'Start/Sit'], ['ho', 'Handoff']];
+  $('#goTable').innerHTML = `<thead><tr><th>Finished</th>${GO.map(([, n]) => `<th>To ${n}</th>`).join('')}<th>Went on</th></tr></thead><tbody>` +
+    GO.map(([a, n]) => {
+      const c = GO.map(([b]) => (a === b ? null : sum(days, d => L(d, `go_${a}_${b}`))));
+      const fin = sum(days, d => d.games[a].finished);
+      const went = c.reduce((x, v) => x + (v || 0), 0);
+      return `<tr><td>${n}</td>${c.map(v => `<td>${v == null ? '–' : v}</td>`).join('')}<td>${went} of ${fin} finishers</td></tr>`;
+    }).join('') + '</tbody>';
 
   // feedback: taps in range, then every written comment (newest first)
   const FBG = { fourdowns: 'Four Downs', startsit: 'Start/Sit', handoff: 'Handoff', home: 'Home page' };

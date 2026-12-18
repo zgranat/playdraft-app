@@ -1,4 +1,4 @@
-import NextUp from "./NextUp";
+import NextUp, { UpNext } from "./NextUp";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { LINEUP_BANK } from "./lineupBank";
 import { getLineupNumber, loadLineupStats, saveLineupStats, lineupRecord } from "./lineupMeta";
@@ -523,6 +523,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
               <button onClick={() => share(r, "copy")} style={smallBtn}>{copied ? "Copied" : "Copy"}</button>
             </div>
           </div>
+          <UpNext current="startsit" dark={dark} style={{ marginTop: 12 }} />
         </div>
       )}
       {done && <ComeBack C={C} nextWeek={nextWeek} streak={playStreak(stats)} />}
