@@ -1755,10 +1755,10 @@ const PUZZLES = [
   },
   {
     id: 175, title: "ROUND 175",
-    players: ["PEYTON MANNING", "VON MILLER", "JOHN ELWAY", "TERRELL DAVIS", "KEENAN ALLEN", "LADD McCONKEY", "VINCENT JACKSON", "LANCE ALWORTH", "JAKE DELHOMME", "STEVE SMITH SR.", "LUKE KUECHLY", "GREG OLSEN", "KENYAN DRAKE", "RYAN TANNEHILL", "ROB GRONKOWSKI", "TOM BRADY"],
+    players: ["PEYTON MANNING", "VON MILLER", "EMMANUEL SANDERS", "TERRELL DAVIS", "KEENAN ALLEN", "LADD McCONKEY", "VINCENT JACKSON", "MIKE WILLIAMS", "JAKE DELHOMME", "STEVE SMITH SR.", "LUKE KUECHLY", "GREG OLSEN", "KENYAN DRAKE", "RYAN TANNEHILL", "ROB GRONKOWSKI", "TOM BRADY"],
     groups: [
-      { id:"A", players:["PEYTON MANNING", "VON MILLER", "JOHN ELWAY", "TERRELL DAVIS"], label:"WON A SUPER BOWL WITH THE DENVER BRONCOS", color:"#B8860B", difficulty:1 },
-      { id:"B", players:["KEENAN ALLEN", "LADD McCONKEY", "VINCENT JACKSON", "LANCE ALWORTH"], label:"PLAYED WIDE RECEIVER FOR THE CHARGERS", color:"#2E6B3E", difficulty:2 },
+      { id:"A", players:["PEYTON MANNING", "VON MILLER", "EMMANUEL SANDERS", "TERRELL DAVIS"], label:"WON A SUPER BOWL WITH THE DENVER BRONCOS", color:"#B8860B", difficulty:1 },
+      { id:"B", players:["KEENAN ALLEN", "LADD McCONKEY", "VINCENT JACKSON", "MIKE WILLIAMS"], label:"PLAYED WIDE RECEIVER FOR THE CHARGERS", color:"#2E6B3E", difficulty:2 },
       { id:"C", players:["JAKE DELHOMME", "STEVE SMITH SR.", "LUKE KUECHLY", "GREG OLSEN"], label:"PLAYED IN A SUPER BOWL FOR THE PANTHERS", color:"#1B4F8A", difficulty:3 },
       { id:"D", players:["KENYAN DRAKE", "RYAN TANNEHILL", "ROB GRONKOWSKI", "TOM BRADY"], label:"PLAYED IN THE 2018 \"MIAMI MIRACLE\" GAME", color:"#8B1A2A", difficulty:4 }
     ]
@@ -1880,6 +1880,33 @@ const captureSource = () => {
     localStorage.setItem('pd_src', content ? `${src}/${content}` : src);
   } catch {}
 };
+
+// Arrival attribution runs once, when this module loads, before React renders
+// anything. It used to run in App's mount effect, but React runs child effects
+// first: a brand-new visitor who landed straight on Four Downs (/fd, a shared
+// result, #/four-downs) sent the Game's "start" event before App had created
+// their anonymous id or read utm_source, so it went out as id "unknown" with
+// source "unknown", and every such visitor collapsed into one "unknown" member
+// of that day's start set. Reading the URL and creating the id here, before
+// any component mounts, can't lose that race, and no screen can clean the URL
+// (Start/Sit drops its challenge params) before attribution has read it.
+const ensureAnonId = () => {
+  try {
+    let id = localStorage.getItem('pd_anon_id');
+    if (!id) {
+      id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem('pd_anon_id', id);
+    }
+    return id;
+  } catch { return 'unknown'; }
+};
+const ARRIVAL = (() => {
+  try {
+    ensureAnonId();
+    captureSource();
+    return new URLSearchParams(window.location.search).get('utm_source') || '';
+  } catch { return ''; }
+})();
 
 // A stored streak is only still alive if the last daily was today or yesterday.
 // Without this, the UI keeps advertising a streak a missed day already broke.
@@ -2004,11 +2031,18 @@ const getReleasedPuzzles = () => {
 };
 const hasPracticeArchive = () => getReleasedPuzzles().length > 0;
 
+// Archive rounds built mostly from pre-1990 players (4+ of the 16 tiles), which
+// wall off new players. Practice skips them; the dailies already shipped.
+// Regenerate with: node scripts/fourdowns-difficulty.js --practice-skip
+const PRACTICE_SKIP = new Set([8,14,20,35,65,66,89,109,117,124,126,131,150,152,154,155,156,158,159,160,162,163,164,165,166,167]);
+
 // Pick a random practice puzzle from the archive, avoiding recently played.
 // Returns null on launch day, when there is no archive yet.
 const getRandomPracticePuzzle = (recentlyPlayed = []) => {
-  const released = getReleasedPuzzles();
-  if (!released.length) return null;
+  const all = getReleasedPuzzles();
+  if (!all.length) return null;
+  const playable = all.filter(p => !PRACTICE_SKIP.has(p.id));
+  const released = playable.length ? playable : all;
   const fresh = released.filter(p => !recentlyPlayed.includes(p.id));
   const pool = fresh.length ? fresh : released;
   return pool[Math.floor(Math.random() * pool.length)];
@@ -3042,16 +3076,12 @@ export default function App() {
 
   useEffect(() => {
     try {
-      let anonId = localStorage.getItem('pd_anon_id');
-      if (!anonId) {
-        anonId = Math.random().toString(36).slice(2) + Date.now().toString(36);
-        localStorage.setItem('pd_anon_id', anonId);
-      }
-      captureSource();
+      const anonId = ensureAnonId();
       // Return and share loops, counted on every arrival (not just the first,
       // which is all pd_src remembers): a calendar reminder tapped
       // (playdraft.app/cal) or a friend's shared result (/fd, /ho, /day, /c/).
-      const via = new URLSearchParams(window.location.search).get('utm_source');
+      // ARRIVAL was read from the URL before any screen could clean it.
+      const via = ARRIVAL;
       if (via === 'calendar') trackEvent('cal_open');
       if (via === 'share') trackEvent('share_open');
       if (localStorage.getItem('pd_me') === '1') return;   // owner's own visits never count

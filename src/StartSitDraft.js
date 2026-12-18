@@ -49,8 +49,15 @@ const readChallenge = () => {
     return { n: c, score: Number.isFinite(s) ? s / 10 : null, hits: Number.isInteger(h) ? h : null };
   } catch { return null; }
 };
+// Drops only the challenge params, so a reload doesn't replay the challenge.
+// utm_* tags stay: App.js reads them for attribution (and used to lose them here).
 const clearChallengeFromUrl = () => {
-  try { window.history.replaceState(null, "", window.location.pathname + window.location.hash); } catch {}
+  try {
+    const q = new URLSearchParams(window.location.search);
+    ["c", "s", "h"].forEach(k => q.delete(k));
+    const rest = q.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+  } catch {}
 };
 
 /* Six head-to-heads from the week's 12-man roster: pair players at each

@@ -2,7 +2,8 @@
 // whether the site keeps running without anyone touching it:
 //   1. Does the daily bank still have fresh rounds ahead?
 //   2. Do Start/Sit and Handoff still have fresh content ahead?
-// It also runs the structural checks on every round after the pre-existing R1-R29.
+// It also runs the structural checks on every round after the pre-existing R1-R29,
+// and the Four Downs difficulty rules (scripts/fourdowns-difficulty.js) from R170.
 //
 // Usage: node scripts/content-health.js [--date YYYY-MM-DD] [--min-days N] [--structure-only]
 // Exit code 0 = healthy, 1 = something needs a human or the weekly agent.
@@ -84,6 +85,13 @@ for (let i = 29; i < PUZZLES.length; i++) {
   const rep = PUZZLES[i].players.filter(x => PUZZLES[i - 1].players.includes(x));
   if (rep.length) problems.push(`R${PUZZLES[i - 1].id} -> R${PUZZLES[i].id} repeat a player on consecutive days: ${rep.join(", ")}.`);
 }
+
+// 2b. Four Downs difficulty (scripts/fourdowns-difficulty.js): well-known
+// players in yellow and green, old-era players and stock templates capped by
+// weekday (Monday easiest, weekend hardest). Every round from R170 on must
+// pass, so the weekly puzzle agent can't ship another wall of 1970s rosters.
+const fd = require("./fourdowns-difficulty.js");
+PUZZLES.filter(p => p.id >= fd.ENFORCE_FROM).forEach(p => fd.check(p).forEach(x => problems.push(`Four Downs difficulty: ${x}`)));
 
 // 3. Handoff (off-season connections game). Puzzles are dated and live in
 // public/handoff/; the handoff-puzzles workflow refills them weekly. Every
