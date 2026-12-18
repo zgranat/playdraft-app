@@ -139,6 +139,29 @@ function CalendarLine({ muted, fg, line }) {
   );
 }
 
+/* ------------------------------------------------------------------ *
+ * "Play with your league": one quiet line pointing at the Discord bot
+ * (playdraft.app/discord, public/discord.html), which posts the three
+ * dailies in a league's server every morning. discord_line counts taps
+ * here; the install page counts "Add to Discord" taps (discord_add).
+ * Dismissed or tapped once, it stays hidden on this device.
+ * ------------------------------------------------------------------ */
+const discordHidden = () => { try { return !!localStorage.getItem("pd_discord"); } catch { return true; } };
+
+function DiscordLine({ muted, line }) {
+  const [off, setOff] = useState(discordHidden);
+  if (off) return null;
+  const hide = (v) => { try { localStorage.setItem("pd_discord", v); } catch {} setOff(true); };
+  const btn = { background: "none", border: "none", padding: 0, cursor: "pointer", color: muted, fontSize: 13 };
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${line}`, fontSize: 13, color: muted }}>
+      <a href="/discord?utm_source=app&utm_content=result" target="_blank" rel="noopener" onClick={() => { track("discord_line"); hide("tap"); }}
+        style={{ color: muted, textDecoration: "underline" }}>Add PlayDraft to your league's Discord</a>
+      <button onClick={() => hide("x")} aria-label="Dismiss" style={{ ...btn, fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
+    </div>
+  );
+}
+
 /* Tomorrow's Handoff pair, from public/daily/handoff-pairs.json (written by
    scripts/build-seo.mjs). The two names are the puzzle's prompt, not its
    answer, and an open question overnight is a reason to come back. */
@@ -250,6 +273,7 @@ export default function NextUp({ current, dark }) {
       )}
       <CalendarLine muted={muted} fg={fg} line={line} />
       <HomeScreenLine muted={muted} line={line} />
+      <DiscordLine muted={muted} line={line} />
       <FeedbackBox game={current} dark={dark} fg={fg} muted={muted} line={line} />
     </div>
   );
