@@ -96,7 +96,7 @@
   },
   "redirects": [
     {
-      "source": "/t/:id",
+      "source": "/t/:id([a-z][a-z-]*)",
       "destination": "/?utm_source=reddit&utm_content=team-:id#/handoff?g=:id",
       "permanent": false
     },
