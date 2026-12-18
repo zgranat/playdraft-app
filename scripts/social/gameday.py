@@ -109,6 +109,10 @@ def main():
     keep.sort(key=lambda x: x["kickoff"])
 
     bonus = {x["id"]: {**x["bonus"], "label": f"{x['label']} · {x['slot']}", "kickoff": x["kickoff"]} for x in keep}
+    # Team Handoffs (scripts/social/team_bonus.py) ride along so their links stay live.
+    teams = ROOT / "public/handoff/teams.json"
+    if teams.exists():
+        bonus.update(json.loads(teams.read_text()))
     out = [{k: v for k, v in x.items() if k not in ("bonus", "fame")} | {"par": x["bonus"]["par"]} for x in keep]
     (ROOT / "public/handoff/bonus.json").write_text(json.dumps(bonus, indent=1) + "\n")
     (ROOT / "public/social").mkdir(exist_ok=True)
