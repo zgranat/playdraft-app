@@ -16,6 +16,8 @@
 // ?kind=trivia (1pm ET cron) posts today's no-link question from social/trivia.json.
 // ?kind=reel (noon ET cron) posts today's play-through clip as an Instagram Reel
 // only (Threads gets the same video in the teaser on Handoff days).
+// ?kind=gameclip (11:10am and 5:10pm ET) posts the game-day clip of a game
+// kicking off within 6.5h as an extra IG Reel and TikTok.
 // ?kind=tiktok (6:30pm ET) posts today's clip to TikTok through Zernio;
 // ?kind=tiktok&what=carousel (12:30pm ET) the photo carousel.
 // ?dry=1 returns the post text without publishing.
@@ -153,6 +155,20 @@ export function buildGameClip(feed, today, r, where = 'ig') {
   return { game: 'reel', hashtags: '#fantasyfootball #nfl #startsit #fantasyfootballadvice #nflfootball #fantasyfootballtips', n: ssDay + 1, text, video: `${SITE}${r.video}` };
 }
 
+// Game-day clip captions: Instagram Reel (DM PLAY / link in bio) and TikTok.
+export function buildGameDayClip(g, video) {
+  const ln = n => String(n).replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, '').trim().split(/\s+/).pop();
+  const kick = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(g.kickoff)).replace(':00', '');
+  const head = `${g.label}, ${kick} ET 🏈 Bonus Handoff: connect ${g.qbA.n} to ${g.qbB.n} one real teammate at a time. Four downs to score.`;
+  const tags = tagLine([g.away, g.home]);
+  return {
+    id: g.id,
+    text: head,
+    ig: { game: 'gameclip', hashtags: '#nfl #nflfootball #fantasyfootball #nfltrivia #footballtrivia #sportstrivia', text: `${head}\n\n▶ Free, no signup: DM us PLAY for the link, or tap the link in bio\nDrop your chain before kickoff 👇${tags ? `\n\n${tags}` : ''}`, video },
+    tiktok: { game: 'tiktok', what: 'video', text: `${head}\n\n▶ Free, no signup: playdraft.app (link in bio)\nDrop your chain before kickoff 👇\n\n#nfl #football #fantasyfootball #${String(g.away).toLowerCase()} #${String(g.home).toLowerCase()}`, video },
+  };
+}
+
 // TikTok (posted through Zernio, see postTikTok): ?kind=tiktok posts today's
 // clip, ?kind=tiktok&what=carousel today's photo carousel (stills of the clip).
 export function buildTikTok(feed, today, what) {
@@ -198,7 +214,7 @@ export default async function handler(req, res) {
     || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
   const dry = String((req.query || {}).dry || '') === '1';
   const kq = String((req.query || {}).kind || '');
-  const kind = ['vault', 'reel', 'trivia', 'tiktok'].includes(kq) ? kq : 'teaser';
+  const kind = ['vault', 'reel', 'trivia', 'tiktok', 'gameclip'].includes(kq) ? kq : 'teaser';
   const today = etToday();
 
   let feed;
@@ -217,12 +233,30 @@ export default async function handler(req, res) {
       const t = r.ok ? (await r.json())[today] : null;
       post = t ? { game: 'trivia', topic: 'NFL', text: t.text, poll: t.poll } : null;
     } catch { post = null; }
+  } else if (kind === 'gameclip') {
+    // Game-day clip (scripts/social/play-clips.mjs --games): someone playing
+    // the bonus Handoff for a game kicking off within the next 6.5 hours.
+    try {
+      const r = await fetch(`${SITE}/social/gameday.json`, { cache: 'no-store' });
+      const games = r.ok ? ((await r.json()).games || []) : [];
+      const now = Date.now();
+      const due = games.filter(g => Date.parse(g.kickoff) > now && Date.parse(g.kickoff) - now <= 6.5 * 3600e3);
+      const ready = [];
+      for (const g of due) {
+        const v = `${SITE}/social/gameday/${g.id}.mp4`;
+        const h = await fetch(v, { method: 'HEAD' }).catch(() => null);
+        if (h && h.ok) ready.push(buildGameDayClip(g, v));
+      }
+      post = ready.length ? { game: 'gameclip', text: ready[0].text, clips: ready } : null;
+    } catch { post = null; }
   } else if (kind === 'tiktok') post = buildTikTok(feed, today, String((req.query || {}).what || '') === 'carousel' ? 'carousel' : 'video');
   else post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : buildPost(feed, today);
   if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
   if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
 
-  if (kind === 'tiktok') {
+  if (kind === 'gameclip') {
+    if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
+  } else if (kind === 'tiktok') {
     if (!process.env.ZERNIO_API_KEY) return res.status(200).json({ skipped: 'ZERNIO_API_KEY not set', today, preview: post });
     if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
   } else if (kind === 'reel') {
@@ -253,6 +287,24 @@ export default async function handler(req, res) {
     if (!r.ok || j.error) throw new Error(`threads ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
     return j;
   };
+
+  if (kind === 'gameclip') {
+    // One game per run (each publish waits on Meta's processing): the first
+    // due game not posted yet goes to Instagram as a Reel and to TikTok.
+    for (const c of post.clips) {
+      const igKey = `ig:posted:gameclip:${c.id}`, ttKey = `tiktok:posted:gameclip:${c.id}`;
+      const out = { id: c.id };
+      if (IG_ACCESS_TOKEN && !(await redis('GET', igKey))) {
+        out.ig = await postInstagram({ redis, key: igKey, today, post: c.ig, envToken: IG_ACCESS_TOKEN }).catch(async e => { await alert(e.message, 'Instagram').catch(() => {}); return { error: e.message }; });
+      }
+      if (process.env.ZERNIO_API_KEY && !(await redis('GET', ttKey))) {
+        out.tiktok = await postTikTok(c.tiktok).then(async r => { await redis('SET', ttKey, String(r.id || 'ok'), 'EX', 4 * 86400); return r; })
+          .catch(async e => { await alert(e.message, 'TikTok').catch(() => {}); return { error: e.message }; });
+      }
+      if (out.ig || out.tiktok) return res.status(200).json({ ok: true, today, ...out });
+    }
+    return res.status(200).json({ skipped: 'due game clips already posted', today });
+  }
 
   if (kind === 'tiktok') {
     const key = `tiktok:posted:${post.what}:${today}`;

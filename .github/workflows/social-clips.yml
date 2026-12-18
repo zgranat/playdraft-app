@@ -33,9 +33,10 @@ jobs:
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           node scripts/social/play-clips.mjs --days 10
+          node scripts/social/play-clips.mjs --games   # bonus Handoff clips for the next 4 days of big games
       - name: Commit
         run: |
-          git add -A public/handoff/reels public/social/reels public/social/carousels
+          git add -A public/handoff/reels public/social/reels public/social/carousels public/social/gameday
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
