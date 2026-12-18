@@ -92,6 +92,11 @@
   },
   "redirects": [
     {
+      "source": "/t/:id",
+      "destination": "/?utm_source=reddit&utm_content=team-:id#/handoff?g=:id",
+      "permanent": false
+    },
+    {
       "source": "/g/:id",
       "destination": "/?utm_source=gameday&utm_content=:id#/handoff?g=:id",
       "permanent": false

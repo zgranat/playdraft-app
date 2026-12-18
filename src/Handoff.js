@@ -447,10 +447,10 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
   const jm = puzzle.theme === "journeyman";
   const shareText = () => {
     const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
-    const head = (puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "");
+    const head = (puzzle.team ? `${puzzle.number.toUpperCase()} 🏈` : puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "");
     const tipTxt = tips ? ` · 💡${tips > 1 ? `×${tips}` : ""}` : "";
     const line = (done === "won" ? `Touchdown on ${ORD[downsUsed - 1]} down` : "Turnover on downs") + tipTxt;
-    return `${head}\n${A.n} ➜ ${B.n}\n${grid}\n${line}\n${puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
+    return `${head}\n${A.n} ➜ ${B.n}\n${grid}\n${line}\n${puzzle.team ? `playdraft.app/t/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
   };
   const shareEv = () => (puzzle.bonus ? evRaw("bonus_share") : ev("share"));
   // Posting the result on Threads tags @playdraftgame, so the account sees it
@@ -500,7 +500,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       <style>{`@keyframes hoShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
         <div>
-          <div style={label}>{puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : jm ? `JOURNEYMAN SUNDAY · #${puzzle.number}` : `OFF-SEASON DAILY · #${puzzle.number}`}</div>
+          <div style={label}>{puzzle.team ? `TEAM HANDOFF · ALL ${puzzle.team.toUpperCase()}` : puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : jm ? `JOURNEYMAN SUNDAY · #${puzzle.number}` : `OFF-SEASON DAILY · #${puzzle.number}`}</div>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "40px", lineHeight: .95, textTransform: "uppercase" }}>Handoff</div>
         </div>
         <button onClick={() => setHowOpen(o => !o)} style={{ background: "none", border: `1px solid ${C.line}`, color: C.muted, borderRadius: "6px", padding: "6px 10px", fontFamily: DISPLAY, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>
