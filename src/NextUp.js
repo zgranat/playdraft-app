@@ -157,6 +157,25 @@ function useTomorrowPair() {
 
 const SHORT = { startsit: "ss", fourdowns: "fd", handoff: "ho" };
 
+/* The three dailies feed each other in a ring: Start/Sit -> Four Downs ->
+   Handoff -> Start/Sit. Each result screen lists the unplayed games in ring
+   order from the one just finished, so every game sends players on equally
+   and none is always last. */
+const ringFrom = (current) => {
+  const i = GAMES.findIndex(g => g.id === current);
+  return i < 0 ? GAMES : [...GAMES.slice(i + 1), ...GAMES.slice(0, i + 1)];
+};
+const todayRows = (current) => ringFrom(current).map(g => ({ ...g, played: g.id === current || g.done() }));
+
+// A tap from one game's result screen to another's. nextup_<to> counts
+// arrivals per game; go_<from>_<to> says which game sent them.
+const goTo = (current, g) => {
+  track(`nextup_${g.id}`);
+  if (SHORT[current]) track(`go_${SHORT[current]}_${SHORT[g.id]}`);
+  window.location.hash = g.hash;
+  try { window.scrollTo(0, 0); } catch {}
+};
+
 export default function NextUp({ current, dark }) {
   const [, tick] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -170,13 +189,9 @@ export default function NextUp({ current, dark }) {
   const tomorrow = useTomorrowPair();
   const fg = dark ? "#E5E7EB" : "#111827", muted = dark ? "#9CA3AF" : "#6B7280";
   const panel = dark ? "#131A26" : "#fff", line = dark ? "#263042" : "#E5E7EB";
-  const rows = GAMES.map(g => ({ ...g, played: g.id === current || g.done() }));
+  const rows = todayRows(current);
   const left = rows.filter(r => !r.played);
-  const go = (g) => {
-    track(`nextup_${g.id}`);
-    window.location.hash = g.hash;
-    try { window.scrollTo(0, 0); } catch {}
-  };
+  const go = (g) => goTo(current, g);
   // One message with every game played today, Wordle-style. Shown once two
   // are done; a single game already has its own share button above.
   const shareDay = () => {
@@ -237,5 +252,35 @@ export default function NextUp({ current, dark }) {
       <HomeScreenLine muted={muted} line={line} />
       <FeedbackBox game={current} dark={dark} fg={fg} muted={muted} line={line} />
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * "Up next": one big tap to the next unplayed daily, placed right under
+ * each game's share buttons. Today's three sits at the bottom of the
+ * result screen, below the answer, stats and reminders, so a fast
+ * finisher (often a Reddit visitor who came for one game) could leave
+ * without seeing that two more games exist. No unlimited play: this only
+ * points at today's other puzzles, and hides once all three are done.
+ * ------------------------------------------------------------------ */
+export function UpNext({ current, dark, style }) {
+  const left = todayRows(current).filter(r => !r.played);
+  if (!left.length) return null;
+  const g = left[0];
+  return (
+    <button onClick={() => goTo(current, g)} aria-label={`Up next: play ${g.name}`}
+      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", margin: "14px 0 0", padding: "13px 14px", border: "none", borderRadius: 12,
+        background: g.color, color: "#fff", cursor: "pointer", textAlign: "left", boxShadow: dark ? "none" : "0 3px 12px rgba(0,0,0,.18)", ...style }}>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: 12, letterSpacing: "1.2px", opacity: 0.85 }}>
+          UP NEXT · {3 - left.length} OF 3 PLAYED TODAY
+        </span>
+        <span style={{ display: "block", fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: 26, lineHeight: 1.05, textTransform: "uppercase" }}>
+          Play {g.name}
+        </span>
+        <span style={{ display: "block", fontSize: 13, opacity: 0.92 }}>{g.blurb}</span>
+      </span>
+      <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 30, lineHeight: 1, flex: "none" }}>{"\u279C"}</span>
+    </button>
   );
 }

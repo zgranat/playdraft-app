@@ -19,7 +19,10 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // game while on a 2+ day PlayDraft streak, added the calendar reminder,
   // arrived from that reminder, shared the whole day's card, and arrived
   // from any shared result link.
-  'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open']);
+  'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open',
+  // Game to game: tapped from one game's result screen into another
+  // (go_<from>_<to>; ss = Start/Sit, fd = Four Downs, ho = Handoff).
+  'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd']);
 const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES]);
 // Finishing a game, per game. Credited to the player's first-touch source so
 // an ad variant can be judged on finished games, not clicks.

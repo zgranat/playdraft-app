@@ -73,7 +73,8 @@ export default async function handler(req, res) {
       'handoff_rookie', 'handoff_rookie_win',
       'bonus_win', 'bonus_loss', 'bonus_share',
       'a2hs_tap', 'a2hs_installed',
-      'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open'];
+      'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open',
+      'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -259,7 +260,11 @@ export default async function handler(req, res) {
         ${tr2('Challenge links opened', gw.ss.challenges, 'vault posts and friend links')}
         ${tr2('"Share your day" cards sent', wk.ev.day_share, 'all of a day\'s games in one message')}
         ${tr2('Visits from shared links', wk.ev.share_open, 'player-days, new and returning')}
-        ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}`;
+        ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}
+      <div style="height:8px"></div>
+      ${table(`
+        <tr><td style="${td}color:#888;">Game to game, 7 days</td><td style="${td}text-align:right;color:#888;">To Four Downs</td><td style="${td}text-align:right;color:#888;">To Start/Sit</td><td style="${td}text-align:right;color:#888;">To Handoff</td></tr>
+        ${[['fd', 'From Four Downs'], ['ss', 'From Start/Sit'], ['ho', 'From Handoff']].map(([a, l]) => `<tr><td style="${td}">${l}</td>${['fd', 'ss', 'ho'].map(b => `<td style="${num}">${a === b ? '<span style="' + dim + '">–</span>' : wk.ev[`go_${a}_${b}`]}</td>`).join('')}</tr>`).join('')}`)}`;
 
     const backHtml = `
       ${h3('Coming back', 'Return rate counts only first visits 4–10 days old, which have had their full 3 days.')}

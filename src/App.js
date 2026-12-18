@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineupNumber } from "./lineupMeta";
-import NextUp from "./NextUp";
+import NextUp, { UpNext } from "./NextUp";
 import FeedbackBox from "./Feedback";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine } from "./daily";
@@ -2426,6 +2426,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
               {copied?"✓ COPIED":"COPY"}
             </button>
           </div>
+          {mode==="daily"&&<UpNext current="fourdowns" dark={dark}/>}
         </div>
 
         {/* Category reveals */}
