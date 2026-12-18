@@ -59,6 +59,10 @@
       "destination": "/stats.html"
     },
     {
+      "source": "/discord",
+      "destination": "/discord.html"
+    },
+    {
       "source": "/v/:n",
       "destination": "/v.html"
     },
