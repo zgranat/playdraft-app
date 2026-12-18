@@ -51,7 +51,8 @@ export default async function handler(req, res) {
 
     const from = REMINDER_FROM || 'DRAFT <onboarding@resend.dev>';
 
-    // One email, two games, one link each. Two sends to the same small list
+    // One email, all three games (Handoff first, as on the home page), one
+    // link each. Separate sends to the same small list
     // would burn goodwill fast, and separate links show which game the email
     // actually drives.
     const body = (token) => `
@@ -59,7 +60,15 @@ export default async function handler(req, res) {
         <div style="font-size:13px;letter-spacing:4px;color:#C8A96E">DRAFT</div>
         <h1 style="font-size:22px;margin:10px 0 6px">Today's puzzles are live.</h1>
 
-        <div style="border-left:3px solid #C8A96E;padding:2px 0 2px 14px;margin:22px 0 18px">
+        <div style="border-left:3px solid #16A34A;padding:2px 0 2px 14px;margin:22px 0 18px">
+          <div style="font-size:17px;font-weight:600;margin-bottom:3px">Handoff</div>
+          <p style="font-size:14px;line-height:1.5;color:#555;margin:0 0 12px">
+            Two players who never shared a locker room. Connect them through teammates in four downs.
+          </p>
+          <a href="https://playdraft.app/#/handoff" style="display:inline-block;background:#16A34A;color:#fff;text-decoration:none;font-weight:600;padding:11px 22px;border-radius:8px;font-size:14px">Play Handoff</a>
+        </div>
+
+        <div style="border-left:3px solid #C8A96E;padding:2px 0 2px 14px;margin:0 0 18px">
           <div style="font-size:17px;font-weight:600;margin-bottom:3px">Four Downs</div>
           <p style="font-size:14px;line-height:1.5;color:#555;margin:0 0 12px">
             16 players, 4 hidden groups, 4 chances.
@@ -70,7 +79,7 @@ export default async function handler(req, res) {
         <div style="border-left:3px solid #3FA7D6;padding:2px 0 2px 14px;margin:0 0 22px">
           <div style="font-size:17px;font-weight:600;margin-bottom:3px">Start/Sit</div>
           <p style="font-size:14px;line-height:1.5;color:#555;margin:0 0 12px">
-            Ten real players from real weeks going back to 1999. Start five, beat the House.
+            Six start/sit calls from one real NFL week. Beat the House.
           </p>
           <a href="https://playdraft.app/#/start-sit" style="display:inline-block;background:#3FA7D6;color:#fff;text-decoration:none;font-weight:600;padding:11px 22px;border-radius:8px;font-size:14px">Set today's lineup</a>
         </div>
