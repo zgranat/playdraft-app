@@ -105,6 +105,10 @@ export function buildHandoff(feed, today) {
   return { game: 'handoff', topic: 'NFL', n: h.n, text: `${head}${also}\n\nPlay free:`, link };
 }
 
+// Short link for a teaser whose link card Meta refused: /th/<game> redirects
+// (vercel.json) to the game with utm_source=threads&utm_content=linktext-<game>.
+export const textLink = (post) => `playdraft.app/th/${{ fourdowns: 'fd', startsit: 'ss', handoff: 'ho' }[post.game] || 'day'}`;
+
 export function buildPost(feed, today) {
   const fdDay = daysBetween(feed.fdLaunch, today);
   const ssDay = daysBetween(feed.ssLaunch, today);
@@ -478,7 +482,19 @@ export default async function handler(req, res) {
       // Every container (text ones too) is processed asynchronously: publish
       // only once it reports FINISHED, retrying if Meta still says not ready.
       threadsCid = c.id;
-      const pub = await threadsPublish({ graph, tok, id: c.id, deadline, label: 'threads' });
+      let pub;
+      try {
+        pub = await threadsPublish({ graph, tok, id: c.id, deadline, label: 'threads' });
+      } catch (e) {
+        // Meta sometimes refuses the link card at publish time ("invalid link
+        // attachment", subcode 4279047; Dec 19 2026). Post the same text with
+        // the link written out instead, so the teaser still goes out.
+        if (!(post.link && !post.poll && !post.image && /4279047|invalid link/i.test(e.message))) throw e;
+        const short = textLink(post);
+        const c2 = await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(`${post.text} ${short}`)}${tag}&access_token=${tok}`, 'POST');
+        threadsCid = c2.id;
+        pub = await threadsPublish({ graph, tok, id: c2.id, deadline, label: 'threads (link in text)' });
+      }
       id = pub.id;
     } catch (e) {
       await redis('DEL', `threads:posted:${kind}:${today}`); // let a later run retry
