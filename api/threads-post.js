@@ -406,6 +406,12 @@ export default async function handler(req, res) {
       await redis('SET', key, String(out.id || 'ok'), 'EX', 3 * 86400);
       return res.status(200).json({ ok: true, today, ...out });
     } catch (e) {
+      // Dec 19 2026: TikTok rejects every public photo post (a TikTok-side
+      // outage Zernio has reported). Skip the carousel quietly until it's
+      // fixed; the evening video still posts. Any other error still alerts.
+      if (post.what === 'carousel' && /rejecting public photo posts/i.test(e.message)) {
+        return res.status(200).json({ skipped: 'TikTok is rejecting public photo posts right now (TikTok outage)', today, detail: e.message });
+      }
       await alert(e.message, 'TikTok').catch(() => {});
       return res.status(500).json({ error: e.message, today });
     }
