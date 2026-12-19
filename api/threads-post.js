@@ -345,7 +345,7 @@ export default async function handler(req, res) {
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: ${app} ${kind} post failed ${today}`, html: alertHtml(`The ${today} ${app} ${kind} post did not go out. The error from Meta is below.`, msg, { app, kind, date: today, at: new Date().toISOString(), ...details }) }),
+      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: ${app} ${kind === app.toLowerCase() ? '' : `${kind} `}post failed ${today}`, html: alertHtml(`The ${today} ${app} ${kind === app.toLowerCase() ? '' : `${kind} `}post did not go out. The error from ${app === 'TikTok' || app === 'YouTube' ? 'Zernio (which posts there for us)' : 'Meta'} is below.`, msg, { app, kind, date: today, at: new Date().toISOString(), ...details }) }),
     }).catch(() => {});
   };
   const graph = async (pathAndQuery, method = 'GET') => {
@@ -635,7 +635,15 @@ async function zernio(pathAndQuery, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw new Error(`zernio ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
+  if (!r.ok || j.error) {
+    // A 207 from /posts ("All platforms failed") hides the real reason in
+    // post.platforms[].errorMessage / errorCategory: put those in the error.
+    const p = j.post || j;
+    const why = (p.platforms || []).filter(x => x.status === 'failed' || x.errorMessage)
+      .map(x => `${x.platform}: ${x.errorMessage || 'failed'}${x.errorCategory ? ` (${x.errorCategory}${x.errorSource ? `, from ${x.errorSource}` : ''})` : ''}`).join('; ');
+    const id = p._id || p.id;
+    throw new Error(`zernio ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j.message || j).slice(0, 300)}${why ? ` | ${why}` : ''}${id ? ` | Zernio post ${id}` : ''}`);
+  }
   return j;
 }
 async function zernioAccount(platform, envId) {
