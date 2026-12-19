@@ -72,6 +72,16 @@ function evRaw(type) {
 // "BUF18" -> ["BUF", 2018]
 const splitStint = s => [s.slice(0, -2), 2000 + Number(s.slice(-2))];
 
+// Two players can share a name (two Adrian Petersons, three Mike Williamses).
+// For those, show the team and years they're best known for so picks aren't a coin flip.
+const nameKey = n => n.toLowerCase().replace(/\./g, "").replace(/\s+(jr|sr|ii|iii|iv)$/, "").trim();
+const career = p => {
+  const n = {}; let lo = 9999, hi = 0;
+  for (const s of p.s) { const [t, y] = splitStint(s); n[t] = (n[t] || 0) + 1; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || "";
+  return `${top} ${lo === hi ? lo : `${lo}–${String(hi).slice(-2)}`}`;
+};
+
 // Contiguous seasons read as a range: BUF 2018–20.
 function stintLabel(team, years) {
   years = [...years].sort((a, b) => a - b);
@@ -249,6 +259,13 @@ export default function Handoff({ onExit, dark = false }) {
     return m;
   }, [data]);
   const linker = useMemo(() => (data ? makeLinker(data) : null), [data]);
+  const dupNames = useMemo(() => {
+    const c = new Map(), out = new Set();
+    if (data) data.players.forEach(p => { const k = nameKey(p.n); c.set(k, (c.get(k) || 0) + 1); });
+    c.forEach((v, k) => v > 1 && out.add(k));
+    return out;
+  }, [data]);
+  const who = p => (dupNames.has(nameKey(p.n)) ? career(p) : "");
 
   // Today's puzzle, or the latest one at or before today if the file is behind.
   const puzzle = useMemo(() => {
@@ -410,7 +427,11 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       setShake(true); setTimeout(() => setShake(false), 450);
       const next = outOfDowns ? "Turnover on downs." : `${DOWN_NAMES[down]} down${down === DOWNS - 1 ? ", last chance" : ""}.`;
       if (fromChoices) setMissed({ at: chain.length, ids: [...missedNow, p.id] });
-      flash(l ? `Incomplete. Wild card already used, and ${p.n} and ${last.n} were never teammates. ${next}` : `Incomplete. ${p.n} and ${last.n} never shared a locker room. ${next}`, true);
+      // Rosters start at data.since, so for anyone already playing then, say "since YYYY"
+      // rather than claim they never played together (Brady and Bledsoe did, in 2000-01).
+      const early = [p, last].some(x => Math.min(...years(x)) <= data.since);
+      const never = early ? `never shared a game-day roster since ${data.since}` : "never shared a locker room";
+      flash(l ? `Incomplete. Wild card already used, and ${p.n} and ${last.n} ${early ? never : "were never teammates"}. ${next}` : `Incomplete. ${p.n} and ${last.n} ${never}. ${next}`, true);
       if (outOfDowns) finish("lost", down, isRookie);
       return;
     }
@@ -483,7 +504,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
       <Face t={face(p)} size={44} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "21px", lineHeight: 1.05, textTransform: "uppercase" }}>{p.n}</div>
-        <div style={{ fontSize: "13px", color: C.muted }}>{p.p}{p.c.length ? ` · ${data.colleges[p.c[p.c.length - 1]]}` : ""}</div>
+        <div style={{ fontSize: "13px", color: C.muted }}>{p.p}{who(p) ? ` · ${who(p)}` : ""}{p.c.length ? ` · ${data.colleges[p.c[p.c.length - 1]]}` : ""}</div>
       </div>
       {tag && <span style={{ ...label, color: "#fff", background: tag === "START" ? "#0B1530" : ACCENT, padding: "3px 8px", borderRadius: "4px" }}>{tag}</span>}
     </div>
@@ -571,7 +592,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
                       <Face t={face(p)} size={36} />
                       <span style={{ minWidth: 0 }}>
                         <span style={{ display: "block", fontWeight: 700, fontSize: "14px", lineHeight: 1.15, textDecoration: out ? "line-through" : "none" }}>{p.n}</span>
-                        <span style={{ fontSize: "12px", color: C.dim }}>{p.p} · {lastTeam(p)}</span>
+                        <span style={{ fontSize: "12px", color: C.dim }}>{p.p} · {who(p) || lastTeam(p)}</span>
                       </span>
                     </button>
                   );
@@ -591,7 +612,7 @@ function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
                   style={{ display: "flex", width: "100%", alignItems: "center", gap: "10px", padding: "8px 12px", background: "none", border: "none", borderBottom: `1px solid ${C.line}`, color: C.fg, cursor: "pointer", textAlign: "left" }}>
                   <Face t={face(p)} size={30} />
                   <span style={{ fontWeight: 600, fontSize: "15px" }}>{p.n}</span>
-                  <span style={{ fontSize: "12px", color: C.dim, marginLeft: "auto" }}>{p.p}</span>
+                  <span style={{ fontSize: "12px", color: C.dim, marginLeft: "auto" }}>{who(p) ? `${p.p} · ${who(p)}` : p.p}</span>
                 </button>
               ))}
             </div>
