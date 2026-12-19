@@ -22,7 +22,14 @@
 // ?kind=tiktok&what=carousel (12:30pm ET) the photo carousel.
 // ?dry=1 returns the post text without publishing.
 
+import { waitFinished, publishWhenReady, threadsPublish, alertHtml, StillProcessing } from '../lib/publish.js';
+
 const GRAPH = 'https://graph.threads.net';
+// Time this run may spend waiting on Meta (vercel.json gives the function
+// 300s): Reels can take a few minutes to process. A container that is still
+// processing when the budget runs out is parked in Upstash and published by
+// the next run instead of failing.
+const WAIT_BUDGET_MS = 240000;
 const SITE = 'https://www.playdraft.app';
 const DAY = 86400000;
 const IG_GRAPH = 'https://graph.instagram.com/v23.0';
@@ -239,6 +246,7 @@ export function buildVault(feed, today) {
 }
 
 export default async function handler(req, res) {
+  const deadline = Date.now() + WAIT_BUDGET_MS;
   const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL, THREADS_APP_SECRET, THREADS_ACCESS_SECRET, IG_ACCESS_TOKEN } = process.env;
   // The token was first saved in Vercel as THREADS_ACCESS_SECRET. Accept it there
   // too, but only when the value looks like a Threads user token (they start "TH"),
@@ -304,22 +312,30 @@ export default async function handler(req, res) {
     if (!r.ok) throw new Error(`upstash ${r.status}`);
     return (await r.json()).result;
   };
-  const alert = async (msg, app = 'Threads') => {
+  const alert = async (msg, app = 'Threads', details = {}) => {
     if (!RESEND_API_KEY || !ALERT_EMAIL) return;
     const tag = app === 'Threads' ? '' : `${app.toLowerCase()}:`;
     if (!(await redis('SET', `threads:alerted:${tag}${kind}:${today}`, '1', 'NX', 'EX', 2 * 86400))) return;
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: ${app} ${kind} post failed ${today}`, html: `<p>The daily ${app} post did not go out.</p><pre>${String(msg).replace(/</g, '&lt;').slice(0, 1500)}</pre>` }),
+      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: ${app} ${kind} post failed ${today}`, html: alertHtml(`The ${today} ${app} ${kind} post did not go out. The error from Meta is below.`, msg, { app, kind, date: today, at: new Date().toISOString(), ...details }) }),
     }).catch(() => {});
   };
   const graph = async (pathAndQuery, method = 'GET') => {
     const r = await fetch(`${GRAPH}${pathAndQuery}`, { method });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.error) throw new Error(`threads ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
+    if (!r.ok || j.error) throw new Error(`threads ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 600)}`);
     return j;
   };
+
+  // A container parked by an earlier run (still processing then) is published
+  // first, whatever this run's kind, so a slow Reel goes out within the hour.
+  let igRetry = null;
+  if (IG_ACCESS_TOKEN) {
+    igRetry = await publishPendingInstagram({ redis, envToken: IG_ACCESS_TOKEN, deadline: Math.min(deadline, Date.now() + 60000), alert })
+      .catch(async (e) => { await alert(e.message, 'Instagram', { step: 'publish parked container' }).catch(() => {}); return { error: e.message }; });
+  }
 
   if (kind === 'gameclip') {
     // One game per run (each publish waits on Meta's processing): the first
@@ -328,13 +344,13 @@ export default async function handler(req, res) {
       const igKey = `ig:posted:gameclip:${c.id}`, ttKey = `tiktok:posted:gameclip:${c.id}`;
       const out = { id: c.id };
       if (IG_ACCESS_TOKEN && !(await redis('GET', igKey))) {
-        out.ig = await postInstagram({ redis, key: igKey, today, post: c.ig, envToken: IG_ACCESS_TOKEN }).catch(async e => { await alert(e.message, 'Instagram').catch(() => {}); return { error: e.message }; });
+        out.ig = await postInstagram({ redis, key: igKey, today, post: c.ig, envToken: IG_ACCESS_TOKEN, deadline }).catch(async e => { await alert(e.message, 'Instagram', { media: c.ig.video, cid: e.cid }).catch(() => {}); return { error: e.message }; });
       }
       if (process.env.ZERNIO_API_KEY && !(await redis('GET', ttKey))) {
         out.tiktok = await postTikTok(c.tiktok).then(async r => { await redis('SET', ttKey, String(r.id || 'ok'), 'EX', 4 * 86400); return r; })
           .catch(async e => { await alert(e.message, 'TikTok').catch(() => {}); return { error: e.message }; });
       }
-      if (out.ig || out.tiktok) return res.status(200).json({ ok: true, today, ...out });
+      if (out.ig || out.tiktok) return res.status(200).json({ ok: true, today, ...out, igRetry });
     }
     return res.status(200).json({ skipped: 'due game clips already posted', today });
   }
@@ -352,21 +368,18 @@ export default async function handler(req, res) {
     }
   }
 
+  let threadsCid = null;
   try {
     // ---- Instagram: the evening vault card and the Handoff card also go to
     // Instagram, each with its own once-a-day guard so a Threads retry never
-    // double-posts them. A card whose publish timed out on an earlier run is
-    // published first (containers stay publishable for 24 hours). ----
-    let ig = null, igRetry = null;
-    if (IG_ACCESS_TOKEN) {
-      igRetry = await publishPendingInstagram({ redis, envToken: IG_ACCESS_TOKEN }).catch((e) => ({ error: e.message }));
-    }
+    // double-posts them. ----
+    let ig = null;
     // Handoff days with a reel: Instagram gets the reel at noon instead of the card.
     const igWants = kind === 'vault' || kind === 'reel' || (post.game === 'handoff' && !post.video);
     if ((post.image || post.video) && IG_ACCESS_TOKEN && igWants) {
       const key = kind === 'vault' ? `ig:posted:${today}` : `ig:posted:${post.game}:${today}`;
-      ig = await postInstagram({ redis, key, today, post, envToken: IG_ACCESS_TOKEN }).catch(async (e) => {
-        await alert(e.message, 'Instagram').catch(() => {});
+      ig = await postInstagram({ redis, key, today, post, envToken: IG_ACCESS_TOKEN, deadline }).catch(async (e) => {
+        await alert(e.message, 'Instagram', { media: post.video || post.image, cid: e.cid }).catch(() => {});
         return { error: e.message };
       });
     }
@@ -412,30 +425,21 @@ export default async function handler(req, res) {
       // processing it in ~24s, fall back to the card image so the post still goes out.
       let c = null;
       if (post.video) {
+        // Give the video up to 90s to process; else post the card image.
         try {
           const v = await graph(`/me/threads?media_type=VIDEO&video_url=${encodeURIComponent(post.video)}&text=${encodeURIComponent(post.text)}${tag}&access_token=${tok}`, 'POST');
-          for (let i = 0; i < 8; i++) {
-            const st = await graph(`/${encodeURIComponent(v.id)}?fields=status,error_message&access_token=${tok}`);
-            if (st.status === 'FINISHED') { c = v; break; }
-            if (st.status === 'ERROR' || st.status === 'EXPIRED') break;
-            await new Promise(r => setTimeout(r, 3000));
-          }
+          await waitFinished(() => graph(`/${encodeURIComponent(v.id)}?fields=status,error_message&access_token=${tok}`), { deadline: Math.min(deadline, Date.now() + 90000), label: 'threads video' });
+          c = v;
         } catch {}
       }
       const extra = post.poll ? `&poll_attachment=${encodeURIComponent(JSON.stringify(post.poll))}` : post.link ? `&link_attachment=${encodeURIComponent(post.link)}` : '';
       if (!c) c = post.image
         ? await graph(`/me/threads?media_type=IMAGE&image_url=${encodeURIComponent(post.image)}&text=${encodeURIComponent(post.text)}${tag}&access_token=${tok}`, 'POST')
         : await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}${extra}${tag}&access_token=${tok}`, 'POST');
-      if (post.image || post.video) {
-        // Meta fetches the image asynchronously; publish once it's FINISHED.
-        for (let i = 0; i < 10; i++) {
-          const st = await graph(`/${encodeURIComponent(c.id)}?fields=status,error_message&access_token=${tok}`);
-          if (st.status === 'FINISHED') break;
-          if (st.status === 'ERROR' || st.status === 'EXPIRED') throw new Error(`image container ${st.status}: ${st.error_message || ''}`);
-          await new Promise(r => setTimeout(r, 3000));
-        }
-      }
-      const pub = await graph(`/me/threads_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${tok}`, 'POST');
+      // Every container (text ones too) is processed asynchronously: publish
+      // only once it reports FINISHED, retrying if Meta still says not ready.
+      threadsCid = c.id;
+      const pub = await threadsPublish({ graph, tok, id: c.id, deadline, label: 'threads' });
       id = pub.id;
     } catch (e) {
       await redis('DEL', `threads:posted:${kind}:${today}`); // let a later run retry
@@ -445,7 +449,7 @@ export default async function handler(req, res) {
     await redis('HSET', 'threads:log', `${kind}:${today}`, JSON.stringify({ id, game: post.game, n: post.n }));
     return res.status(200).json({ ok: true, today, id, game: post.game, ig });
   } catch (e) {
-    await alert(e.message).catch(() => {});
+    await alert(e.message, 'Threads', { cid: threadsCid, media: post.video || post.image }).catch(() => {});
     return res.status(500).json({ error: e.message, today });
   }
 }
@@ -460,7 +464,7 @@ async function igClient({ redis, envToken }) {
   const call = async (pathAndQuery, method = 'GET') => {
     const r = await fetch(`${host}${pathAndQuery}`, { method });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.error) throw new Error(`instagram ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
+    if (!r.ok || j.error) throw new Error(`instagram ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 600)}`);
     return j;
   };
   // Token: dashboard tokens are long-lived (60 days); renew every ~30 days.
@@ -478,29 +482,21 @@ async function igClient({ redis, envToken }) {
     }
   }
   const tok = encodeURIComponent(stored.token);
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-  // Publish a container, waiting for it to finish processing. "Media ID is
-  // not available" (code 9007) means it is still processing: wait and retry.
-  const publish = async (cid) => {
-    for (let i = 0; i < 12; i++) {
-      const st = await call(`/${encodeURIComponent(cid)}?fields=status_code&access_token=${tok}`);
-      if (st.status_code === 'FINISHED') break;
-      if (st.status_code === 'ERROR' || st.status_code === 'EXPIRED') throw new Error(`image container ${st.status_code}`);
-      await sleep(3000);
-    }
-    for (let i = 0; ; i++) {
-      try {
-        return await call(`/${me}/media_publish?creation_id=${encodeURIComponent(cid)}&access_token=${tok}`, 'POST');
-      } catch (e) {
-        if (i >= 3 || !/9007|not ready|not available/i.test(e.message)) throw e;
-        await sleep(5000);
-      }
-    }
+  // Publish a container only once Meta reports it FINISHED (Reels can take
+  // minutes), retrying while media_publish answers "Media ID is not
+  // available" (9007 / 2207027). Throws StillProcessing at the deadline.
+  const publish = async (cid, deadline) => {
+    await waitFinished(() => call(`/${encodeURIComponent(cid)}?fields=status_code,status&access_token=${tok}`), { deadline, label: 'instagram' });
+    return publishWhenReady(() => call(`/${me}/media_publish?creation_id=${encodeURIComponent(cid)}&access_token=${tok}`, 'POST'), { deadline, label: 'instagram' });
   };
   return { call, me, tok, publish };
 }
 
-async function postInstagram({ redis, key, today, post, envToken }) {
+// Parked containers: Upstash hash ig:parked, field = the post's once-a-day
+// key, value {cid, date, key, at}. A container is publishable for 24 hours.
+const PARKED = 'ig:parked';
+
+async function postInstagram({ redis, key, today, post, envToken, deadline }) {
   if (await redis('GET', key)) return { skipped: 'already posted today' };
   const { call, me, tok, publish } = await igClient({ redis, envToken });
   if (!(await redis('SET', key, 'pending', 'NX', 'EX', 3 * 86400))) return { skipped: 'already posted today' };
@@ -512,28 +508,61 @@ async function postInstagram({ redis, key, today, post, envToken }) {
     const caption = post.hashtags ? igCaption(post.text).replace(/#fantasyfootball #nfl$/, post.hashtags) : igCaption(post.text);
     const c = await call(`/${me}/media?${media}&caption=${encodeURIComponent(caption)}&access_token=${tok}`, 'POST');
     cid = c.id;
-    const pub = await publish(cid);
+    const pub = await publish(cid, deadline);
     await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
     return { ok: true, id: pub.id };
   } catch (e) {
+    if (cid && e instanceof StillProcessing) {
+      // Not a failure: Meta is still processing. Keep the once-a-day key
+      // claimed (so no second container is made) and let the next run publish
+      // this one.
+      await redis('SET', key, 'processing', 'EX', 23 * 3600);
+      await redis('HSET', PARKED, key, JSON.stringify({ cid, date: today, key, at: Date.now() }));
+      return { processing: true, cid, note: e.message };
+    }
     await redis('DEL', key);
-    // Keep the container so the next run can publish it instead.
-    if (cid) await redis('SET', 'ig:pending', JSON.stringify({ cid, date: today, key }), 'EX', 23 * 3600).catch(() => {});
+    e.cid = cid;
     throw e;
   }
 }
 
-async function publishPendingInstagram({ redis, envToken }) {
-  let pending = null;
-  try { pending = JSON.parse((await redis('GET', 'ig:pending')) || 'null'); } catch {}
-  if (!pending) return null;
-  const key = pending.key || `ig:posted:${pending.date}`;
-  if (await redis('GET', key)) { await redis('DEL', 'ig:pending'); return { skipped: 'already posted' }; }
+// Publishes every parked container that has finished processing. One that
+// ends in ERROR/EXPIRED, or is still unpublished after 23 hours, is dropped,
+// its once-a-day key freed so the next scheduled run tries fresh, and an
+// alert goes out.
+async function publishPendingInstagram({ redis, envToken, deadline, alert }) {
+  // Containers parked by the old single-slot version (key ig:pending).
+  try {
+    const old = JSON.parse((await redis('GET', 'ig:pending')) || 'null');
+    if (old && old.cid) await redis('HSET', PARKED, old.key || `ig:posted:${old.date}`, JSON.stringify({ ...old, key: old.key || `ig:posted:${old.date}`, at: Date.now() }));
+    if (old) await redis('DEL', 'ig:pending');
+  } catch {}
+  const all = (await redis('HGETALL', PARKED)) || [];
+  if (!all.length) return null;
   const { publish } = await igClient({ redis, envToken });
-  const pub = await publish(pending.cid);
-  await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
-  await redis('DEL', 'ig:pending');
-  return { ok: true, id: pub.id, retried: pending.date };
+  const out = [];
+  for (let i = 0; i < all.length; i += 2) {
+    let p = null;
+    try { p = JSON.parse(all[i + 1]); } catch {}
+    const key = all[i];
+    if (!p || !p.cid) { await redis('HDEL', PARKED, key); continue; }
+    const posted = await redis('GET', key);
+    if (posted && posted !== 'processing' && posted !== 'pending') { await redis('HDEL', PARKED, key); out.push({ key, skipped: 'already posted' }); continue; }
+    try {
+      const pub = await publish(p.cid, deadline);
+      await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
+      await redis('HDEL', PARKED, key);
+      out.push({ key, ok: true, id: pub.id, parkedOn: p.date });
+    } catch (e) {
+      const stale = Date.now() - (p.at || 0) > 23 * 3600e3;
+      if (e instanceof StillProcessing && !stale) { out.push({ key, processing: true }); continue; }
+      await redis('HDEL', PARKED, key);
+      await redis('DEL', key);
+      if (alert) await alert(stale ? `container ${p.cid} never finished processing within 23 hours (last: ${e.message})` : e.message, 'Instagram', { step: 'publish parked container', cid: p.cid, key, parkedOn: p.date }).catch(() => {});
+      out.push({ key, error: e.message });
+    }
+  }
+  return out;
 }
 
 // ---- TikTok through Zernio ----

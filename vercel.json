@@ -93,7 +93,7 @@
   ],
   "functions": {
     "api/threads-post.js": {
-      "maxDuration": 60
+      "maxDuration": 300
     },
     "api/gameday-post.js": {
       "maxDuration": 60

@@ -24,6 +24,8 @@
 // ?inbox=1 returns the inbox. ?inbox=1&refresh=1 rebuilds it first (at most
 // every 20 minutes). ?dry=1 shows what a run would do without posting.
 
+import { threadsPublish } from '../lib/publish.js';
+
 const GRAPH = 'https://graph.threads.net';
 const SITE = 'https://www.playdraft.app';
 const RESULT = /(HANDOFF|Four Downs|FOUR DOWNS|Start\/Sit|START\/SIT)/;
@@ -35,6 +37,7 @@ const LINK = /(https?:\/\/|www\.|\.(com|app|net|org|io|gg|co)\b)/i;
 const FIELDS = 'id,text,username,timestamp,permalink';
 
 export default async function handler(req, res) {
+  const deadline = Date.now() + 50000; // maxDuration is 60s
   const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN } = process.env;
   const q = req.query || {};
   const dry = String(q.dry || '') === '1';
@@ -74,7 +77,7 @@ export default async function handler(req, res) {
 
     const out = {};
     out.inbox = await refreshInbox(get, redis);
-    out.replies = await publishQueue({ get, redis, tok, today, dry });
+    out.replies = await publishQueue({ get, redis, tok, today, dry, deadline });
     if (hourET >= 14 && hourET < 19) out.repost = await repostOne({ get, redis, tok, today, dry });
     return res.status(200).json(out);
   } catch (e) {
@@ -128,7 +131,7 @@ async function refreshInbox(get, redis) {
   return { status, items: list.length };
 }
 
-async function publishQueue({ get, redis, tok, today, dry }) {
+async function publishQueue({ get, redis, tok, today, dry, deadline }) {
   let queue = [];
   try {
     const r = await fetch(`${SITE}/social/reply-queue.json`, { cache: 'no-store' });
@@ -154,9 +157,14 @@ async function publishQueue({ get, redis, tok, today, dry }) {
       const c = await fetch(`${GRAPH}/me/threads`, { method: 'POST', body: params });
       const cj = await c.json().catch(() => ({}));
       if (!c.ok || cj.error || !cj.id) throw new Error(JSON.stringify(cj.error || cj).slice(0, 200));
-      const p = await fetch(`${GRAPH}/me/threads_publish?creation_id=${encodeURIComponent(cj.id)}&access_token=${tok}`, { method: 'POST' });
-      const pj = await p.json().catch(() => ({}));
-      if (!p.ok || pj.error) throw new Error(JSON.stringify(pj.error || pj).slice(0, 200));
+      // Publish only once Meta has processed the reply (see lib/publish.js).
+      const graph = async (pathAndQuery, method = 'GET') => {
+        const r = await fetch(`${GRAPH}${pathAndQuery}`, { method });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.error) throw new Error(JSON.stringify(j.error || j).slice(0, 400));
+        return j;
+      };
+      const pj = await threadsPublish({ graph, tok, id: cj.id, deadline: Math.min(deadline, Date.now() + 20000), label: 'threads reply' });
       await redis('SADD', 'threads:replied', to);
       await redis('INCR', `threads:replies:${today}`);
       await redis('EXPIRE', `threads:replies:${today}`, 3 * 86400);
