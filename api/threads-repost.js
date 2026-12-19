@@ -55,7 +55,24 @@ export default async function handler(req, res) {
   try {
     let stored = null;
     try { stored = JSON.parse((await redis('GET', 'threads:token')) || 'null'); } catch {}
+    // Pick up a new token from Vercel right away (same rule as threads-post.js:
+    // the env token wins when it changed, swapped for a 60-day one if possible).
+    const { THREADS_APP_SECRET, THREADS_ACCESS_SECRET } = process.env;
+    const envTok = process.env.THREADS_ACCESS_TOKEN
+      || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
+    if (envTok && (!stored || stored.seed !== envTok.slice(-12))) {
+      let token = envTok;
+      if (THREADS_APP_SECRET) {
+        try {
+          const ex = await (await fetch(`${GRAPH}/access_token?grant_type=th_exchange_token&client_secret=${encodeURIComponent(THREADS_APP_SECRET)}&access_token=${encodeURIComponent(token)}`)).json();
+          if (ex && ex.access_token) token = ex.access_token;
+        } catch {}
+      }
+      stored = { token, at: Date.now(), seed: envTok.slice(-12) };
+      await redis('SET', 'threads:token', JSON.stringify(stored));
+    }
     if (!stored || !stored.token) return res.status(200).json({ skipped: 'no Threads token yet' });
+    const tokenInfo = { since: new Date(stored.at || 0).toISOString(), matchesVercel: !!envTok && stored.seed === envTok.slice(-12) };
     const tok = encodeURIComponent(stored.token);
     const get = async (path) => {
       const r = await fetch(`${GRAPH}${path}${path.includes('?') ? '&' : '?'}access_token=${tok}`);
@@ -72,7 +89,7 @@ export default async function handler(req, res) {
       const sent = Number((await redis('GET', `threads:replies:${today}`)) || 0);
       const log = ((await redis('LRANGE', 'threads:replies:log', 0, 29)) || []).map(s => { try { return JSON.parse(s); } catch { return s; } });
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ ...inbox, repliesToday: { sent, cap: DAILY_CAP }, recentReplies: log });
+      return res.status(200).json({ ...inbox, token: tokenInfo, repliesToday: { sent, cap: DAILY_CAP }, recentReplies: log });
     }
 
     const out = {};
