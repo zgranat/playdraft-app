@@ -418,7 +418,7 @@ function handoffPlay(pz, { hook, end } = {}) {
 function fourDownsPlay() {
   return async (pg, h) => {
     await h.pause(1200, 1600);
-    const gotIt = pg.getByText(/GOT IT/).first();
+    const gotIt = pg.getByRole("button", { name: /^(GOT IT.*|PLAY)$/ }).first();   // the how-to-play popup
     if (await gotIt.isVisible().catch(() => false)) { await h.tap(gotIt); await h.pause(700, 1000); }
     const names = (await pg.locator("button").allInnerTexts()).map(s => s.replace(/\s+/g, " ").trim().toUpperCase());
     const pz = FD_PUZZLES.find(p => p.players.filter(n => names.includes(n.toUpperCase())).length === 16);
