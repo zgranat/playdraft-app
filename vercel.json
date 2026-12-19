@@ -53,6 +53,10 @@
       "schedule": "30 23 * * *"
     },
     {
+      "path": "/api/threads-post?kind=youtube",
+      "schedule": "0 21 * * *"
+    },
+    {
       "path": "/api/threads-post?kind=gameclip",
       "schedule": "10 16 * * *"
     },
