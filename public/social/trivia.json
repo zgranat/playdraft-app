@@ -349,5 +349,19 @@
    "Julio Jones",
    "Brandin Cooks"
   ]
+ },
+ "2027-01-08": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Lavonte David and Tyreek Hill. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
+  "answers": [
+   "Jason Pierre-Paul",
+   "LeSean McCoy",
+   "Le'Veon Bell",
+   "Teddy Bridgewater"
+  ],
+  "used": [
+   "Lavonte David",
+   "Tyreek Hill"
+  ]
  }
 }

@@ -203,6 +203,23 @@
     "n": "Andy Dalton"
    },
    "par": 1
+  },
+  {
+   "id": "2026_16_JAX_DAL",
+   "kickoff": "2026-12-27T20:20:00-05:00",
+   "slot": "SNF",
+   "away": "JAX",
+   "home": "DAL",
+   "label": "JAX @ DAL",
+   "qbA": {
+    "id": "00-0036971",
+    "n": "Trevor Lawrence"
+   },
+   "qbB": {
+    "id": "00-0033077",
+    "n": "Dak Prescott"
+   },
+   "par": 2
   }
  ]
 }
