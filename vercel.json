@@ -118,6 +118,26 @@
       "permanent": false
     },
     {
+      "source": "/th/fd",
+      "destination": "/?utm_source=threads&utm_content=linktext-fd#/four-downs",
+      "permanent": false
+    },
+    {
+      "source": "/th/ss",
+      "destination": "/?utm_source=threads&utm_content=linktext-ss#/start-sit",
+      "permanent": false
+    },
+    {
+      "source": "/th/ho",
+      "destination": "/?utm_source=threads&utm_content=linktext-ho#/handoff",
+      "permanent": false
+    },
+    {
+      "source": "/th/day",
+      "destination": "/?utm_source=threads&utm_content=linktext-day#/",
+      "permanent": false
+    },
+    {
       "source": "/fd",
       "destination": "/?utm_source=share#/four-downs",
       "permanent": false
