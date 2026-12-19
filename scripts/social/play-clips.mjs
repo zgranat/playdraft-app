@@ -289,6 +289,14 @@ async function recordClip(browser, { date, hash, play, out }) {
         await h.pause(ch === " " ? 160 : 75, ch === " " ? 320 : 190);
       }
     },
+    // Deletes the last n characters, a bit faster than typing (holding backspace).
+    async erase(n) { for (let i = 0; i < n; i++) { await pg.keyboard.press("Backspace"); await h.pause(60, 110); } },
+    // Stops to think: a long pause, sometimes a small scroll down and back
+    // (re-reading the clue), the way people stare at a puzzle.
+    async think(a = 1800, b = 2800) {
+      if (rnd() < .5) { await h.scroll(70 + rnd() * 60); await h.pause(700, 1000); await h.scroll(-(70 + rnd() * 60)); }
+      await h.pause(a, b);
+    },
     blur: rules => pg.evaluate(r => { window.__pdx.rules.push(...r); }, rules),
     blurInput: on => pg.evaluate(v => { window.__pdx.input = v; }, on),
     scroll: (dy) => pg.evaluate(y => window.scrollBy({ top: y, behavior: "smooth" }), dy),
@@ -355,6 +363,10 @@ const linkedHO = (a, b) => {
   return a.c.some(c => b.c.includes(c));
 };
 const teamsHO = p => new Set(p.s.map(s => s.slice(0, -2)));
+const NICK = { ARI: "Cardinals", ATL: "Falcons", BAL: "Ravens", BUF: "Bills", CAR: "Panthers", CHI: "Bears", CIN: "Bengals", CLE: "Browns", DAL: "Cowboys", DEN: "Broncos", DET: "Lions", GB: "Packers", HOU: "Texans", IND: "Colts", JAX: "Jaguars", KC: "Chiefs", LV: "Raiders", OAK: "Raiders", LAC: "Chargers", SD: "Chargers", LA: "Rams", LAR: "Rams", STL: "Rams", MIA: "Dolphins", MIN: "Vikings", NE: "Patriots", NO: "Saints", NYG: "Giants", NYJ: "Jets", PHI: "Eagles", PIT: "Steelers", SF: "49ers", SEA: "Seahawks", TB: "Bucs", TEN: "Titans", WAS: "Commanders" };
+const nick = t => NICK[t] || t;
+// The team a player spent the most seasons with.
+const mainTeam = p => { const n = {}; for (const s of p.s) n[s.slice(0, -2)] = (n[s.slice(0, -2)] || 0) + 1; return Object.entries(n).sort((x, y) => y[1] - x[1])[0][0]; };
 
 // Handoff: one or two believable fumbles (a famous player from the END
 // player's team who never played with the start player), then the real
@@ -379,12 +391,33 @@ function handoffPlay(pz, { hook, end } = {}) {
     ]), { at: "top", dur: 3.4 });
     await h.pause(1700, 2300);
     const input = pg.getByLabel("Name the next player");
+    // Thinking out loud: what they know about the two players (both are on
+    // screen, so this gives nothing away).
+    h.say(pick([
+      [`ok ${B.n}. mostly the ${nick(mainTeam(B))}...`, `who else was there`],
+      [`${A.n}. ${nick(mainTeam(A))} mostly`, `hmm`],
+      [`who played with ${A.n}...`],
+    ]), { at: "mid", dur: 3.2 });
+    await h.think(1600, 2400);
     await h.tap(input);
     await h.pause(500, 800);
     for (const [i, f] of fumbles.entries()) {
       const words = f.n.split(" ");
+      if (i === 0) {
+        // Starts typing someone, stops, deletes it.
+        const other = (pick(pool.slice(fumbles.length, fumbles.length + 6)) || fumbles[0]).n.split(" ")[0];
+        await h.type(other.slice(0, 3 + Math.floor(rnd() * 2)));
+        await h.pause(700, 1100);
+        await h.erase(5);
+        await h.pause(500, 900);
+      }
       await h.type(`${words[0]} ${words.slice(1).join(" ").slice(0, 3)}`, { typo: i === 0 });
       await h.pause(500, 900);
+      const t = sharedTeam(f);
+      if (t && (i === 0 || rnd() < .5)) {
+        h.say([pick([`${words.slice(-1)[0]} was on the ${nick(t)} right?`, `${f.n}? he played for the ${nick(t)}`, `${nick(t)}... ${f.n}`])], { at: "mid", dur: 1.9 });
+        await h.pause(1300, 1800);
+      }
       await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(f.n)}\\b`) }).first());
       await pg.getByText(/Incomplete\./).first().waitFor({ timeout: 3000 });
       h.say(i === 0 ? pick([[`nope 💀`], [`wait he was never on the`, `same team as ${A.n}??`], [`incomplete lol`], [`i was so sure`], [`how was that not right 😭`]]) : [pick([`not him either 😭`, `ok i'm cooked`, `bro`, `come on`])], { dur: 1.9 });
@@ -392,6 +425,7 @@ function handoffPlay(pz, { hook, end } = {}) {
       await h.tap(input);
       await h.pause(400, 700);
     }
+    await h.think(1200, 2000);
     // The real links, typed under a blur.
     await h.blurInput(true);
     await h.blur([...mids.map(p => ({ text: p.n, up: 2 })), { re: "^Teammates ·|^🃏 Wild card ·", up: 0 }, { text: "THE 1ST-DOWN TOUCHDOWN", up: 1 }]);
@@ -438,17 +472,25 @@ function fourDownsPlay() {
     ]), { at: "top", dur: 3.2 });
     const tile = n => pg.getByRole("button", { name: n, exact: true }).first();
     await h.pause(1500, 2200);
+    if (rnd() < .6) {
+      h.say([pick([`hmm`, `ok let me shuffle`, `i need to see these differently`])], { at: "mid", dur: 1.8 });
+      await h.tap(pg.getByText("SHUFFLE", { exact: true }));
+      await h.think(1400, 2000);
+    }
     // Changes their mind once: taps a tile, taps it again to unselect.
     const second = pick(groups[3].players.filter(n => !wrong.includes(n)));
     for (const [i, n] of wrong.entries()) {
       if (i === 2) { await h.tap(tile(second)); await h.pause(700, 1000); await h.tap(tile(second)); await h.pause(500, 800); }
       await h.tap(tile(n)); await h.pause(450, 900);
+      if (i === 1) { h.say([pick([`these go together... i think`, `ok what's the 4th one`, `one more...`])], { at: "mid", dur: 2 }); await h.pause(1600, 2300); }
     }
     await h.pause(600, 1000);
     await h.tap(pg.getByText("SUBMIT", { exact: true }));
     await h.pause(300, 400);
     h.say([pick([`ONE AWAY?? 😭`, `one away. which one`, `nooo one away`, `one away again`, `i hate this game`])], { dur: 2.2 });
     await h.pause(2200, 2600);
+    h.say([pick([`ok which one doesn't fit`, `one of these is lying to me`, `hmm`])], { at: "mid", dur: 2 });
+    await h.think(1200, 1800);
     await h.tap(pg.getByText("CLEAR", { exact: true }));
     await h.pause(1100, 1600);
     // The gimme, blurred tile by tile as it's tapped.
@@ -486,11 +528,17 @@ function startSitPlay() {
     ]), { at: "top", dur: 3.4 });
     await h.pause(2200, 2800);
     const undoAt = 1 + Math.floor(rnd() * 4);
+    const stallAt = [2, 3, 4, 5].filter(x => x !== undoAt)[Math.floor(rnd() * 3)];   // not call 1: the hook already names those QBs
     for (let i = 0; i < 6; i++) {
       const c = cards();
       await c.first().waitFor({ timeout: 4000 });
       const pickIdx = rnd() < .55 ? 0 : 1;
       await h.pause(i === 0 ? 300 : 900, i === 0 ? 600 : 1900);
+      if (i === stallAt) {
+        const [a, b] = (await c.allInnerTexts()).map(t => t.split("\n")[1]).map(last);
+        if (a && b) h.say([pick([`${a} or ${b}...`, `ugh ${a} or ${b}`, `was ${a} even good in ${season}?`])], { at: "mid", dur: 2.4 });
+        await h.think(1800, 2600);
+      }
       if (i === undoAt) {
         await h.tap(c.nth(pickIdx));
         await h.pause(600, 900);
