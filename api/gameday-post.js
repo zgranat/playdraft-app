@@ -14,6 +14,7 @@
 // ?dry=1 lists what would post now; ?dry=1&all=1 previews every upcoming game.
 
 import { tagLine } from './threads-post.js';
+import { threadsPublish, alertHtml } from '../lib/publish.js';
 
 const GRAPH = 'https://graph.threads.net';
 const SITE = 'https://www.playdraft.app';
@@ -41,6 +42,7 @@ export function buildGameday(g) {
 }
 
 export default async function handler(req, res) {
+  const deadline = Date.now() + 50000; // maxDuration is 60s
   const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL } = process.env;
   const q = req.query || {};
   const dry = String(q.dry || '') === '1';
@@ -75,7 +77,7 @@ export default async function handler(req, res) {
   const graph = async (pathAndQuery, method = 'GET') => {
     const r = await fetch(`${GRAPH}${pathAndQuery}`, { method });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.error) throw new Error(`threads ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
+    if (!r.ok || j.error) throw new Error(`threads ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 600)}`);
     return j;
   };
 
@@ -86,7 +88,8 @@ export default async function handler(req, res) {
     const post = buildGameday(g);
     try {
       const c = await graph(`/me/threads?media_type=TEXT&text=${encodeURIComponent(post.text)}&poll_attachment=${encodeURIComponent(JSON.stringify(post.poll))}&topic_tag=NFL&access_token=${tok}`, 'POST');
-      const pub = await graph(`/me/threads_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${tok}`, 'POST');
+      // Publish only once Meta has processed the container (see lib/publish.js).
+      const pub = await threadsPublish({ graph, tok, id: c.id, deadline, label: 'threads poll' });
       await redis('SET', key, String(pub.id), 'EX', 30 * 86400);
       await redis('HSET', 'threads:log', `gameday:${g.id}`, JSON.stringify({ id: pub.id, game: 'gameday' }));
       results.push({ id: g.id, ok: true, post: pub.id });
@@ -97,7 +100,7 @@ export default async function handler(req, res) {
         await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: game-day Threads poll failed (${g.label})`, html: `<pre>${String(e.message).replace(/</g, '&lt;').slice(0, 1500)}</pre>` }),
+          body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject: `PlayDraft: game-day Threads poll failed (${g.label})`, html: alertHtml(`The game-day Threads poll for ${g.label} did not go out.`, e.message, { game: g.id, kickoff: g.kickoff, at: new Date().toISOString() }) }),
         }).catch(() => {});
       }
     }
