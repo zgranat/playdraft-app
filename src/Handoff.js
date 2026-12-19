@@ -282,7 +282,7 @@ export default function Handoff({ onExit, dark = false }) {
   if (!data || !puzzle || !linker) return <Shell C={C}><div style={{ minHeight: "60vh" }} /></Shell>;
   const A = byId.get(puzzle.a), B = byId.get(puzzle.b);
   if (!A || !B) return <Shell C={C}><p style={{ color: C.muted }}>Today's Handoff is being rebuilt. Check back soon.</p></Shell>;
-  return <Board key={puzzle.key} C={C} dark={dark} data={data} byId={byId} linker={linker} puzzle={puzzle} A={A} B={B} onExit={onExit} />;
+  return <Board key={puzzle.key} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} onExit={onExit} />;
 }
 
 function Shell({ C, children }) {
@@ -293,7 +293,7 @@ function Shell({ C, children }) {
   );
 }
 
-function Board({ C, dark, data, byId, linker, puzzle, A, B, onExit }) {
+function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
   const SK = puzzle.bonus ? BONUS_STORE : STORE;
   const saved = load(SK);
   // A saved board only belongs to this exact pair: if a day's puzzle is ever
