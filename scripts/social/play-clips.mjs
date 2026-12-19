@@ -394,7 +394,7 @@ function handoffPlay(pz, { hook, end } = {}) {
     // Thinking out loud: what they know about the two players (both are on
     // screen, so this gives nothing away).
     h.say(pick([
-      [`ok ${B.n} was a ${nick(mainTeam(B))}...`, `who else was there`],
+      [`ok ${B.n}. mostly the ${nick(mainTeam(B))}...`, `who else was there`],
       [`${A.n}. ${nick(mainTeam(A))} mostly`, `hmm`],
       [`who played with ${A.n}...`],
     ]), { at: "mid", dur: 3.2 });
@@ -415,7 +415,7 @@ function handoffPlay(pz, { hook, end } = {}) {
       await h.pause(500, 900);
       const t = sharedTeam(f);
       if (t && (i === 0 || rnd() < .5)) {
-        h.say([pick([`${words.slice(-1)[0]} was on the ${nick(t)} right?`, `${f.n}? he was a ${nick(t)}`, `${nick(t)}... ${f.n}`])], { at: "mid", dur: 1.9 });
+        h.say([pick([`${words.slice(-1)[0]} was on the ${nick(t)} right?`, `${f.n}? he played for the ${nick(t)}`, `${nick(t)}... ${f.n}`])], { at: "mid", dur: 1.9 });
         await h.pause(1300, 1800);
       }
       await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(f.n)}\\b`) }).first());
