@@ -20,6 +20,8 @@
 // kicking off within 6.5h as an extra IG Reel and TikTok.
 // ?kind=tiktok (6:30pm ET) posts today's clip to TikTok through Zernio;
 // ?kind=tiktok&what=carousel (12:30pm ET) the photo carousel.
+// ?kind=youtube (4pm ET) posts today's clip as a YouTube Short through Zernio;
+// game-day clips go to YouTube too (in ?kind=gameclip).
 // ?dry=1 returns the post text without publishing.
 
 import { waitFinished, publishWhenReady, threadsPublish, alertHtml, StillProcessing } from '../lib/publish.js';
@@ -206,7 +208,26 @@ export function buildGameDayClip(g, video) {
     text: head,
     ig: { game: 'gameclip', hashtags: CLIP_TAGS_IG, text: `${head}\n\n${clipCta(g.id, 'ig')}${tags ? `\n\n${tags}` : ''}`, video },
     tiktok: { game: 'tiktok', what: 'video', text: `${head}\n\n${clipCta(g.id, 'tiktok')}\n\n#nfl #fantasyfootball #${String(g.away).toLowerCase()} #${String(g.home).toLowerCase()}`, video },
+    youtube: youtubePost(head, video, g.id, 'gameday', [String(g.away).toLowerCase(), String(g.home).toLowerCase()]),
   };
+}
+
+// YouTube Shorts (through Zernio, see postYouTube). Same plain voice as the
+// other captions; YouTube needs a title (max 100) and the link goes in the
+// description with utm_source=youtube.
+function youtubePost(line, video, key, campaign, extraTags = []) {
+  const first = line.split('\n')[0].replace(/(^|\s)#[a-z]\S*/gi, '$1').replace(/\s+/g, ' ').trim();   // hashtags out, "#172" stays
+  const title = first.length <= 100 ? first : `${first.slice(0, 97).replace(/\s+\S*$/, '')}...`;
+  const link = `https://www.playdraft.app/?utm_source=youtube&utm_medium=shorts&utm_campaign=${campaign}`;
+  const cta = dayPick(key + 'y', ['play it free here', 'free, no app', 'try it']);
+  const text = `${first}\n\n${cta}: ${link}\n\n#shorts #nfl #fantasyfootball`;
+  return { game: 'youtube', title, text, video, tags: ['nfl', 'fantasy football', 'nfl trivia', 'football puzzle', ...extraTags] };
+}
+export function buildYouTube(feed, today) {
+  const t = buildTikTok(feed, today, 'video');
+  if (!t) return null;
+  const r = (feed.reels || []).find(x => x.date === today);
+  return { ...youtubePost(t.text, t.video, today, r ? r.game : 'handoff'), n: t.n };
 }
 
 // TikTok (posted through Zernio, see postTikTok): ?kind=tiktok posts today's
@@ -255,7 +276,7 @@ export default async function handler(req, res) {
     || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
   const dry = String((req.query || {}).dry || '') === '1';
   const kq = String((req.query || {}).kind || '');
-  const kind = ['vault', 'reel', 'trivia', 'tiktok', 'gameclip'].includes(kq) ? kq : 'teaser';
+  const kind = ['vault', 'reel', 'trivia', 'tiktok', 'youtube', 'gameclip'].includes(kq) ? kq : 'teaser';
   const today = etToday();
 
   let feed;
@@ -290,14 +311,15 @@ export default async function handler(req, res) {
       }
       post = ready.length ? { game: 'gameclip', text: ready[0].text, clips: ready } : null;
     } catch { post = null; }
-  } else if (kind === 'tiktok') post = buildTikTok(feed, today, String((req.query || {}).what || '') === 'carousel' ? 'carousel' : 'video');
+  } else if (kind === 'youtube') post = buildYouTube(feed, today);
+  else if (kind === 'tiktok') post = buildTikTok(feed, today, String((req.query || {}).what || '') === 'carousel' ? 'carousel' : 'video');
   else post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : buildPost(feed, today);
   if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
   if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
 
   if (kind === 'gameclip') {
     if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
-  } else if (kind === 'tiktok') {
+  } else if (kind === 'tiktok' || kind === 'youtube') {
     if (!process.env.ZERNIO_API_KEY) return res.status(200).json({ skipped: 'ZERNIO_API_KEY not set', today, preview: post });
     if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
   } else if (kind === 'reel') {
@@ -341,7 +363,7 @@ export default async function handler(req, res) {
     // One game per run (each publish waits on Meta's processing): the first
     // due game not posted yet goes to Instagram as a Reel and to TikTok.
     for (const c of post.clips) {
-      const igKey = `ig:posted:gameclip:${c.id}`, ttKey = `tiktok:posted:gameclip:${c.id}`;
+      const igKey = `ig:posted:gameclip:${c.id}`, ttKey = `tiktok:posted:gameclip:${c.id}`, ytKey = `youtube:posted:gameclip:${c.id}`;
       const out = { id: c.id };
       if (IG_ACCESS_TOKEN && !(await redis('GET', igKey))) {
         out.ig = await postInstagram({ redis, key: igKey, today, post: c.ig, envToken: IG_ACCESS_TOKEN, deadline }).catch(async e => { await alert(e.message, 'Instagram', { media: c.ig.video, cid: e.cid }).catch(() => {}); return { error: e.message }; });
@@ -350,9 +372,26 @@ export default async function handler(req, res) {
         out.tiktok = await postTikTok(c.tiktok).then(async r => { await redis('SET', ttKey, String(r.id || 'ok'), 'EX', 4 * 86400); return r; })
           .catch(async e => { await alert(e.message, 'TikTok').catch(() => {}); return { error: e.message }; });
       }
-      if (out.ig || out.tiktok) return res.status(200).json({ ok: true, today, ...out, igRetry });
+      if (process.env.ZERNIO_API_KEY && !(await redis('GET', ytKey))) {
+        out.youtube = await postYouTube(c.youtube).then(async r => { await redis('SET', ytKey, String(r.id || 'ok'), 'EX', 4 * 86400); return r; })
+          .catch(async e => { await alert(e.message, 'YouTube').catch(() => {}); return { error: e.message }; });
+      }
+      if (out.ig || out.tiktok || out.youtube) return res.status(200).json({ ok: true, today, ...out, igRetry });
     }
     return res.status(200).json({ skipped: 'due game clips already posted', today });
+  }
+
+  if (kind === 'youtube') {
+    const key = `youtube:posted:video:${today}`;
+    if (await redis('GET', key)) return res.status(200).json({ skipped: 'already posted today', today });
+    try {
+      const out = await postYouTube(post);
+      await redis('SET', key, String(out.id || 'ok'), 'EX', 3 * 86400);
+      return res.status(200).json({ ok: true, today, ...out });
+    } catch (e) {
+      await alert(e.message, 'YouTube').catch(() => {});
+      return res.status(500).json({ error: e.message, today });
+    }
   }
 
   if (kind === 'tiktok') {
@@ -583,14 +622,29 @@ async function zernio(pathAndQuery, body) {
   if (!r.ok || j.error) throw new Error(`zernio ${pathAndQuery.split('?')[0]} ${r.status}: ${JSON.stringify(j.error || j).slice(0, 300)}`);
   return j;
 }
+async function zernioAccount(platform, envId) {
+  if (envId) return envId;
+  const a = await zernio(`/accounts?platform=${platform}`);
+  const acct = (a.accounts || []).find(x => x.platform === platform && x.isActive !== false);
+  if (!acct) throw new Error(`zernio: no ${platform} account connected`);
+  return acct._id;
+}
+// YouTube Short: vertical video under 3 min is published as a Short. Public,
+// not made for kids (Zack, Dec 18), category 20 (Gaming).
+export async function postYouTube(post) {
+  const accountId = await zernioAccount('youtube', process.env.ZERNIO_YOUTUBE_ACCOUNT_ID);
+  const res = await zernio('/posts', {
+    content: post.text,
+    mediaItems: [{ type: 'video', url: post.video }],
+    platforms: [{ platform: 'youtube', accountId, platformSpecificData: { title: post.title, visibility: 'public', madeForKids: false, categoryId: '20' } }],
+    tags: post.tags,
+    publishNow: true,
+  });
+  const p = res.post || res;
+  return { id: p._id || p.id, status: p.status, title: post.title, n: post.n };
+}
 export async function postTikTok(post) {
-  let accountId = process.env.ZERNIO_TIKTOK_ACCOUNT_ID;
-  if (!accountId) {
-    const a = await zernio('/accounts?platform=tiktok');
-    const acct = (a.accounts || []).find(x => x.platform === 'tiktok' && x.isActive !== false);
-    if (!acct) throw new Error('zernio: no TikTok account connected');
-    accountId = acct._id;
-  }
+  const accountId = await zernioAccount('tiktok', process.env.ZERNIO_TIKTOK_ACCOUNT_ID);
   const common = { privacy_level: 'PUBLIC_TO_EVERYONE', allow_comment: true, content_preview_confirmed: true, express_consent_given: true };
   const body = post.what === 'carousel'
     ? {
