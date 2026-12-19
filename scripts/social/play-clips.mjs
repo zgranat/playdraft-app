@@ -153,9 +153,12 @@ const PHONE_JS = () => {
       if (!isText(e.target)) return;
       kb.classList.add("on");
       if (!pad) { pad = document.createElement("div"); pad.style.height = "320px"; document.body.appendChild(pad); }
-      // Like iOS: scroll the box up so it (and its suggestions) clear the keyboard.
+      // Like iOS: scroll only as far as needed for the box and the first few
+      // suggestions to clear the keyboard, so the rest of the puzzle (the
+      // start player above the box) stays on screen.
       const r = e.target.getBoundingClientRect();
-      if (r.top > 150) setTimeout(() => window.scrollBy({ top: r.top - 130, behavior: "smooth" }), 60);
+      const need = r.bottom + 130 - (innerHeight - 262);
+      if (need > 0) setTimeout(() => window.scrollBy({ top: Math.min(need, r.top - 100), behavior: "smooth" }), 60);
     });
     addEventListener("focusout", e => { if (isText(e.target)) kb.classList.remove("on"); });
     addEventListener("keydown", e => {
@@ -272,7 +275,7 @@ async function recordClip(browser, { date, hash, play, out }) {
     say: (lines, { at = "low", dur = 2.2 } = {}) => {
       const has = lines.some(l => plain(l) !== l);
       if (has && emojiLeft > 0 && rnd() < .6) emojiLeft--; else lines = lines.map(plain).filter(Boolean);
-      caps.push({ lines, top: at === "top" ? 300 : at === "mid" ? 820 : 1290, from: now(), to: now() + dur }); },
+      caps.push({ lines, top: at === "top" ? 150 : at === "mid" ? 820 : 1290, from: now(), to: now() + dur }); },
     async tap(loc) { await loc.scrollIntoViewIfNeeded().catch(() => {}); await loc.tap(); },
     // Types like a thumb: uneven gaps, a pause between words, maybe one typo fixed.
     async type(text, { typo = false } = {}) {
@@ -301,12 +304,15 @@ async function recordClip(browser, { date, hash, play, out }) {
     blurInput: on => pg.evaluate(v => { window.__pdx.input = v; }, on),
     scroll: (dy) => pg.evaluate(y => window.scrollBy({ top: y, behavior: "smooth" }), dy),
   };
-  const info = await play(pg, h);
+  const info = await play(pg, h).catch(async e => {
+    if (process.env.PDX_DEBUG) await pg.screenshot({ path: process.env.PDX_DEBUG }).catch(() => {});   // what the page looked like when it failed
+    throw e;
+  });
   const tEnd = now() + 0.1;
   // End: the question, then a plain "where to play" line in the same caption
   // style (no ad-style button).
   caps.push({ lines: (info.end || []).map(plain), top: 1290, from: tEnd, to: tEnd + 2.8 });
-  caps.push({ lines: [pick([`it's free. playdraft.app`, `playdraft.app if you wanna try`, `free on playdraft.app, no app needed`, `it's on playdraft.app (free)`])], top: 300, from: tEnd + 0.6, to: tEnd + 2.8 });
+  caps.push({ lines: [pick([`it's free. playdraft.app`, `playdraft.app if you wanna try`, `free on playdraft.app, no app needed`, `it's on playdraft.app (free)`])], top: 150, from: tEnd + 0.6, to: tEnd + 2.8 });
   await pg.waitForTimeout(2900);
   const tStop = now();
   await cdp.send("Page.stopScreencast");
@@ -439,7 +445,15 @@ function handoffPlay(pz, { hook, end } = {}) {
     await h.blurInput(false);
     await pg.getByText("TOUCHDOWN", { exact: true }).first().waitFor({ timeout: 5000 });
     await h.pause(500, 700);
-    await pg.getByText("TOUCHDOWN", { exact: true }).first().evaluate(el => el.scrollIntoView({ behavior: "smooth", block: "center" }));
+    // Show the whole board from the start player down to the touchdown
+    // (start player just under the nav), not just the result.
+    await pg.evaluate(() => {
+      const td = [...document.querySelectorAll("*")].find(e => e.children.length === 0 && e.textContent.trim() === "TOUCHDOWN");
+      const st = [...document.querySelectorAll("span")].find(e => e.textContent.trim() === "START");
+      const top = st ? st.getBoundingClientRect().top - 110 : 0;
+      const tdBottom = td ? td.getBoundingClientRect().bottom + 60 - innerHeight : 0;
+      window.scrollBy({ top: Math.max(tdBottom, Math.min(top, tdBottom + 400)), behavior: "smooth" });
+    });
     const down = ["1st", "2nd", "3rd", "4th"][fumbles.length];
     h.say(pick([[`TOUCHDOWN 😤`, `${down} down tho`], [`finally`, `${down} down but it counts`], [`got it on ${down} down`], [`TD. took me long enough`]]), { dur: 2.6 });
     await h.pause(2600, 3000);
