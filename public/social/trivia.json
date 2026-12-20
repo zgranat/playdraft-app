@@ -363,5 +363,21 @@
    "Lavonte David",
    "Tyreek Hill"
   ]
+ },
+ "2027-01-09": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Bills and the Texans. \ud83c\udfc8\n\nGo. Replies are open.",
+  "answers": [
+   "Stefon Diggs",
+   "Brandin Cooks",
+   "Robert Woods",
+   "Tyrod Taylor",
+   "Devin Singletary",
+   "Duke Johnson",
+   "Case Keenum"
+  ],
+  "used": [
+   "BUF-HOU"
+  ]
  }
 }

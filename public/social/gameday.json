@@ -1,40 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_15_SEA_PHI",
-   "kickoff": "2026-12-19T17:00:00-05:00",
-   "slot": "Saturday",
-   "away": "SEA",
-   "home": "PHI",
-   "label": "SEA @ PHI",
-   "qbA": {
-    "id": "00-0034869",
-    "n": "Sam Darnold"
-   },
-   "qbB": {
-    "id": "00-0039398",
-    "n": "Joe Milton III"
-   },
-   "par": 2
-  },
-  {
-   "id": "2026_15_CHI_BUF",
-   "kickoff": "2026-12-19T20:20:00-05:00",
-   "slot": "Saturday",
-   "away": "CHI",
-   "home": "BUF",
-   "label": "CHI @ BUF",
-   "qbA": {
-    "id": "00-0039918",
-    "n": "Caleb Williams"
-   },
-   "qbB": {
-    "id": "00-0034857",
-    "n": "Josh Allen"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_15_DAL_LA",
    "kickoff": "2026-12-20T16:25:00-05:00",
    "slot": "Sunday",
@@ -218,6 +184,23 @@
    "qbB": {
     "id": "00-0033077",
     "n": "Dak Prescott"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_16_NYG_DET",
+   "kickoff": "2026-12-28T20:15:00-05:00",
+   "slot": "MNF",
+   "away": "NYG",
+   "home": "DET",
+   "label": "NYG @ DET",
+   "qbA": {
+    "id": "00-0039923",
+    "n": "J.J. McCarthy"
+   },
+   "qbB": {
+    "id": "00-0033106",
+    "n": "Jared Goff"
    },
    "par": 2
   }
