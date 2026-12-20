@@ -406,12 +406,6 @@ export default async function handler(req, res) {
       await redis('SET', key, String(out.id || 'ok'), 'EX', 3 * 86400);
       return res.status(200).json({ ok: true, today, ...out });
     } catch (e) {
-      // Dec 19 2026: TikTok rejects every public photo post (a TikTok-side
-      // outage Zernio has reported). Skip the carousel quietly until it's
-      // fixed; the evening video still posts. Any other error still alerts.
-      if (post.what === 'carousel' && /rejecting public photo posts/i.test(e.message)) {
-        return res.status(200).json({ skipped: 'TikTok is rejecting public photo posts right now (TikTok outage)', today, detail: e.message });
-      }
       await alert(e.message, 'TikTok').catch(() => {});
       return res.status(500).json({ error: e.message, today });
     }
@@ -673,18 +667,23 @@ export async function postYouTube(post) {
   const p = res.post || res;
   return { id: p._id || p.id, status: p.status, title: post.title, n: post.n };
 }
+function tiktokMusic() {
+  const id = (process.env.ZERNIO_TIKTOK_MUSIC_ID || '').trim();
+  return id ? { musicSoundInfo: { musicSoundId: id } } : { autoAddMusic: true, auto_add_music: true };
+}
 export async function postTikTok(post) {
   const accountId = await zernioAccount('tiktok', process.env.ZERNIO_TIKTOK_ACCOUNT_ID);
   const common = { privacy_level: 'PUBLIC_TO_EVERYONE', allow_comment: true, content_preview_confirmed: true, express_consent_given: true };
   const body = post.what === 'carousel'
     ? {
       // Photo posts: `content` becomes the 90-char title; the caption is `description`.
-      // No auto music: TikTok picks a random track (Zack found it odd, Dec 18);
-      // the API can't choose a specific sound, so carousels go out silent.
+      // TikTok now rejects photo posts without a music track (Dec 20 2026).
+      // Set ZERNIO_TIKTOK_MUSIC_ID (an id from GET /v1/accounts/{id}/tiktok/commercial-music)
+      // to pin one track; otherwise Zernio attaches a trending Commercial Music track.
       content: post.text.split('\n')[0].replace(/#\S+/g, '').trim().slice(0, 90),
       mediaItems: post.images.map(url => ({ type: 'image', url })),
       platforms: [{ platform: 'tiktok', accountId }],
-      tiktokSettings: { ...common, media_type: 'photo', photo_cover_index: 0, description: post.text, auto_add_music: false },
+      tiktokSettings: { ...common, media_type: 'photo', photo_cover_index: 0, description: post.text, ...tiktokMusic() },
       publishNow: true,
     }
     : {
