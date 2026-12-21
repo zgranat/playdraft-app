@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } from "./startSitUi";
-import NextUp, { UpNext } from "./NextUp";
+import NextUp, { UpNext, askShowing } from "./NextUp";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine } from "./daily";
 
@@ -655,7 +655,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
           <button onClick={shareThreads} style={{ marginLeft: "8px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
             POST TO THREADS
           </button>
-          {!puzzle.bonus && <UpNext current="handoff" dark={dark} />}
+          {!puzzle.bonus && <UpNext current="handoff" dark={dark} won={done === "won"} />}
           <div style={{ marginTop: "16px", textAlign: "left" }}>
             <div style={label}>THE 1ST-DOWN TOUCHDOWN</div>
             <div style={{ marginTop: "6px", fontSize: "15px", fontWeight: 600 }}>
@@ -700,7 +700,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
    draft_sub flag), so one signup covers all three. */
 function Remind({ C }) {
   const [email, setEmail] = useState("");
-  const [state, setState] = useState(subscribed() ? "done" : "idle");
+  const [state, setState] = useState(subscribed() || askShowing("handoff") ? "done" : "idle");
   if (state === "done") return null;
   const submit = () => {
     const v = email.trim();

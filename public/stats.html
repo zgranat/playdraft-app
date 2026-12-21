@@ -120,6 +120,14 @@ form button{font:600 16px 'Libre Franklin',sans-serif;min-height:44px;padding:0 
     <p class="note">People who finished one game and tapped straight into another (from Dec 18, 2026), added up over the chosen range.</p>
     <div class="scroll"><table id="goTable"></table></div>
 
+    <h2>Reminder signups, by where we asked</h2>
+    <p class="note">Finish ask: the card under Up next when a game ends, at most once a day per player (from Dec 22, 2026). Email box: the signup lower on each result screen. Added up over the chosen range.</p>
+    <div class="scroll"><table id="remTable"></table></div>
+
+    <h2>Coming back, by first game</h2>
+    <p class="note">New visitors split by the first game they opened that day, and how many came back the next day / within 3 days. Only days old enough to know (from Dec 22, 2026).</p>
+    <div class="scroll"><table id="fgTable"></table></div>
+
     <h2>What players told us</h2>
     <p class="note" id="fbNote">From the feedback box on every result screen and the home page.</p>
     <div id="feedback"></div>
@@ -319,7 +327,7 @@ function render() {
   $('#loopTable').innerHTML = `<thead><tr><th>Day</th><th>Players</th><th>On a streak</th><th>Calendar added / opened</th><th>Day cards shared</th><th>Visits from shares</th></tr></thead><tbody>` +
     days.slice(-14).reverse().map(d => `<tr><td>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</td><td>${d.dau}</td><td>${L(d, 'streak_on')}</td><td>${L(d, 'cal_add')} / ${L(d, 'cal_open')}</td><td>${L(d, 'day_share')}</td><td>${L(d, 'share_open')}</td></tr>`).join('') + '</tbody>';
 
-  const GO = [['fd', 'Four Downs'], ['ss', 'Start/Sit'], ['ho', 'Handoff']];
+  const GO = [['ho', 'Handoff'], ['ss', 'Start/Sit'], ['fd', 'Four Downs']];
   $('#goTable').innerHTML = `<thead><tr><th>Finished</th>${GO.map(([, n]) => `<th>To ${n}</th>`).join('')}<th>Went on</th></tr></thead><tbody>` +
     GO.map(([a, n]) => {
       const c = GO.map(([b]) => (a === b ? null : sum(days, d => L(d, `go_${a}_${b}`))));
@@ -327,6 +335,25 @@ function render() {
       const went = c.reduce((x, v) => x + (v || 0), 0);
       return `<tr><td>${n}</td>${c.map(v => `<td>${v == null ? '–' : v}</td>`).join('')}<td>${went} of ${fin} finishers</td></tr>`;
     }).join('') + '</tbody>';
+
+  // reminder signups by placement, over the range
+  const SUB = { fd: 'fd_subscribe', ss: 'lineup_subscribe', ho: 'handoff_subscribe' };
+  const REM = [['Finish ask shown', g => `rem_shown_${g}`], ['Finish ask: calendar', g => `rem_cal_${g}`], ['Finish ask: email', g => `rem_mail_${g}`], ['Email box', g => SUB[g]]];
+  $('#remTable').innerHTML = `<thead><tr><th>Placement</th>${GO.map(([, n]) => `<th>${n}</th>`).join('')}<th>Total</th></tr></thead><tbody>` +
+    REM.map(([l, k]) => { const c = GO.map(([g]) => sum(days, d => L(d, k(g)))); return `<tr><td>${l}</td>${c.map(v => `<td>${v}</td>`).join('')}<td>${c.reduce((a, v) => a + v, 0)}</td></tr>`; }).join('') +
+    `<tr><td>Finish ask dismissed</td><td colspan="3"></td><td>${sum(days, d => L(d, 'rem_x'))}</td></tr></tbody>`;
+
+  // return by first game, mature days only
+  const fgDays = done.filter(d => d.d <= isoAgo(4) && d.fgNew && Object.keys(d.fgNew).length && (!range || d.d >= days[0].d));
+  const fgSum = (k, g) => sum(fgDays, d => (d[k] || {})[g] || 0);
+  const fgRows = GO.map(([g, n]) => [n, fgSum('fgNew', g), fgSum('fgBack1', g), fgSum('fgBack3', g)]);
+  const opened = fgRows.reduce((a, r) => a + r[1], 0);
+  const none = ['Opened no game', Math.max(0, sum(fgDays, d => d.new) - opened),
+    Math.max(0, sum(fgDays, d => sum(Object.values(d.back1 || {}), v => v)) - fgRows.reduce((a, r) => a + r[2], 0)),
+    Math.max(0, sum(fgDays, d => sum(Object.values(d.back3 || {}), v => v)) - fgRows.reduce((a, r) => a + r[3], 0))];
+  $('#fgTable').innerHTML = `<thead><tr><th>First game</th><th>New visitors</th><th>Next day</th><th>Within 3 days</th></tr></thead><tbody>` +
+    (fgDays.length ? [...fgRows, none].map(([n, nw, b1, b3]) => `<tr><td>${n}</td><td>${nw}</td><td>${b1} (${pct(b1, nw)})</td><td>${b3} (${pct(b3, nw)})</td></tr>`).join('')
+      : '<tr><td colspan="4">No day is old enough yet. The first rates show 4 days after this shipped.</td></tr>') + '</tbody>';
 
   // feedback: taps in range, then every written comment (newest first)
   const FBG = { fourdowns: 'Four Downs', startsit: 'Start/Sit', handoff: 'Handoff', home: 'Home page' };

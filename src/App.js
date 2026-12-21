@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineupNumber } from "./lineupMeta";
-import NextUp, { UpNext } from "./NextUp";
+import NextUp, { UpNext, askShowing } from "./NextUp";
 import FeedbackBox from "./Feedback";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine } from "./daily";
@@ -2353,7 +2353,8 @@ function ReminderSignup({dark,won}) {
       ✅ DAILY REMINDER IS ON
     </div>
   );
-  if(state==="hidden") return null;
+  // The finish ask under Up next already asked on this screen (src/NextUp.js).
+  if(state==="hidden"||askShowing("fourdowns")) return null;
 
   const submit=()=>{
     const v=email.trim();
@@ -2362,7 +2363,7 @@ function ReminderSignup({dark,won}) {
     fetch("/api/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:v})})
       .then(r=>r.json())
       .then(d=>{
-        if(d&&d.ok){ try{localStorage.setItem("draft_sub","1");}catch{} setState("done"); }
+        if(d&&d.ok){ try{localStorage.setItem("draft_sub","1");}catch{} setState("done"); trackEvent("fd_subscribe"); }
         else { setErr("Couldn't sign up — try again later."); setState("idle"); }
       })
       .catch(()=>{setErr("Couldn't sign up — try again later.");setState("idle");});
@@ -2468,7 +2469,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
               {copied?"✓ COPIED":"COPY"}
             </button>
           </div>
-          {mode==="daily"&&<UpNext current="fourdowns" dark={dark}/>}
+          {mode==="daily"&&<UpNext current="fourdowns" dark={dark} won={won}/>}
         </div>
 
         {/* Category reveals */}
