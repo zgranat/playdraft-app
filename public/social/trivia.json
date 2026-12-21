@@ -1,20 +1,4 @@
 {
- "2026-12-13": {
-  "kind": "teams",
-  "text": "Name a player who played for both the Ravens and the Raiders. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
-  "answers": [
-   "DeSean Jackson",
-   "Latavius Murray",
-   "Matt Schaub",
-   "Nelson Agholor",
-   "Michael Crabtree",
-   "Darren Waller",
-   "Kenyan Drake"
-  ],
-  "used": [
-   "BAL-LV"
-  ]
- },
  "2026-12-14": {
   "kind": "poll",
   "text": "Better career: Aaron Rodgers or Drew Brees? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -378,6 +362,19 @@
   ],
   "used": [
    "BUF-HOU"
+  ]
+ },
+ "2027-01-10": {
+  "kind": "poll",
+  "text": "Better career: A.J. Green or Keenan Allen? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Green",
+   "option_b": "Allen"
+  },
+  "answers": [],
+  "used": [
+   "A.J. Green",
+   "Keenan Allen"
   ]
  }
 }
