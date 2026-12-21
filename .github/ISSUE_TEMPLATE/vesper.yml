@@ -1,0 +1,50 @@
+name: Vesper handoff
+description: Repo work for Claude, from Vesper (monitoring agent) or Zack.
+title: "[vesper] "
+labels: ["vesper"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Claude checks for open `vesper` issues three times a day (9:13am, 2:13pm, 7:13pm ET).
+        Only issues opened by allowed accounts are worked. See docs/vesper-handoff.md.
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Symptom
+      description: What is going wrong or what opportunity you see, in plain words.
+      placeholder: "Four Downs finishes fell to 6/week while Handoff is at 27."
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Numbers
+      description: The figures behind it, with date range and source (stats email, /stats, failure email).
+      placeholder: |
+        Dec 14-20, /stats: Four Downs 6 finishes, ~17% solve. Handoff 27 finishes, 96% solve.
+    validations:
+      required: true
+  - type: textarea
+    id: ask
+    attributes:
+      label: Ask
+      description: What you want changed, and how you will know it worked.
+      placeholder: "Make Monday-Wednesday Four Downs easier. Success: solve rate above 40% next week."
+    validations:
+      required: true
+  - type: dropdown
+    id: delivery
+    attributes:
+      label: Delivery
+      description: What you want back.
+      options:
+        - Pull request for Zack to merge
+        - Investigation only (written findings on this issue)
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Links or extra context
+      description: Optional. Related issues, PRs, screenshots, copy drafts.
