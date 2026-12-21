@@ -94,6 +94,18 @@ export default async function handler(req, res) {
             await fetch(`${base}/hincrby/${encodeURIComponent(k1)}/${encodeURIComponent(src3)}/1`, { headers });
             await fetch(`${base}/expire/${encodeURIComponent(k1)}/3888000`, { headers });
           }
+          // The same return, split by the first game they opened that day
+          // (fg:who, written by api/event.js; fd / ss / ho).
+          let game = null;
+          try {
+            game = JSON.parse(await (await fetch(`${base}/hget/${encodeURIComponent(`fg:who:${first}`)}/${encodeURIComponent(anonId)}`, { headers })).text()).result;
+          } catch {}
+          if (game) {
+            for (const k of gap === 1 ? [`fg:ret3:${first}`, `fg:ret1:${first}`] : [`fg:ret3:${first}`]) {
+              await fetch(`${base}/hincrby/${encodeURIComponent(k)}/${encodeURIComponent(game)}/1`, { headers });
+              await fetch(`${base}/expire/${encodeURIComponent(k)}/3888000`, { headers });
+            }
+          }
         }
       }
     }

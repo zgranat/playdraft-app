@@ -77,7 +77,9 @@ export default async function handler(req, res) {
       'a2hs_tap', 'a2hs_installed',
       'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open',
       'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd',
-      'discord_add', 'discord_line'];
+      'discord_add', 'discord_line',
+      'rem_shown_fd', 'rem_shown_ss', 'rem_shown_ho', 'rem_cal_fd', 'rem_cal_ss', 'rem_cal_ho',
+      'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_x', 'fd_subscribe', 'handoff_subscribe'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -185,11 +187,24 @@ export default async function handler(req, res) {
 
     // ---- 3-day return by first-touch source ----
     const cohortCmds = [];
-    cohortDays.forEach(c => cohortCmds.push(['HGETALL', `src:new:${c.d}`], ['HGETALL', `src:ret3:${c.d}`]));
+    cohortDays.forEach(c => cohortCmds.push(['HGETALL', `src:new:${c.d}`], ['HGETALL', `src:ret3:${c.d}`],
+      ['HGETALL', `fg:new:${c.d}`], ['HGETALL', `fg:ret3:${c.d}`], ['SCARD', `visitors:new:${c.d}`]));
     const cohortOut = await pipe(cohortCmds);
     const ret = {};
+    // 3-day return by the first game a new visitor opened (api/event.js
+    // fg:*), mature cohorts only. "none" = new visitors who opened no game.
+    const fgRet = { ho: { n: 0, b: 0 }, ss: { n: 0, b: 0 }, fd: { n: 0, b: 0 }, none: { n: 0, b: 0 } };
+    let fgTracked = false;
     cohortDays.forEach((c, k) => {
-      const nw = hashOf(cohortOut[2 * k]), bk = hashOf(cohortOut[2 * k + 1]);
+      const nw = hashOf(cohortOut[5 * k]), bk = hashOf(cohortOut[5 * k + 1]);
+      const fn = hashOf(cohortOut[5 * k + 2]), fb = hashOf(cohortOut[5 * k + 3]), newAll = Number(cohortOut[5 * k + 4]) || 0;
+      if (c.mature && Object.keys(fn).length) {
+        fgTracked = true;
+        let opened = 0, back = 0;
+        ['ho', 'ss', 'fd'].forEach(g => { fgRet[g].n += fn[g] || 0; fgRet[g].b += fb[g] || 0; opened += fn[g] || 0; back += fb[g] || 0; });
+        const backAll = Object.values(bk).reduce((a, v) => a + v, 0);
+        fgRet.none.n += Math.max(0, newAll - opened); fgRet.none.b += Math.max(0, backAll - back);
+      }
       const touch = s => (ret[s] = ret[s] || { newAll: 0, backAll: 0, newMature: 0, backMature: 0 });
       Object.entries(nw).forEach(([s, v]) => { const r = touch(s); r.newAll += v; if (c.mature) r.newMature += v; });
       Object.entries(bk).forEach(([s, v]) => { const r = touch(s); r.backAll += v; if (c.mature) r.backMature += v; });
@@ -266,22 +281,48 @@ export default async function handler(req, res) {
         ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}
       <div style="height:8px"></div>
       ${table(`
-        <tr><td style="${td}color:#888;">Game to game, 7 days</td><td style="${td}text-align:right;color:#888;">To Four Downs</td><td style="${td}text-align:right;color:#888;">To Start/Sit</td><td style="${td}text-align:right;color:#888;">To Handoff</td></tr>
-        ${[['fd', 'From Four Downs'], ['ss', 'From Start/Sit'], ['ho', 'From Handoff']].map(([a, l]) => `<tr><td style="${td}">${l}</td>${['fd', 'ss', 'ho'].map(b => `<td style="${num}">${a === b ? '<span style="' + dim + '">–</span>' : wk.ev[`go_${a}_${b}`]}</td>`).join('')}</tr>`).join('')}`)}`;
+        <tr><td style="${td}color:#888;">Game to game, 7 days</td><td style="${td}text-align:right;color:#888;">To Handoff</td><td style="${td}text-align:right;color:#888;">To Start/Sit</td><td style="${td}text-align:right;color:#888;">To Four Downs</td><td style="${td}text-align:right;color:#888;">Went on</td></tr>
+        ${[['ho', 'From Handoff'], ['ss', 'From Start/Sit'], ['fd', 'From Four Downs']].map(([a, l]) => {
+          const went = ['ho', 'ss', 'fd'].reduce((n, b) => n + (a === b ? 0 : wk.ev[`go_${a}_${b}`]), 0);
+          return `<tr><td style="${td}">${l}</td>${['ho', 'ss', 'fd'].map(b => `<td style="${num}">${a === b ? '<span style="' + dim + '">–</span>' : wk.ev[`go_${a}_${b}`]}</td>`).join('')}<td style="${num}">${went} <span style="${dim}">of ${gw[a].finished}</span></td></tr>`;
+        }).join('')}`)}`;
+
+    // Reminder signups by where they were asked (src/NextUp.js FinishAsk,
+    // and each game's email box lower on the result screen).
+    const SUB = { fd: 'fd_subscribe', ss: 'lineup_subscribe', ho: 'handoff_subscribe' };
+    const remRows = [
+      ['Finish ask shown', g => wk.ev[`rem_shown_${g}`]],
+      ['Finish ask: calendar', g => wk.ev[`rem_cal_${g}`]],
+      ['Finish ask: email', g => wk.ev[`rem_mail_${g}`]],
+      ['Email box', g => wk.ev[SUB[g]]],
+    ];
+    const remTotal = ['fd', 'ss', 'ho'].reduce((n, g) => n + wk.ev[`rem_cal_${g}`] + wk.ev[`rem_mail_${g}`] + wk.ev[SUB[g]], 0);
+    const goTotal = (e) => ['go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd'].reduce((n, t) => n + e[t], 0);
+    const remSum = (e) => ['fd', 'ss', 'ho'].reduce((n, g) => n + e[`rem_cal_${g}`] + e[`rem_mail_${g}`] + e[SUB[g]], 0);
 
     const backHtml = `
       ${h3('Coming back', 'Return rate counts only first visits 4–10 days old, which have had their full 3 days.')}
       ${table(`
         ${tr2('Came back within 3 days', show(pct(retTotal.b, retTotal.n), '%'), `${retTotal.b} of ${retTotal.n} new visitors`)}
         ${tr2('Returning visitors, 7 days', wk.retV)}
-        ${tr2('Start/Sit reminder signups, 7 days', gw.ss.subs)}
-        ${tr2('Reminder subscribers, total', Number(subCount) || 0)}
+        ${tr2('Reminder signups, 7 days', remTotal, 'calendar and email, every placement (table below)')}
+        ${tr2('Reminder subscribers, total', Number(subCount) || 0, 'email list')}
         ${tr2('On a 2+ day streak, 7 days', wk.ev.streak_on, 'player-days that kept a PlayDraft streak going')}
         ${tr2('Calendar reminders, 7 days', `${wk.ev.cal_add} added`, `${wk.ev.cal_open} visits from a reminder`)}
         ${tr2('Add to home screen, 7 days', `${wk.ev.a2hs_tap} tapped`, `${wk.ev.a2hs_installed} installed (Android only reports this)`)}`)}
       ${retRows.length ? `<div style="height:8px"></div>${table(`
         <tr><td style="${td}color:#888;">First-touch source</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td><td style="${td}text-align:right;color:#888;">Rate</td></tr>
-        ${retRows.map(([s, v]) => `<tr><td style="${td}">${s}</td><td style="${num}">${v.newAll}</td><td style="${num}">${v.backAll}</td><td style="${num}">${v.newMature ? `${pct(v.backMature, v.newMature)}%` : `<span style="${dim}">pending</span>`}</td></tr>`).join('')}`)}` : ''}`;
+        ${retRows.map(([s, v]) => `<tr><td style="${td}">${s}</td><td style="${num}">${v.newAll}</td><td style="${num}">${v.backAll}</td><td style="${num}">${v.newMature ? `${pct(v.backMature, v.newMature)}%` : `<span style="${dim}">pending</span>`}</td></tr>`).join('')}`)}` : ''}
+      <div style="height:8px"></div>
+      ${table(`
+        <tr><td style="${td}color:#888;">Reminder signups by placement, 7 days</td><td style="${td}text-align:right;color:#888;">Handoff</td><td style="${td}text-align:right;color:#888;">Start/Sit</td><td style="${td}text-align:right;color:#888;">Four Downs</td></tr>
+        ${remRows.map(([l, f]) => `<tr><td style="${td}">${l}</td>${['ho', 'ss', 'fd'].map(g => `<td style="${num}">${f(g)}</td>`).join('')}</tr>`).join('')}`)}
+      <p style="${F}color:#888;font-size:12px;margin:4px 0 0;">Finish ask: the card under Up next when a game ends (once a day, dismissed ${wk.ev.rem_x} time${wk.ev.rem_x === 1 ? '' : 's'} this week). Email box: the signup lower on the result screen.</p>
+      <div style="height:8px"></div>
+      ${table(`
+        <tr><td style="${td}color:#888;">3-day return by first game</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td><td style="${td}text-align:right;color:#888;">Rate</td></tr>
+        ${fgTracked ? [['ho', 'Handoff'], ['ss', 'Start/Sit'], ['fd', 'Four Downs'], ['none', 'Opened no game']].map(([g, l]) => `<tr><td style="${td}">${l}</td><td style="${num}">${fgRet[g].n}</td><td style="${num}">${fgRet[g].b}</td><td style="${num}">${show(pct(fgRet[g].b, fgRet[g].n), '%')}</td></tr>`).join('')
+          : `<tr><td style="${td}${dim}" colspan="4">Tracked from Dec 22, 2026. First rates show once a cohort is 4 days old.</td></tr>`}`)}`;
 
     const ssCalls = avg(ls.calls || 0, ls.players || 0);
     const detailHtml = `
@@ -411,7 +452,10 @@ export default async function handler(req, res) {
         ${trW('Four Downs shared', gw.fd.shared, gp.fd.shared)}
         ${trW('Handoff opened', gw.ho.opened, gp.ho.opened)}
         ${trW('Handoff finished', gw.ho.finished, gp.ho.finished)}
-        ${trW('Handoff shared', gw.ho.shared, gp.ho.shared)}`)}
+        ${trW('Handoff shared', gw.ho.shared, gp.ho.shared)}
+        ${trW('Game to game taps', goTotal(wk.ev), goTotal(prev.ev))}
+        ${trW('Handoff → Start/Sit', wk.ev.go_ho_ss, prev.ev.go_ho_ss)}
+        ${trW('Reminder signups', remSum(wk.ev), remSum(prev.ev))}`)}
       <p style="${F}color:#111;font-size:14px;line-height:1.5;margin:10px 0 0;">${flags.length
         ? `<b>Worth a look:</b><br>${flags.map(f => `· ${f}`).join('<br>')}`
         : '<b>Nothing changed that needs you.</b> 3-day return ' + show(rr, '%') + ', ' + (Number(subCount) || 0) + ' reminder subscriber' + ((Number(subCount) || 0) === 1 ? '' : 's') + '.'}</p>`;
@@ -473,7 +517,8 @@ export default async function handler(req, res) {
       yesterday: { visitors: y.visitors, new: y.newV, returning: y.retV, bounced, games: gy },
       week: { visitors: wk.visitors, new: wk.newV, returning: wk.retV, games: gw, finished: wFinished, shared: wShared,
         via, fromShareNew, fromShareFin, startsit: ls },
-      returns: { rate: pct(retTotal.b, retTotal.n), back: retTotal.b, of: retTotal.n, bySource: ret },
+      returns: { rate: pct(retTotal.b, retTotal.n), back: retTotal.b, of: retTotal.n, bySource: ret, byFirstGame: fgTracked ? fgRet : null },
+      reminders: { total: remTotal, byPlacement: Object.fromEntries(remRows.map(([l, f]) => [l, { ho: f('ho'), ss: f('ss'), fd: f('fd') }])) },
       subscribers: Number(subCount) || 0, sources, channels: chan, social, growth,
       feedback: { taps: fbTaps, comments: fbComments.length, yesterday: fbYesterday.length },
     });

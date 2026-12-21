@@ -23,6 +23,13 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // Game to game: tapped from one game's result screen into another
   // (go_<from>_<to>; ss = Start/Sit, fd = Four Downs, ho = Handoff).
   'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd',
+  // Reminder ask at the finish moment (FinishAsk in src/NextUp.js), by the
+  // game whose result screen showed it (fd / ss / ho): shown, set a calendar
+  // reminder, signed up by email; and dismissed. fd_subscribe = the email box
+  // at the bottom of Four Downs' result (Start/Sit and Handoff already send
+  // lineup_subscribe and handoff_subscribe).
+  'rem_shown_fd', 'rem_shown_ss', 'rem_shown_ho', 'rem_cal_fd', 'rem_cal_ss', 'rem_cal_ho',
+  'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_x', 'fd_subscribe',
   // Tapped "Add to Discord" on playdraft.app/discord (public/discord.html),
   // and the "Add PlayDraft to your league's Discord" line on result screens.
   'discord_add', 'discord_line']);
@@ -32,6 +39,8 @@ const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES]);
 const FINISH_GAME = { win: 'fourdowns', loss: 'fourdowns', lineup_win: 'startsit', lineup_loss: 'startsit', lineup_push: 'startsit',
   handoff_win: 'handoff', handoff_loss: 'handoff', bonus_win: 'handoff', bonus_loss: 'handoff' };
 const START_GAME = { start: 'fourdowns', lineup_start: 'startsit', handoff_start: 'handoff' };
+// The first game a new visitor opens, for "3-day return by first game".
+const OPEN_GAME = { fd_open: 'fd', lineup_open: 'ss', handoff_open: 'ho' };
 const cleanSrc = s => String(s || 'unknown').toLowerCase().replace(/[^a-z0-9._/-]/g, '').slice(0, 60) || 'unknown';
 
 // Only real players on the live site count. Preview and dev deployments, and
@@ -96,6 +105,26 @@ export default async function handler(req, res) {
         const field = `${FINISH_GAME[type]}|${cleanSrc(body.src)}`;
         await fetch(`${base}/hincrby/${encodeURIComponent(finKey)}/${encodeURIComponent(field)}/1`, { headers });
         await fetch(`${base}/expire/${encodeURIComponent(finKey)}/3888000`, { headers });
+      }
+    }
+
+    // First game opened by a new visitor: fg:who:<day> maps id -> game (the
+    // first one only), fg:new:<day> counts them by game. api/track.js reads
+    // fg:who:<first-seen day> when that visitor comes back within 3 days and
+    // bumps fg:ret3 / fg:ret1, so return rate can be split by first game.
+    // New = first seen today, or not recorded by api/track.js yet (the open
+    // event can land first) and not an old visitor from before first-seen
+    // dates existed.
+    if (OPEN_GAME[type] && added === 1 && anonId !== 'unknown') {
+      const pipe = async (cmds) => {
+        const r = await fetch(`${base}/pipeline`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(cmds) });
+        return r.ok ? (await r.json()).map(x => x.result) : [];
+      };
+      const [first, seen] = await pipe([['HGET', 'visitors:first', anonId], ['SISMEMBER', 'visitors:all', anonId]]);
+      if (first === today || (!first && Number(seen) !== 1)) {
+        const who = `fg:who:${today}`;
+        const [set] = await pipe([['HSETNX', who, anonId, OPEN_GAME[type]], ['EXPIRE', who, '3888000']]);
+        if (Number(set) === 1) await pipe([['HINCRBY', `fg:new:${today}`, OPEN_GAME[type], '1'], ['EXPIRE', `fg:new:${today}`, '3888000']]);
       }
     }
 

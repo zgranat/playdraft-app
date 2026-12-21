@@ -1,4 +1,4 @@
-import NextUp, { UpNext } from "./NextUp";
+import NextUp, { UpNext, askShowing } from "./NextUp";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { LINEUP_BANK } from "./lineupBank";
 import { getLineupNumber, loadLineupStats, saveLineupStats, lineupRecord } from "./lineupMeta";
@@ -127,7 +127,7 @@ function ComeBack({ C, nextWeek, streak }) {
       <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 24, lineHeight: 1.1, marginTop: 2 }}>
         {nextWeek ? `${nextWeek.season}, Week ${nextWeek.week}` : "A new week from the vault"}
       </div>
-      {state === "done" ? (
+      {askShowing("startsit") && state !== "done" ? null : state === "done" ? (
         <div style={{ fontSize: 14, color: C.win, fontWeight: 700, marginTop: 8 }}>{"✅"} You'll get it by email at 8:30am ET.</div>
       ) : (
         <>
@@ -530,7 +530,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
               <button onClick={() => share(r, "copy")} style={smallBtn}>{copied ? "Copied" : "Copy"}</button>
             </div>
           </div>
-          <UpNext current="startsit" dark={dark} style={{ marginTop: 12 }} />
+          <UpNext current="startsit" dark={dark} won={r.outcome === "won"} style={{ marginTop: 12 }} />
         </div>
       )}
       {done && <ComeBack C={C} nextWeek={nextWeek} streak={playStreak(stats)} />}

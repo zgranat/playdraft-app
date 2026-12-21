@@ -26,11 +26,13 @@ const handoffDone = () => {
   try { const s = JSON.parse(localStorage.getItem("pd_handoff_v1")) || {}; return !!s.done && s.day === etDay(0); } catch { return false; }
 };
 
+// House order (Handoff first, see ui-style): the order of the checklist rows.
 const GAMES = [
-  { id: "startsit", name: "Start/Sit", hash: "#/start-sit", color: "#2563EB", blurb: "Beat the House with a real NFL week", done: playedLineupToday },
-  { id: "fourdowns", name: "Four Downs", hash: "#/four-downs", color: "#F97316", blurb: "16 players, 4 hidden groups", done: fourDownsDone },
   { id: "handoff", name: "Handoff", hash: "#/handoff", color: "#16A34A", blurb: "Connect two players through teammates", done: handoffDone },
+  { id: "fourdowns", name: "Four Downs", hash: "#/four-downs", color: "#F97316", blurb: "16 players, 4 hidden groups", done: fourDownsDone },
+  { id: "startsit", name: "Start/Sit", hash: "#/start-sit", color: "#2563EB", blurb: "Beat the House with a real NFL week", done: playedLineupToday },
 ];
+const byId = id => GAMES.find(g => g.id === id);
 
 // Time until midnight ET, as "5h 12m".
 const untilReset = () => {
@@ -112,33 +114,6 @@ const googleCal = () => {
   });
   return `https://calendar.google.com/calendar/render?${q}`;
 };
-const calHidden = () => { try { return !!localStorage.getItem("pd_cal"); } catch { return true; } };
-
-function CalendarLine({ muted, fg, line }) {
-  const [off, setOff] = useState(calHidden);
-  if (off) return null;
-  const add = (via) => {
-    track("cal_add");
-    try { localStorage.setItem("pd_cal", via); } catch {}
-    if (via === "google") window.open(googleCal(), "_blank", "noopener");
-    else window.location.href = "/remind.ics";
-    setTimeout(() => setOff(true), 1500);
-  };
-  const btn = { background: "none", border: `1px solid ${line}`, borderRadius: 8, padding: "6px 10px", cursor: "pointer", color: fg, fontSize: 13, fontWeight: 600 };
-  const apple = isIOS() || /Macintosh/i.test(navigator.userAgent || "");
-  const opts = apple ? [["apple", "Apple Calendar"], ["google", "Google"]] : [["google", "Google Calendar"], ["apple", "Outlook / other"]];
-  return (
-    <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${line}`, fontSize: 13, color: muted }}>
-      <div style={{ marginBottom: 6 }}>{"\u{1F4C5}"} <b style={{ color: fg }}>Never miss a day.</b> Add a daily 9am reminder to your calendar.</div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        {opts.map(([v, l]) => <button key={v} onClick={() => add(v)} style={btn}>{l}</button>)}
-        <button onClick={() => { try { localStorage.setItem("pd_cal", "x"); } catch {} setOff(true); }} aria-label="Dismiss"
-          style={{ marginLeft: "auto", background: "none", border: "none", color: muted, fontSize: 16, cursor: "pointer", padding: "0 2px" }}>×</button>
-      </div>
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ *
  * "Play with your league": one quiet line pointing at the Discord bot
  * (playdraft.app/discord, public/discord.html), which posts the three
@@ -180,15 +155,19 @@ function useTomorrowPair() {
 
 const SHORT = { startsit: "ss", fourdowns: "fd", handoff: "ho" };
 
-/* The three dailies feed each other in a ring: Start/Sit -> Four Downs ->
-   Handoff -> Start/Sit. Each result screen lists the unplayed games in ring
-   order from the one just finished, so every game sends players on equally
-   and none is always last. */
-const ringFrom = (current) => {
-  const i = GAMES.findIndex(g => g.id === current);
-  return i < 0 ? GAMES : [...GAMES.slice(i + 1), ...GAMES.slice(0, i + 1)];
+/* Which game each result screen sends players to next. This replaces the
+   Dec 18 ring (Start/Sit -> Four Downs -> Handoff), which made Four Downs the
+   first pick after Start/Sit. Week of Dec 14-20: Four Downs solved 17% of the
+   time, and the only path players actually took was Handoff -> Start/Sit. So
+   Handoff and Start/Sit lead into each other, Four Downs sends players to
+   Handoff, and Four Downs is never the first pick while another is left. */
+const NEXT_ORDER = {
+  handoff: ["startsit", "fourdowns"],
+  startsit: ["handoff", "fourdowns"],
+  fourdowns: ["handoff", "startsit"],
 };
-const todayRows = (current) => ringFrom(current).map(g => ({ ...g, played: g.id === current || g.done() }));
+const nextOrder = (current) => (NEXT_ORDER[current] ? [...NEXT_ORDER[current], current].map(byId) : GAMES);
+const todayRows = (current) => nextOrder(current).map(g => ({ ...g, played: g.id === current || g.done() }));
 
 // A tap from one game's result screen to another's. nextup_<to> counts
 // arrivals per game; go_<from>_<to> says which game sent them.
@@ -245,7 +224,7 @@ export default function NextUp({ current, dark }) {
       </div>
       {left.length === 0 ? (
         <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 20, marginTop: 6 }}>Clean sweep. All three reset at midnight ET.</div>
-      ) : left.map((g, i) => (
+      ) : left.slice(0, 1).map((g, i) => (
         <button key={g.id} onClick={() => go(g)} style={{ display: "flex", alignItems: "center", width: "100%", gap: 10, marginTop: 8, padding: "10px 12px",
           borderRadius: 10, border: i === 0 ? `2px solid ${g.color}` : `1px solid ${line}`, background: i === 0 ? (dark ? "rgba(255,255,255,.04)" : "#F9FAFB") : "transparent",
           color: fg, cursor: "pointer", textAlign: "left" }}>
@@ -271,7 +250,6 @@ export default function NextUp({ current, dark }) {
           <div>Can you connect them? Unlocks in {untilReset()}.</div>
         </div>
       )}
-      <CalendarLine muted={muted} fg={fg} line={line} />
       <HomeScreenLine muted={muted} line={line} />
       <DiscordLine muted={muted} line={line} />
       <FeedbackBox game={current} dark={dark} fg={fg} muted={muted} line={line} />
@@ -280,31 +258,194 @@ export default function NextUp({ current, dark }) {
 }
 
 /* ------------------------------------------------------------------ *
- * "Up next": one big tap to the next unplayed daily, placed right under
- * each game's share buttons. Today's three sits at the bottom of the
- * result screen, below the answer, stats and reminders, so a fast
- * finisher (often a Reddit visitor who came for one game) could leave
- * without seeing that two more games exist. No unlimited play: this only
- * points at today's other puzzles, and hides once all three are done.
+ * "Up next": the top of every result screen, right under the share
+ * buttons. Two parts:
+ *
+ * 1. Today's checklist: all three dailies, ticked or not, so finishing one
+ *    makes the other two read as unfinished business. Then one big tap
+ *    into the next game (see NEXT_ORDER). At 3/3 it closes the day out.
+ * 2. The reminder ask (FinishAsk), at the moment a game ends instead of
+ *    buried at the bottom: one tap adds a daily 9am calendar reminder.
+ *
+ * No unlimited play: this only points at today's other puzzles.
  * ------------------------------------------------------------------ */
-export function UpNext({ current, dark, style }) {
-  const left = todayRows(current).filter(r => !r.played);
-  if (!left.length) return null;
+export function UpNext({ current, dark, won, style }) {
+  const rows = todayRows(current);
+  const left = rows.filter(r => !r.played);
   const g = left[0];
+  const fg = dark ? "#E5E7EB" : "#111827", muted = dark ? "#9CA3AF" : "#6B7280";
+  const panel = dark ? "#131A26" : "#fff", line = dark ? "#263042" : "#E5E7EB";
+  const n = 3 - left.length;
   return (
-    <button onClick={() => goTo(current, g)} aria-label={`Up next: play ${g.name}`}
-      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", margin: "14px 0 0", padding: "13px 14px", border: "none", borderRadius: 12,
-        background: g.color, color: "#fff", cursor: "pointer", textAlign: "left", boxShadow: dark ? "none" : "0 3px 12px rgba(0,0,0,.18)", ...style }}>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: 12, letterSpacing: "1.2px", opacity: 0.85 }}>
-          UP NEXT · {3 - left.length} OF 3 PLAYED TODAY
-        </span>
-        <span style={{ display: "block", fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: 26, lineHeight: 1.05, textTransform: "uppercase" }}>
-          Play {g.name}
-        </span>
-        <span style={{ display: "block", fontSize: 13, opacity: 0.92 }}>{g.blurb}</span>
-      </span>
-      <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 30, lineHeight: 1, flex: "none" }}>{"\u279C"}</span>
-    </button>
+    <div style={{ margin: "14px 0 0", textAlign: "left", color: fg, ...style }}>
+      <div style={{ background: panel, border: `1px solid ${line}`, borderRadius: 12, padding: "10px 12px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+          <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 13, letterSpacing: "1.2px", color: muted }}>TODAY · {n} OF 3 DONE</span>
+          <span style={{ fontSize: 12, color: muted }}>{left.length ? `Resets in ${untilReset()}` : `New games in ${untilReset()}`}</span>
+        </div>
+        <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+          {GAMES.map(x => {
+            const r = rows.find(y => y.id === x.id);
+            const st = { flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 5, padding: "7px 6px", borderRadius: 8,
+              border: r.played ? `1px solid ${x.color}` : `1px dashed ${line}`, background: r.played ? (dark ? "rgba(255,255,255,.04)" : "#F9FAFB") : "transparent",
+              color: r.played ? fg : muted, fontFamily: DISPLAY, fontWeight: 800, fontSize: 14, lineHeight: 1, textTransform: "uppercase", whiteSpace: "nowrap" };
+            const mark = (
+              <span aria-hidden="true" style={{ flex: "none", width: 16, height: 16, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center",
+                fontSize: 11, color: "#fff", background: r.played ? x.color : "transparent", border: r.played ? "none" : `1.5px solid ${x.color}` }}>{r.played ? "\u2713" : ""}</span>
+            );
+            const label = <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</span>;
+            return r.played
+              ? <span key={x.id} style={st} aria-label={`${x.name}: done`}>{mark}{label}</span>
+              : <button key={x.id} onClick={() => goTo(current, x)} style={{ ...st, cursor: "pointer" }} aria-label={`${x.name}: not played yet`}>{mark}{label}</button>;
+          })}
+        </div>
+        {g ? (
+          <button onClick={() => goTo(current, g)} aria-label={`Up next: play ${g.name}`}
+            style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", marginTop: 10, padding: "12px 14px", border: "none", borderRadius: 10,
+              background: g.color, color: "#fff", cursor: "pointer", textAlign: "left", boxShadow: dark ? "none" : "0 3px 12px rgba(0,0,0,.18)" }}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: 12, letterSpacing: "1.2px", opacity: 0.85 }}>UP NEXT</span>
+              <span style={{ display: "block", fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: 26, lineHeight: 1.05, textTransform: "uppercase" }}>
+                Play {g.name}
+              </span>
+              <span style={{ display: "block", fontSize: 13, opacity: 0.92 }}>{g.blurb}</span>
+            </span>
+            <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 30, lineHeight: 1, flex: "none" }}>{"\u279C"}</span>
+          </button>
+        ) : (
+          <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 19, marginTop: 8 }}>Clean sweep. All three reset at midnight ET.</div>
+        )}
+      </div>
+      <FinishAsk current={current} won={won} dark={dark} fg={fg} muted={muted} panel={panel} line={line} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * The reminder ask, at the finish moment.
+ *
+ * Shown right under Up next once a game ends: always after a win, and
+ * after a loss only when there is a 2+ day PlayDraft streak to protect.
+ * One tap adds a daily 9am calendar reminder (Apple Calendar on iPhone/Mac,
+ * Google Calendar elsewhere; the other is one small link away). Email is
+ * offered as the fallback, inside the same card.
+ *
+ * Rules: at most one result screen a day shows it (localStorage pd_ask =
+ * { d: day, g: game }), never once a reminder is set (calendar or email),
+ * and three dismissals turn it off for good on this device.
+ *
+ * Events, so the readout can split reminder signups by placement:
+ * rem_shown_<g>, rem_cal_<g>, rem_mail_<g> (g = fd / ss / ho), rem_x.
+ * cal_add still fires on a calendar add, as it did from the old line in
+ * Today's three, so the existing calendar row keeps counting.
+ * ------------------------------------------------------------------ */
+const ASK_KEY = "pd_ask";
+const readAsk = () => { try { return JSON.parse(localStorage.getItem(ASK_KEY)) || {}; } catch { return {}; } };
+const writeAsk = (s) => { try { localStorage.setItem(ASK_KEY, JSON.stringify(s)); } catch {} };
+const reminderOn = () => {
+  try { return !!localStorage.getItem("draft_sub") || ["apple", "google"].includes(localStorage.getItem("pd_cal")); } catch { return true; }
+};
+
+// Should this result screen show the ask? Claims today's one showing.
+function claimAsk(current, want) {
+  if (!want || reminderOn()) return false;
+  const s = readAsk(), today = etDay(0);
+  if ((s.x || 0) >= 3) return false;
+  if (s.d === today) return s.g === current && !s.off;
+  writeAsk({ ...s, d: today, g: current, off: false });
+  track(`rem_shown_${SHORT[current]}`);
+  return true;
+}
+
+// For the email forms lower on each result screen: true when this game's
+// result screen is today's one ask (shown, answered or dismissed), so a
+// screen never asks twice.
+export const askShowing = (current) => {
+  const s = readAsk();
+  return s.d === etDay(0) && s.g === current;
+};
+
+function FinishAsk({ current, won, dark, fg, muted, panel, line }) {
+  const info = streakInfo();
+  // This finish counts toward today, even before Today's three records it.
+  const streak = info.playedToday ? info.streak : info.streak + 1;
+  const [state, setState] = useState(() => (claimAsk(current, won || streak >= 2) ? "ask" : "off"));
+  const [email, setEmail] = useState("");
+  const apple = isIOS() || /Macintosh/i.test(navigator.userAgent || "");
+  if (state === "off") return null;
+  const g = SHORT[current];
+
+  const addCal = (via) => {
+    track("cal_add");
+    track(`rem_cal_${g}`);
+    try { localStorage.setItem("pd_cal", via); } catch {}
+    writeAsk({ ...readAsk(), off: true });
+    if (via === "google") window.open(googleCal(), "_blank", "noopener");
+    else window.location.href = "/remind.ics";
+    setState("done");
+  };
+  const dismiss = () => {
+    const s = readAsk();
+    writeAsk({ ...s, off: true, x: (s.x || 0) + 1 });
+    track("rem_x");
+    setState("off");
+  };
+  const sendEmail = () => {
+    const v = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { setState("bad"); return; }
+    setState("sending");
+    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: current }) })
+      .then(r => r.json())
+      .then(d => {
+        if (d && d.ok) { try { localStorage.setItem("draft_sub", "1"); } catch {} writeAsk({ ...readAsk(), off: true }); track(`rem_mail_${g}`); setState("done"); }
+        else setState("email");
+      })
+      .catch(() => setState("email"));
+  };
+
+  const box = { marginTop: 10, background: panel, border: `1px solid ${line}`, borderRadius: 12, padding: "10px 12px", fontSize: 13, color: muted };
+  if (state === "done") {
+    return <div style={{ ...box, color: fg, fontWeight: 600 }}>{"\u2713"} Reminder set. See you tomorrow.</div>;
+  }
+  const head = won
+    ? (streak >= 2 ? `${streak}-DAY STREAK. KEEP IT GOING.` : "DAY 1 OF YOUR STREAK")
+    : `DON'T LET ONE GAME END A ${streak}-DAY STREAK`;
+  const sub = won
+    ? "New games drop at midnight ET. Get a 9am heads-up."
+    : "Any game tomorrow keeps it alive. Get a 9am heads-up.";
+  const small = { background: "none", border: "none", padding: 0, cursor: "pointer", color: muted, fontSize: 13, textDecoration: "underline" };
+  const emailMode = state === "email" || state === "bad" || state === "sending";
+  return (
+    <div style={box}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 17, lineHeight: 1.1, color: fg }}>{head}</div>
+          <div style={{ marginTop: 2 }}>{sub}</div>
+        </div>
+        <button onClick={dismiss} aria-label="No thanks" style={{ ...small, textDecoration: "none", fontSize: 18, lineHeight: 1, padding: "0 2px" }}>×</button>
+      </div>
+      {emailMode ? (
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <input type="email" inputMode="email" autoComplete="email" placeholder="you@email.com" value={email} autoFocus
+            onChange={e => setEmail(e.target.value)} onKeyDown={e => { if (e.key === "Enter") sendEmail(); }}
+            style={{ flex: 2, minWidth: 0, fontSize: 16, padding: "9px 10px", borderRadius: 8, border: `1.5px solid ${state === "bad" ? "#B91C1C" : line}`, background: dark ? "#0B0F19" : "#fff", color: fg }} />
+          <button onClick={sendEmail} disabled={state === "sending"} style={{ flex: 1, border: "none", borderRadius: 8, background: fg, color: panel, fontFamily: DISPLAY, fontWeight: 800, fontSize: 15, cursor: "pointer" }}>
+            {state === "sending" ? "..." : "EMAIL ME"}
+          </button>
+        </div>
+      ) : (
+        <>
+          <button onClick={() => addCal(apple ? "apple" : "google")}
+            style={{ width: "100%", marginTop: 8, padding: "10px", borderRadius: 8, border: "none", background: fg, color: panel,
+              fontFamily: DISPLAY, fontWeight: 800, fontSize: 17, letterSpacing: ".04em", cursor: "pointer" }}>
+            REMIND ME AT 9AM
+          </button>
+          <div style={{ display: "flex", gap: 14, marginTop: 6 }}>
+            <button onClick={() => addCal(apple ? "google" : "apple")} style={small}>{apple ? "Use Google Calendar" : "Apple / Outlook"}</button>
+            <button onClick={() => setState("email")} style={small}>Email me instead</button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
