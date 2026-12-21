@@ -177,7 +177,7 @@ const page = ({ title, desc, canonical, body, jsonld }) => `<!doctype html>
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${canonical}">
 <meta property="og:type" content="article"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${canonical}"><meta property="og:image" content="${SITE}/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="${canonical}"><meta property="og:image" content="${SITE}/og.png?v=3"><meta name="twitter:card" content="summary_large_image">
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ''}
 <style>${CSS}</style></head><body><main>${body}</main></body></html>`;
 
