@@ -48,5 +48,23 @@
   "wild": false,
   "label": "Bears Handoff",
   "team": "Bears"
+ },
+ "broncos": {
+  "a": "00-0004884",
+  "b": "00-0039732",
+  "par": 5,
+  "route": [
+   "00-0004884",
+   "00-0015290",
+   "00-0000585",
+   "00-0027874",
+   "00-0034348",
+   "00-0039732"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Broncos Handoff",
+  "team": "Broncos",
+  "pool": "broncos"
  }
 }
