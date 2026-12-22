@@ -1,17 +1,4 @@
 {
- "2026-12-14": {
-  "kind": "poll",
-  "text": "Better career: Aaron Rodgers or Drew Brees? \ud83c\udfc8\n\nVote, then make your case in the replies.",
-  "poll": {
-   "option_a": "Rodgers",
-   "option_b": "Brees"
-  },
-  "answers": [],
-  "used": [
-   "Aaron Rodgers",
-   "Drew Brees"
-  ]
- },
  "2026-12-15": {
   "kind": "both",
   "text": "Name a player who was teammates with both Terrell Suggs and Davante Adams. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
@@ -375,6 +362,18 @@
   "used": [
    "A.J. Green",
    "Keenan Allen"
+  ]
+ },
+ "2027-01-11": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both DK Metcalf and Travis Kelce. \ud83c\udfc8\n\nDrop yours below. No googling.",
+  "answers": [
+   "Carlos Dunlap",
+   "Kenneth Walker III"
+  ],
+  "used": [
+   "DK Metcalf",
+   "Travis Kelce"
   ]
  }
 }

@@ -1,23 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_15_NE_KC",
-   "kickoff": "2026-12-21T20:15:00-05:00",
-   "slot": "MNF",
-   "away": "NE",
-   "home": "KC",
-   "label": "NE @ KC",
-   "qbA": {
-    "id": "00-0038476",
-    "n": "Tommy DeVito"
-   },
-   "qbB": {
-    "id": "00-0033873",
-    "n": "Patrick Mahomes"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_16_HOU_PHI",
    "kickoff": "2026-12-24T20:15:00-05:00",
    "slot": "TNF",
@@ -131,8 +114,8 @@
     "n": "Baker Mayfield"
    },
    "qbB": {
-    "id": "00-0027973",
-    "n": "Andy Dalton"
+    "id": "00-0035710",
+    "n": "Daniel Jones"
    },
    "par": 1
   },
