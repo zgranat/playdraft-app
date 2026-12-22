@@ -85,7 +85,8 @@ const shared = (x, y) => x.s.filter(s => y.s.includes(s));
 const who = p => `${p.n} (${p.p}, ${career(p)}, fame rank ${p.r})`;
 const hDays = Object.keys(HP).sort().filter(k => k >= today && k <= end);
 if (!hDays.length) E("Handoff", `no puzzles between ${today} and ${end}.`);
-const pr57 = app.includes("since 2002") || fs.readFileSync(path.join(root, "src/Handoff.js"), "utf8").includes("2002");
+// PR 57/60 label shared names in the Handoff UI (dupNames in src/Handoff.js).
+const pr57 = /dupNames/.test(fs.readFileSync(path.join(root, "src/Handoff.js"), "utf8"));
 for (const k of hDays) {
   const pz = HP[k], tag = `${dow(k)} ${k}`;
   const A = byId.get(pz.a), B = byId.get(pz.b);
