@@ -1,17 +1,4 @@
 {
- "2026-12-15": {
-  "kind": "both",
-  "text": "Name a player who was teammates with both Terrell Suggs and Davante Adams. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
-  "answers": [
-   "Chandler Jones",
-   "Tyrod Taylor",
-   "Darren Waller"
-  ],
-  "used": [
-   "Terrell Suggs",
-   "Davante Adams"
-  ]
- },
  "2026-12-16": {
   "kind": "teams",
   "text": "Name a player who played for both the Ravens and the Browns. \ud83c\udfc8\n\nGo. Replies are open.",
@@ -374,6 +361,20 @@
   "used": [
    "DK Metcalf",
    "Travis Kelce"
+  ]
+ },
+ "2027-01-12": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Broncos and the Saints. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
+  "answers": [
+   "Emmanuel Sanders",
+   "Latavius Murray",
+   "Brandon Marshall",
+   "Blake Bortles",
+   "Teddy Bridgewater"
+  ],
+  "used": [
+   "DEN-NO"
   ]
  }
 }
