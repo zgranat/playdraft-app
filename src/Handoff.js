@@ -24,6 +24,11 @@ import { saveLine } from "./daily";
  * any Rookie pick is a Rookie solve: it shows ROOKIE on the share, it never
  * counts toward 1st-down TDs (the par stat), and it sends handoff_rookie / handoff_rookie_win.
  *
+ * Team drives (scripts/social/team_bonus.py DRIVES, e.g. Elway to Nix) are
+ * longer one-team bonus boards with their own player pool. Only that team's
+ * teammates link, there is no wild card, and a completion is a first down:
+ * four straight incompletions end it, and the score is the number of plays.
+ *
  * Data is built by scripts/mine_handoff.py into public/handoff/ and fetched
  * at runtime, so a puzzle refill is a data commit and never a code change.
  * ------------------------------------------------------------------ */
@@ -69,8 +74,8 @@ function evRaw(type) {
   try { fetch("/api/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, ...ident() }) }).catch(() => {}); } catch {}
 }
 
-// "BUF18" -> ["BUF", 2018]
-const splitStint = s => [s.slice(0, -2), 2000 + Number(s.slice(-2))];
+// "BUF18" -> ["BUF", 2018], "DEN83" -> ["DEN", 1983] (team drives go back past 2000)
+const splitStint = s => { const y = Number(s.slice(-2)); return [s.slice(0, -2), (y >= 60 ? 1900 : 2000) + y]; };
 
 // Two players can share a name (two Adrian Petersons, three Mike Williamses).
 // For those, show the team and years they're best known for so picks aren't a coin flip.
@@ -112,6 +117,7 @@ export function makeLinker(data) {
       return { kind: "team", label: Object.entries(byTeam).map(([t, ys]) => stintLabel(t, ys)).join(" · "),
         team: Object.keys(byTeam)[0] };
     }
+    if (data.only) return null;   // a one-team drive: teammates are the only link
     const cb = coachSet(b);
     const coach = [...coachSet(a)].find(c => cb.has(c));
     if (coach) return { kind: "coach", label: `Both played for ${coach}` };
@@ -147,6 +153,11 @@ export function teamDistances(players, target) {
 export function tipFor({ last, B, chain, route, byId, linker, net }) {
   const used = new Set([...chain, last.id]);
   let best = null, bestKey = null;
+  // On a team drive's answer route, point at its next player: every name on it
+  // is one fans know, while the best-known teammate can lead to obscure ones.
+  const at = route.length > 3 ? route.indexOf(last.id) : -1;
+  const onRoute = at >= 0 ? byId.get(route[at + 1]) : null;
+  if (onRoute && !used.has(onRoute.id)) return { p: onRoute, link: linker(last, onRoute) };
   for (const s of last.s) for (const q of net.byStint.get(s) || []) {
     if (used.has(q.id)) continue;
     const d = q.id === B.id ? 0 : net.dist.get(q.id);
@@ -217,7 +228,13 @@ const lastTeam = p => (p && p.s.length ? splitStint(p.s[p.s.length - 1])[0] : ""
 const face = p => ({ name: p.n, team: lastTeam(p), shot: p.h || "" });
 
 const ORD = ["1st", "2nd", "3rd", "4th"];
-function verdict(downs, best, won, rookie) {
+function verdict(downs, best, won, rookie, drive) {
+  if (drive) {
+    if (!won) return { title: "TURNOVER ON DOWNS", sub: "Four straight incompletions. Here's a way through." };
+    return { title: "TOUCHDOWN", sub: downs <= best
+      ? `A ${downs}-play drive${rookie ? " as a Rookie" : ""}. It can't be done in fewer.`
+      : `A ${downs}-play drive${rookie ? " as a Rookie" : ""}. The shortest one takes ${best}.` };
+  }
   if (!won) return { title: "TURNOVER ON DOWNS", sub: "Four downs, no score. Here's a way through." };
   const on = `Scored on ${ORD[downs - 1]} down`;
   if (rookie) return { title: "TOUCHDOWN", sub: `${on} as a Rookie. Go Veteran tomorrow and type it yourself.` };
@@ -227,7 +244,7 @@ function verdict(downs, best, won, rookie) {
 
 export default function Handoff({ onExit, dark = false }) {
   const C = theme(dark);
-  const [data, setData] = useState(null);
+  const [daily, setData] = useState(null);
   const [puzzles, setPuzzles] = useState(null);
   const [err, setErr] = useState(false);
   const [bonus, setBonus] = useState(null);
@@ -241,8 +258,11 @@ export default function Handoff({ onExit, dark = false }) {
   }, []);
   useEffect(() => {
     if (!gid) { setBonus(null); return; }
-    fetch("/handoff/bonus.json").then(r => r.json()).then(b => {
-      if (b && b[gid]) { setBonus({ ...b[gid], id: gid }); evRaw("bonus_open"); } else setBonus(false);
+    fetch("/handoff/bonus.json").then(r => r.json()).then(async b => {
+      if (!b || !b[gid]) { setBonus(false); return; }
+      const pool = b[gid].pool ? await fetch(`/handoff/pools/${b[gid].pool}.json`).then(r => r.json()) : null;
+      setBonus({ ...b[gid], id: gid, data: pool });
+      evRaw("bonus_open");
     }).catch(() => setBonus(false));
   }, [gid]);
 
@@ -253,6 +273,7 @@ export default function Handoff({ onExit, dark = false }) {
     ev("open");
   }, []);
 
+  const data = (bonus && bonus.data) || daily;   // a team drive brings its own players
   const byId = useMemo(() => {
     const m = new Map();
     if (data) data.players.forEach(p => m.set(p.id, p));
@@ -335,6 +356,11 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
   // the touchdown and "B" a step back; neither uses a down.
   const downsUsed = plays.filter(x => x === "T" || x === "W" || x === "F").length;
   const best = Math.max(1, puzzle.par - 1);   // fewest downs to score (par 2 = TD on 1st down)
+  // A team drive: a completion is a first down, so the down is counted from the
+  // last completion. Everywhere else it's every guess so far.
+  const drive = !!puzzle.pool;
+  const missesNow = plays.length - 1 - plays.reduce((at, x, i) => (x === "T" || x === "W" ? i : at), -1);
+  const downNow = drive ? plays.slice(plays.length - missesNow).filter(x => x === "F").length : downsUsed;
   // Today's line for the "Share your day" card (src/daily.js). Not the bonus pair.
   useEffect(() => {
     if (done && !puzzle.bonus && puzzle.key === todayKey())
@@ -420,8 +446,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
     const last = players[players.length - 1];
     const l = linker(last, p);
     const ok = l && (l.kind === "team" || !wildUsed);
-    const down = downsUsed + 1;   // the down this guess is
-    const outOfDowns = down >= DOWNS;
+    const down = downNow + 1;      // the down this guess is
+    const count = downsUsed + 1;   // guesses so far, this one included
+    const outOfDowns = down >= DOWNS && !(drive && ok);
     if (!ok) {
       setPlays([...plays, "F"]);
       setShake(true); setTimeout(() => setShake(false), 450);
@@ -430,15 +457,15 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
       // Rosters start at data.since, so for anyone already playing then, say "since YYYY"
       // rather than claim they never played together (Brady and Bledsoe did, in 2000-01).
       const early = [p, last].some(x => Math.min(...years(x)) <= data.since);
-      const never = early ? `never shared a game-day roster since ${data.since}` : "never shared a locker room";
+      const never = drive ? `were never ${puzzle.team} at the same time` : early ? `never shared a game-day roster since ${data.since}` : "never shared a locker room";
       flash(l ? `Incomplete. Wild card already used, and ${p.n} and ${last.n} ${early ? never : "were never teammates"}. ${next}` : `Incomplete. ${p.n} and ${last.n} ${never}. ${next}`, true);
-      if (outOfDowns) finish("lost", down, isRookie);
+      if (outOfDowns) finish("lost", count, isRookie);
       return;
     }
     const kind = l.kind === "team" ? "T" : "W";
     if (p.id === B.id) {   // typed the end player himself
       setPlays([...plays, kind, "D"]);
-      finish("won", down, isRookie);
+      finish("won", count, isRookie);
       return;
     }
     const nextChain = [...chain, p.id];
@@ -448,14 +475,14 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
     setChain(nextChain);
     if (reach) {
       setPlays([...plays, kind, "D"]);
-      finish("won", down, isRookie);
+      finish("won", count, isRookie);
     } else if (outOfDowns) {
       setPlays([...plays, kind]);
       flash(`Complete, but ${p.n} never played with ${B.n}. Turnover on downs.`, true);
-      finish("lost", down, isRookie);
+      finish("lost", count, isRookie);
     } else {
       setPlays([...plays, kind]);
-      flash(`${kind === "W" ? `Wild card! ${l.label}. ` : "Complete! "}${p.n} never played with ${B.n}, so keep driving. ${DOWN_NAMES[down]} down.`);
+      flash(`${kind === "W" ? `Wild card! ${l.label}. ` : "Complete! "}${p.n} never played with ${B.n}, so keep driving. ${DOWN_NAMES[drive ? 0 : down]} down.`);
     }
     if (!fromChoices) setTimeout(() => inputRef.current && inputRef.current.focus(), 0);
   };
@@ -473,7 +500,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
     const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
     const head = (puzzle.team ? `${puzzle.number.toUpperCase()} 🏈` : puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "");
     const tipTxt = tips ? ` · 💡${tips > 1 ? `×${tips}` : ""}` : "";
-    const line = (done === "won" ? `Touchdown on ${ORD[downsUsed - 1]} down` : "Turnover on downs") + tipTxt;
+    const line = (done === "won" ? (drive ? `Touchdown in ${downsUsed} plays` : `Touchdown on ${ORD[downsUsed - 1]} down`) : "Turnover on downs") + tipTxt;
     return `${head}\n${A.n} ➜ ${B.n}\n${grid}\n${line}\n${puzzle.team ? `playdraft.app/t/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
   };
   const shareEv = () => (puzzle.bonus ? evRaw("bonus_share") : ev("share"));
@@ -494,7 +521,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
   // Other well-known players who also make par (the generator lists them best-known first).
   const alsoPar = (puzzle.alts || []).filter(id => id !== puzzle.route[1]).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
   const stats = (load(SK).stats) || {};
-  const v = done ? verdict(downsUsed, best, done === "won", rookie) : null;
+  const v = done ? verdict(downsUsed, best, done === "won", rookie, drive) : null;
 
   const card = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: "12px" };
   const label = { fontFamily: DISPLAY, fontWeight: 800, fontSize: "13px", letterSpacing: "1.2px", color: C.dim };
@@ -534,28 +561,38 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
 
       {primer && !howOpen && (
         <div style={{ ...card, padding: "10px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
-          <b style={{ color: C.fg }}>Get from the first player to the last in four downs.</b> Each down, name a teammate of the last player in your chain.
-          Name one who also played with the end player and it's a touchdown.{" "}
+          {drive
+            ? <><b style={{ color: C.fg }}>Drive from {A.n} to {B.n}, {puzzle.team} only.</b> Name a {puzzle.team} teammate of the last player in your chain.
+              Every teammate is a first down. Miss four in a row and it's a turnover.{" "}</>
+            : <><b style={{ color: C.fg }}>Get from the first player to the last in four downs.</b> Each down, name a teammate of the last player in your chain.
+              Name one who also played with the end player and it's a touchdown.{" "}</>}
           <button onClick={() => { setPrimer(false); setHowOpen(true); }} style={{ background: "none", border: "none", padding: 0, color: ACCENT, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>Full rules</button>
         </div>
       )}
       {howOpen && (
         <div style={{ ...card, padding: "12px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
+          {drive ? <>
+            <b style={{ color: C.fg }}>Get from {A.n} to {B.n} through {puzzle.team} teammates.</b> Each play, name someone who was on the {puzzle.team} roster
+            in the same season as the last player in your chain (since {data.since}).
+            <div style={{ marginTop: "6px" }}>🟩 A teammate is a <b style={{ color: C.fg }}>first down</b>: he joins the chain and you get four new downs. If he also played with {B.n}, it's a <b style={{ color: C.fg }}>touchdown</b>.</div>
+            <div style={{ marginTop: "6px" }}>🟥 Anyone else is an <b style={{ color: C.fg }}>incomplete pass</b>. Four in a row is a turnover on downs.</div>
+          </> : <>
           <b style={{ color: C.fg }}>Four downs to get from the first player to the last.</b> Each down, name a teammate of the last player in your chain:
           same team, same season, both on the game-day roster (since {data.since}).
           <div style={{ marginTop: "6px" }}>🟩 A teammate is a <b style={{ color: C.fg }}>completion</b>: he joins the chain. If he also played with the end player, it's a <b style={{ color: C.fg }}>touchdown</b>.</div>
           <div style={{ marginTop: "6px" }}>🃏 <b style={{ color: C.fg }}>One wild card:</b> once per puzzle, the next player doesn't have to be a teammate. Same head coach or same college also counts (say, two guys who both played for Andy Reid).</div>
           <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is an <b style={{ color: C.fg }}>incomplete pass</b>. Every guess uses a down. No touchdown by 4th down is a turnover on downs.</div>
+          </>}
           <div style={{ marginTop: "6px" }}>💡 <b style={{ color: C.fg }}>Stuck?</b> Tap <b style={{ color: C.fg }}>Coach's tip</b> for a roster to look at. Tap again for the position and initials.</div>
-          <div style={{ marginTop: "6px" }}>🎓 <b style={{ color: C.fg }}>Rookie or Veteran:</b> Veterans type any player. Rookies pick from four faces, one of them a real teammate. A Rookie solve is marked ROOKIE and doesn't count toward your 1st-down TDs.</div>
-          <div style={{ marginTop: "6px" }}>🏈 Best score: a touchdown on 1st down. Mondays are easy; by the weekend only one or two players connect the pair. Sundays are Journeyman Sunday: the end player has been everywhere.</div>
+          <div style={{ marginTop: "6px" }}>🎓 <b style={{ color: C.fg }}>Rookie or Veteran:</b> Veterans type any player. Rookies pick from four faces, one of them a real teammate. A Rookie solve is marked ROOKIE{drive ? "" : " and doesn't count toward your 1st-down TDs"}.</div>
+          <div style={{ marginTop: "6px" }}>{drive ? `🏈 Best score: a touchdown in ${best} plays.` : "🏈 Best score: a touchdown on 1st down. Mondays are easy; by the weekend only one or two players connect the pair. Sundays are Journeyman Sunday: the end player has been everywhere."}</div>
         </div>
       )}
 
       <div style={{ display: "flex", gap: "8px", marginBottom: "12px", flexWrap: "wrap" }}>
-        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: wildUsed ? C.dim : "#A16207" }}>{wildUsed ? "🃏 WILD CARD USED" : "🃏 WILD CARD: COACH OR COLLEGE"}</span>
-        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: downsUsed >= DOWNS - 1 ? C.loss : downsUsed ? "#A16207" : C.fg }}>
-          {done ? `${DOWNS - downsUsed} DOWN${DOWNS - downsUsed === 1 ? "" : "S"} LEFT` : `${DOWN_NAMES[Math.min(downsUsed, DOWNS - 1)].toUpperCase()} DOWN${downsUsed === DOWNS - 1 ? " · LAST CHANCE" : ""}`}
+        {!drive && <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: wildUsed ? C.dim : "#A16207" }}>{wildUsed ? "🃏 WILD CARD USED" : "🃏 WILD CARD: COACH OR COLLEGE"}</span>}
+        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: downNow >= DOWNS - 1 ? C.loss : downNow ? "#A16207" : C.fg }}>
+          {done && drive ? `${downsUsed} PLAYS` : done ? `${DOWNS - downsUsed} DOWN${DOWNS - downsUsed === 1 ? "" : "S"} LEFT` : `${DOWN_NAMES[Math.min(downNow, DOWNS - 1)].toUpperCase()} DOWN${downNow === DOWNS - 1 ? " · LAST CHANCE" : ""}`}
         </span>
       </div>
 
@@ -619,7 +656,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
           )}
           </>)}
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: "6px", fontSize: "13px", color: C.dim }}>
-            <span>{DOWN_NAMES[Math.min(downsUsed, DOWNS - 1)]} down of {DOWNS}</span>
+            <span>{drive ? `Play ${downsUsed + 1}` : `${DOWN_NAMES[Math.min(downsUsed, DOWNS - 1)]} down of ${DOWNS}`}</span>
             <span style={{ display: "flex", gap: "14px" }}>
               {mode !== "rookie" && (!tipNow || tip.level < 2) && <button onClick={askTip} style={{ background: "none", border: "none", color: "#A16207", fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>💡 {tipNow ? "More help" : "Coach's tip"}</button>}
               {chain.length > 0 && <button onClick={stepBack} style={{ background: "none", border: "none", color: C.accent, fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>↩ Step back</button>}
@@ -657,7 +694,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
           </button>
           {!puzzle.bonus && <UpNext current="handoff" dark={dark} won={done === "won"} />}
           <div style={{ marginTop: "16px", textAlign: "left" }}>
-            <div style={label}>THE 1ST-DOWN TOUCHDOWN</div>
+            <div style={label}>{drive ? "ONE OF THE SHORTEST DRIVES" : "THE 1ST-DOWN TOUCHDOWN"}</div>
             <div style={{ marginTop: "6px", fontSize: "15px", fontWeight: 600 }}>
               {answer.map((p, i) => <span key={p.id}>{i > 0 && <span style={{ color: C.dim }}> ➜ </span>}{p.n}</span>)}
             </div>
@@ -671,11 +708,11 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
               </div>
             )}
           </div>
-          <div style={{ display: "flex", justifyContent: "space-around", marginTop: "16px", borderTop: `1px solid ${C.line}`, paddingTop: "12px" }}>
+          {!puzzle.bonus && <div style={{ display: "flex", justifyContent: "space-around", marginTop: "16px", borderTop: `1px solid ${C.line}`, paddingTop: "12px" }}>
             {[["PLAYED", stats.played || 0], ["SOLVED", stats.won || 0], ["1ST-DOWN TD", stats.par || 0], ["STREAK", stats.streak || 0]].map(([k, n]) => (
               <div key={k}><div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "26px" }}>{n}</div><div style={label}>{k}</div></div>
             ))}
-          </div>
+          </div>}
           {puzzle.bonus
             ? <a href="#/handoff" style={{ display: "block", marginTop: "12px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "18px", color: ACCENT, textDecoration: "none" }}>Now play today's Handoff →</a>
             : <div style={{ fontSize: "13px", color: C.dim, marginTop: "12px" }}>A new pair drops at midnight ET.</div>}
