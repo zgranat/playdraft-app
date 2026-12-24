@@ -19,7 +19,7 @@
 // The subject line covers both games. The old one only knew about the Four
 // Downs daily, so a day with Start/Sit games read "no finishers".
 
-import { upstash, liveDays, saveSnapshots, dashboardUrl, readFeedback, escapeHtml } from '../lib/metrics.js';
+import { upstash, liveDays, saveSnapshots, dashboardUrl, readFeedback, solveReturn, escapeHtml } from '../lib/metrics.js';
 import statsFeed from '../lib/statsFeed.js';
 import { CHANNELS, channelOf } from '../lib/channels.js';
 import { snapshotSocial, readSocial } from '../lib/social.js';
@@ -225,6 +225,15 @@ export default async function handler(req, res) {
     });
     const sourceRows = Object.entries(sources).sort((a, b) => (b[1].new + b[1].back) - (a[1].new + a[1].back)).slice(0, 10);
 
+    // ---- Solved vs not solved, and who came back within 3 days ----
+    // The last 28 days that have had their full 3 days, since a week is too few
+    // finishes to say anything.
+    const solveDays = await solveReturn(pipe, Array.from({ length: 28 }, (_, i) => etDay(i + 4)));
+    const solved = Object.fromEntries(['ho', 'ss', 'fd'].map(g => [g, solveDays.reduce((t, x) => {
+      for (const k of Object.keys(t)) t[k] += x[g][k];
+      return t;
+    }, { won: 0, wonBack: 0, lost: 0, lostBack: 0 })]));
+
     // ---- Player feedback (src/Feedback.js) ----
     // Taps by rating and written comments from the last 7 days. Every comment
     // is listed in full: at this traffic level each one matters.
@@ -322,7 +331,15 @@ export default async function handler(req, res) {
       ${table(`
         <tr><td style="${td}color:#888;">3-day return by first game</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td><td style="${td}text-align:right;color:#888;">Rate</td></tr>
         ${fgTracked ? [['ho', 'Handoff'], ['ss', 'Start/Sit'], ['fd', 'Four Downs'], ['none', 'Opened no game']].map(([g, l]) => `<tr><td style="${td}">${l}</td><td style="${num}">${fgRet[g].n}</td><td style="${num}">${fgRet[g].b}</td><td style="${num}">${show(pct(fgRet[g].b, fgRet[g].n), '%')}</td></tr>`).join('')
-          : `<tr><td style="${td}${dim}" colspan="4">Tracked from Dec 22, 2026. First rates show once a cohort is 4 days old.</td></tr>`}`)}`;
+          : `<tr><td style="${td}${dim}" colspan="4">Tracked from Dec 22, 2026. First rates show once a cohort is 4 days old.</td></tr>`}`)}
+      <div style="height:8px"></div>
+      ${table(`
+        <tr><td style="${td}color:#888;">Solved vs not, 28 days</td><td style="${td}text-align:right;color:#888;">Solve rate</td><td style="${td}text-align:right;color:#888;">Solvers back ≤3d</td><td style="${td}text-align:right;color:#888;">Others back ≤3d</td></tr>
+        ${[['ho', 'Handoff'], ['ss', 'Start/Sit (beat House)'], ['fd', 'Four Downs']].map(([g, l]) => {
+          const s = solved[g];
+          return `<tr><td style="${td}">${l}</td><td style="${num}">${show(pct(s.won, s.won + s.lost), '%')} <span style="${dim}">of ${s.won + s.lost}</span></td><td style="${num}">${s.wonBack} <span style="${dim}">of ${s.won}</span></td><td style="${num}">${s.lostBack} <span style="${dim}">of ${s.lost}</span></td></tr>`;
+        }).join('')}`)}
+      <p style="${F}color:#888;font-size:12px;margin:4px 0 0;">Everyone who finished a daily 4 to 31 days ago, new or returning, counted once per game per day. Bonus Handoffs left out.</p>`;
 
     const ssCalls = avg(ls.calls || 0, ls.players || 0);
     const detailHtml = `

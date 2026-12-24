@@ -128,6 +128,10 @@ form button{font:600 16px 'Libre Franklin',sans-serif;min-height:44px;padding:0 
     <p class="note">New visitors split by the first game they opened that day, and how many came back the next day / within 3 days. Only days old enough to know (from Dec 22, 2026).</p>
     <div class="scroll"><table id="fgTable"></table></div>
 
+    <h2>Solved vs not solved, and who came back</h2>
+    <p class="note">Everyone who finished a daily, new or returning, split by whether they won, and how many visited again within 3 days. Counted once per game per day, only days old enough to know. Bonus Handoffs left out.</p>
+    <div class="scroll"><table id="solveTable"></table></div>
+
     <h2>What players told us</h2>
     <p class="note" id="fbNote">From the feedback box on every result screen and the home page.</p>
     <div id="feedback"></div>
@@ -354,6 +358,15 @@ function render() {
   $('#fgTable').innerHTML = `<thead><tr><th>First game</th><th>New visitors</th><th>Next day</th><th>Within 3 days</th></tr></thead><tbody>` +
     (fgDays.length ? [...fgRows, none].map(([n, nw, b1, b3]) => `<tr><td>${n}</td><td>${nw}</td><td>${b1} (${pct(b1, nw)})</td><td>${b3} (${pct(b3, nw)})</td></tr>`).join('')
       : '<tr><td colspan="4">No day is old enough yet. The first rates show 4 days after this shipped.</td></tr>') + '</tbody>';
+
+  // solved vs not solved, mature days only
+  const svDays = done.filter(d => d.d <= isoAgo(4) && d.solve && (!range || d.d >= days[0].d));
+  const svCell = (n, d) => d ? `${n} of ${d} (${pct(n, d)})` : '–';
+  $('#solveTable').innerHTML = `<thead><tr><th>Game</th><th>Solved</th><th>Solvers back within 3 days</th><th>Others back within 3 days</th></tr></thead><tbody>` +
+    GO.map(([g, n]) => {
+      const [w, wb, l, lb] = ['won', 'wonBack', 'lost', 'lostBack'].map(k => sum(svDays, d => d.solve[g][k]));
+      return `<tr><td>${n}${g === 'ss' ? ' (beat the House)' : ''}</td><td>${svCell(w, w + l)}</td><td>${svCell(wb, w)}</td><td>${svCell(lb, l)}</td></tr>`;
+    }).join('') + '</tbody>';
 
   // feedback: taps in range, then every written comment (newest first)
   const FBG = { fourdowns: 'Four Downs', startsit: 'Start/Sit', handoff: 'Handoff', home: 'Home page' };
