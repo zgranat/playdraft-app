@@ -74,6 +74,22 @@ function evRaw(type) {
   try { fetch("/api/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, ...ident() }) }).catch(() => {}); } catch {}
 }
 
+// Copy to the clipboard, with the older method for in-app browsers that block
+// the clipboard API. Resolves to whether it worked.
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch {}
+  try {
+    const t = document.createElement("textarea");
+    t.value = txt; t.readOnly = true;
+    t.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(t);
+    t.select(); t.setSelectionRange(0, txt.length);
+    const ok = document.execCommand("copy");
+    t.remove();
+    return ok;
+  } catch { return false; }
+}
+
 // "BUF18" -> ["BUF", 2018], "DEN83" -> ["DEN", 1983] (team drives go back past 2000)
 const splitStint = s => { const y = Number(s.slice(-2)); return [s.slice(0, -2), (y >= 60 ? 1900 : 2000) + y]; };
 
@@ -345,6 +361,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
   const [howOpen, setHowOpen] = useState(false);
   const [primer, setPrimer] = useState(!saved.seen && !(fresh && fresh.done));
   const [copied, setCopied] = useState(false);
+  const [copiedR, setCopiedR] = useState("");   // Reddit copy: "ok" | "no" | ""
   const inputRef = useRef(null);
 
   const players = [A, ...chain.map(id => byId.get(id))];
@@ -496,12 +513,22 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
   // Journeyman Sunday (scripts/mine_handoff.py): every Sunday ends at a
   // well-traveled player. Same game and rules, just a label and one line.
   const jm = puzzle.theme === "journeyman";
-  const shareText = () => {
+  const shareParts = () => {
     const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
     const head = (puzzle.team ? `${puzzle.number.toUpperCase()} 🏈` : puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "");
     const tipTxt = tips ? ` · 💡${tips > 1 ? `×${tips}` : ""}` : "";
     const line = (done === "won" ? (drive ? `Touchdown in ${downsUsed} plays` : `Touchdown on ${ORD[downsUsed - 1]} down`) : "Turnover on downs") + tipTxt;
-    return `${head}\n${A.n} ➜ ${B.n}\n${grid}\n${line}\n${puzzle.team ? `playdraft.app/t/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
+    const link = puzzle.team ? `playdraft.app/t/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK;
+    return { head, pair: `${A.n} ➜ ${B.n}`, grid, line, link };
+  };
+  const shareText = () => { const t = shareParts(); return `${t.head}\n${t.pair}\n${t.grid}\n${t.line}\n${t.link}`; };
+  // Reddit joins single line breaks, so every line is its own paragraph. The
+  // route goes in Reddit's spoiler tags, and the link needs https to be tappable.
+  const redditText = () => {
+    const t = shareParts();
+    const names = [...players, ...(done === "won" ? [B] : [])].map(p => p.n).join(" ➜ ");
+    const route = done === "won" ? `My route: >!${names}!<` : chain.length ? `Got this far: >!${names}!<` : "";
+    return [t.head, t.pair, `${t.grid} ${t.line}`, route, `https://${t.link}`].filter(Boolean).join("\n\n");
   };
   const shareEv = () => (puzzle.bonus ? evRaw("bonus_share") : ev("share"));
   // Posting the result on Threads tags @playdraftgame, so the account sees it
@@ -515,6 +542,16 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
     shareEv();
     if (isPhone() && navigator.share) { navigator.share({ text: txt }).catch(() => {}); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
+  };
+
+  // Counted apart from shares (handoff_reddit), daily and bonus boards alike,
+  // so it's clear whether it adds to the share button or replaces it.
+  const copyReddit = () => {
+    evRaw("handoff_reddit");
+    copyText(redditText()).then(ok => {
+      setCopiedR(ok ? "ok" : "no");
+      setTimeout(() => setCopiedR(""), 2500);
+    });
   };
 
   const answer = puzzle.route.map(id => byId.get(id)).filter(Boolean);
@@ -693,6 +730,11 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
           <button onClick={shareThreads} style={{ marginLeft: "8px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
             POST TO THREADS
           </button>
+          <div>
+            <button onClick={copyReddit} style={{ marginTop: "6px", padding: "8px 10px", background: "none", border: "none", color: C.muted, fontFamily: BODY, fontWeight: 600, fontSize: "14px", textDecoration: "underline", cursor: "pointer" }}>
+              {copiedR === "ok" ? "Copied. Paste it in a comment." : copiedR === "no" ? "Couldn't copy" : "Copy for Reddit (route hidden)"}
+            </button>
+          </div>
           {!puzzle.bonus && <UpNext current="handoff" dark={dark} won={done === "won"} />}
           <div style={{ marginTop: "16px", textAlign: "left" }}>
             <div style={label}>{drive ? "ONE OF THE SHORTEST DRIVES" : "THE 1ST-DOWN TOUCHDOWN"}</div>

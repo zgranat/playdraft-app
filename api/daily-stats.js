@@ -72,7 +72,7 @@ export default async function handler(req, res) {
       'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share',
       'lineup_challenge', 'lineup_subscribe',
       'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share', 'handoff_hint',
-      'handoff_rookie', 'handoff_rookie_win',
+      'handoff_rookie', 'handoff_rookie_win', 'handoff_reddit',
       'bonus_win', 'bonus_loss', 'bonus_share',
       'a2hs_tap', 'a2hs_installed',
       'streak_on', 'cal_add', 'cal_open', 'day_share', 'share_open',
@@ -286,6 +286,7 @@ export default async function handler(req, res) {
         ${viaTxt ? tr2('Start/Sit share buttons', viaTxt) : ''}
         ${tr2('Challenge links opened', gw.ss.challenges, 'vault posts and friend links')}
         ${tr2('"Share your day" cards sent', wk.ev.day_share, 'all of a day\'s games in one message')}
+        ${tr2('Handoff results copied for Reddit', wk.ev.handoff_reddit, 'not counted as shares')}
         ${tr2('Visits from shared links', wk.ev.share_open, 'player-days, new and returning')}
         ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}
       <div style="height:8px"></div>
