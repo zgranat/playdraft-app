@@ -634,6 +634,7 @@ async function renderGames(browser) {
   let failed = 0;
   for (const g of games) {
     if (!force && fs.existsSync(path.join(GD_DIR, `${g.id}.mp4`))) continue;
+    if (bonus[g.id].route.length < 3) { console.log(`play-clips: game ${g.id} skipped: no middle player to blur`); continue; }
     try { await renderGame(browser, g, bonus[g.id]); } catch (e) { failed++; console.warn(`play-clips: game ${g.id} failed: ${e.message}`); }
   }
   return failed;

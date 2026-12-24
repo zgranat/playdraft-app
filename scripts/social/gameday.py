@@ -78,6 +78,9 @@ def main():
             print(f"skip {r['game_id']}: no route")
             continue
         links, _routes, path, wild = sol
+        if links < 2:  # the QBs link straight through the wild card: nothing to solve
+            print(f"skip {r['game_id']}: {r['away_qb_name']} and {r['home_qb_name']} link directly (coach/college)")
+            continue
         alts = []
         if links == 2:
             con = connectors(g, ia, ib)

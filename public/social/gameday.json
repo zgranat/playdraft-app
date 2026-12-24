@@ -103,21 +103,21 @@
    "par": 2
   },
   {
-   "id": "2026_16_TB_ATL",
-   "kickoff": "2026-12-27T13:00:00-05:00",
+   "id": "2026_16_SF_KC",
+   "kickoff": "2026-12-27T16:25:00-05:00",
    "slot": "Sunday",
-   "away": "TB",
-   "home": "ATL",
-   "label": "TB @ ATL",
+   "away": "SF",
+   "home": "KC",
+   "label": "SF @ KC",
    "qbA": {
-    "id": "00-0034855",
-    "n": "Baker Mayfield"
+    "id": "00-0037834",
+    "n": "Brock Purdy"
    },
    "qbB": {
-    "id": "00-0035710",
-    "n": "Daniel Jones"
+    "id": "00-0033873",
+    "n": "Patrick Mahomes"
    },
-   "par": 1
+   "par": 2
   },
   {
    "id": "2026_16_JAX_DAL",
