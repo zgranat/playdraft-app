@@ -563,9 +563,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
         <div style={{ ...card, padding: "10px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
           {drive
             ? <><b style={{ color: C.fg }}>Drive from {A.n} to {B.n}, {puzzle.team} only.</b> Name a {puzzle.team} teammate of the last player in your chain.
-              Every teammate is a first down. Miss four in a row and it's a turnover.{" "}</>
+              Every teammate is a first down. Miss four in a row and it's a turnover. <b style={{ color: C.fg }}>Perfect score: {best} plays.</b>{" "}</>
             : <><b style={{ color: C.fg }}>Get from the first player to the last in four downs.</b> Each down, name a teammate of the last player in your chain.
-              Name one who also played with the end player and it's a touchdown.{" "}</>}
+              Name one who also played with the end player and it's a touchdown. <b style={{ color: C.fg }}>Perfect score: a touchdown on {ORD[best - 1]} down.</b>{" "}</>}
           <button onClick={() => { setPrimer(false); setHowOpen(true); }} style={{ background: "none", border: "none", padding: 0, color: ACCENT, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>Full rules</button>
         </div>
       )}
@@ -594,6 +594,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
         <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: downNow >= DOWNS - 1 ? C.loss : downNow ? "#A16207" : C.fg }}>
           {done && drive ? `${downsUsed} PLAYS` : done ? `${DOWNS - downsUsed} DOWN${DOWNS - downsUsed === 1 ? "" : "S"} LEFT` : `${DOWN_NAMES[Math.min(downNow, DOWNS - 1)].toUpperCase()} DOWN${downNow === DOWNS - 1 ? " · LAST CHANCE" : ""}`}
         </span>
+        {drive && <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: ACCENT }}>PERFECT SCORE: {best} PLAYS</span>}
       </div>
 
       <PlayerRow p={A} tag="START" />
@@ -656,7 +657,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
           )}
           </>)}
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: "6px", fontSize: "13px", color: C.dim }}>
-            <span>{drive ? `Play ${downsUsed + 1}` : `${DOWN_NAMES[Math.min(downsUsed, DOWNS - 1)]} down of ${DOWNS}`}</span>
+            <span>{drive ? `Play ${downsUsed + 1}` : `${DOWN_NAMES[Math.min(downsUsed, DOWNS - 1)]} down of ${DOWNS}${downsUsed ? "" : ` · Perfect: TD on ${ORD[best - 1]}`}`}</span>
             <span style={{ display: "flex", gap: "14px" }}>
               {mode !== "rookie" && (!tipNow || tip.level < 2) && <button onClick={askTip} style={{ background: "none", border: "none", color: "#A16207", fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>💡 {tipNow ? "More help" : "Coach's tip"}</button>}
               {chain.length > 0 && <button onClick={stepBack} style={{ background: "none", border: "none", color: C.accent, fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>↩ Step back</button>}
