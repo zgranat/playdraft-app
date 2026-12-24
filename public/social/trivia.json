@@ -1,18 +1,4 @@
 {
- "2026-12-16": {
-  "kind": "teams",
-  "text": "Name a player who played for both the Ravens and the Browns. \ud83c\udfc8\n\nGo. Replies are open.",
-  "answers": [
-   "Joe Flacco",
-   "Odell Beckham Jr.",
-   "Jacoby Brissett",
-   "Tyrod Taylor",
-   "Benjamin Watson"
-  ],
-  "used": [
-   "BAL-CLE"
-  ]
- },
  "2026-12-17": {
   "kind": "poll",
   "text": "Better career: Derrick Henry or Aaron Jones? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -375,6 +361,19 @@
   ],
   "used": [
    "DEN-NO"
+  ]
+ },
+ "2027-01-13": {
+  "kind": "poll",
+  "text": "Better career: Drew Brees or Ryan Tannehill? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Brees",
+   "option_b": "Tannehill"
+  },
+  "answers": [],
+  "used": [
+   "Drew Brees",
+   "Ryan Tannehill"
   ]
  }
 }
