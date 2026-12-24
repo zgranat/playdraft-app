@@ -311,7 +311,8 @@ export default async function handler(req, res) {
       for (const g of due) {
         const v = `${SITE}/social/gameday/${g.id}.mp4`;
         const h = await fetch(v, { method: 'HEAD' }).catch(() => null);
-        if (h && h.ok) ready.push(buildGameDayClip(g, v));
+        // A missing file comes back as the app page (200 text/html), so check the type too.
+        if (h && h.ok && /^video\//.test(h.headers.get('content-type') || '')) ready.push(buildGameDayClip(g, v));
       }
       post = ready.length ? { game: 'gameclip', text: ready[0].text, clips: ready } : null;
     } catch { post = null; }
