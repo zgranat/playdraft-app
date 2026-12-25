@@ -374,19 +374,25 @@ const nick = t => NICK[t] || t;
 // The team a player spent the most seasons with.
 const mainTeam = p => { const n = {}; for (const s of p.s) n[s.slice(0, -2)] = (n[s.slice(0, -2)] || 0) + 1; return Object.entries(n).sort((x, y) => y[1] - x[1])[0][0]; };
 
-// Handoff: one or two believable fumbles (a famous player from the END
-// player's team who never played with the start player), then the real
+// Handoff: one or two believable fumbles (a famous player from the START
+// player's team, but from another era, so he never played with him: working
+// top-down like a real player), then the real
 // route typed under a blur, touchdown, answer block blurred.
 function handoffPlay(pz, { hook, end } = {}) {
   const A = byId.get(pz.a), B = byId.get(pz.b);
   const route = pz.route.map(id => byId.get(id));
   const mids = route.slice(1, -1);
-  const pool = data.players
-    .filter(p => p.f && ![A.id, B.id, ...pz.route, ...(pz.alts || [])].includes(p.id) && [...teamsHO(p)].some(t => teamsHO(B).has(t)) && !linkedHO(A, p))
-    .sort((x, y) => x.r - y.r);
+  // From the start player's teams first. If none fit (a one-team player whose
+  // old teammates all link to him through the same coach), a famous player
+  // from his era on another team: still a guess about the start player.
+  const yrs = p => new Set(p.s.map(s => s.slice(-2)));
+  const ok = p => p.f && ![A.id, B.id, ...pz.route, ...(pz.alts || [])].includes(p.id) && !linkedHO(A, p);
+  let pool = data.players.filter(p => ok(p) && [...teamsHO(p)].some(t => teamsHO(A).has(t)));
+  if (!pool.length) pool = data.players.filter(p => ok(p) && [...yrs(p)].some(y => yrs(A).has(y)) && !teamsHO(p).has(mainTeam(B)));
+  pool.sort((x, y) => x.r - y.r);
   const fumbles = pool.slice(0, mids.length >= 3 ? 1 : rnd() < .5 ? 1 : 2);
   if (!fumbles.length) throw new Error("handoff: no fumble candidate");
-  const sharedTeam = p => [...teamsHO(p)].find(t => teamsHO(B).has(t));
+  const sharedTeam = p => [...teamsHO(p)].find(t => teamsHO(A).has(t));
   return async (pg, h) => {
     h.say(hook || pick([
       [`${A.n} to ${B.n}`, `in ${pz.par} links. let's see`],
@@ -400,7 +406,7 @@ function handoffPlay(pz, { hook, end } = {}) {
     // Thinking out loud: what they know about the two players (both are on
     // screen, so this gives nothing away).
     h.say(pick([
-      [`ok ${B.n}. mostly the ${nick(mainTeam(B))}...`, `who else was there`],
+      [`ok ${A.n}. mostly the ${nick(mainTeam(A))}...`, `who else was there`],
       [`${A.n}. ${nick(mainTeam(A))} mostly`, `hmm`],
       [`who played with ${A.n}...`],
     ]), { at: "mid", dur: 3.2 });
@@ -426,7 +432,7 @@ function handoffPlay(pz, { hook, end } = {}) {
       }
       await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(f.n)}\\b`) }).first());
       await pg.getByText(/Incomplete\./).first().waitFor({ timeout: 3000 });
-      h.say(i === 0 ? pick([[`nope 💀`], [`wait he was never on the`, `same team as ${A.n}??`], [`incomplete lol`], [`i was so sure`], [`how was that not right 😭`]]) : [pick([`not him either 😭`, `ok i'm cooked`, `bro`, `come on`])], { dur: 1.9 });
+      h.say(i === 0 ? pick([[`nope 💀`], [`wait they were never`, `there at the same time??`], [`incomplete lol`], [`i was so sure`], [`how was that not right 😭`]]) : [pick([`not him either 😭`, `ok i'm cooked`, `bro`, `come on`])], { dur: 1.9 });
       await h.pause(1900, 2400);
       await h.tap(input);
       await h.pause(400, 700);
