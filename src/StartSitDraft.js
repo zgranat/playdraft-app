@@ -498,7 +498,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
       {topBar}{season}
       {done && (
         <div style={{ padding: "16px 16px 4px" }}>
-          <div style={{ background: r.perfect ? "#B45309" : C.ink, color: r.perfect ? "#fff" : C.onInk, borderRadius: 14, padding: "16px 16px 14px" }}>
+          <div style={{ background: r.perfect ? "#2563EB" : C.ink, color: r.perfect ? "#fff" : C.onInk, borderRadius: 14, padding: "16px 16px 14px" }}>
             <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 44, lineHeight: .95 }}>
               {r.hits}/6 {r.perfect ? "PERFECT" : "RIGHT CALLS"}</div>
             <div style={{ fontSize: 15, marginTop: 6, fontWeight: 600 }}>
@@ -523,7 +523,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
             <div style={{ fontSize: 14, color: C.muted, margin: "4px 0 12px" }}>
               Same week, same 6 calls. They'll see your {r.hits}/6 to beat.</div>
             <button onClick={() => share(r, "sheet")} style={s.primary}>
-              {copied ? "LINK COPIED" : "\u{1F4F2} CHALLENGE A FRIEND"}</button>
+              {copied ? "LINK COPIED" : "CHALLENGE A FRIEND"}</button>
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               {isPhone() && <button onClick={() => share(r, "sms")} style={smallBtn}>Text</button>}
               <button onClick={() => share(r, "threads")} style={smallBtn}>Threads</button>

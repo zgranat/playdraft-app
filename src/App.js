@@ -2133,6 +2133,14 @@ const buildShare = (puzzle, solvedOnly, wrong, ms, streak, mode, won) => {
   return `${header}${guestLine}\n${line}\n\n${rows}${streakLine}\n${cta}\nplaydraft.app/fd`;
 };
 
+// Four Downs orange, by use. The house orange (#F97316) is too light to read as
+// text on white or behind white text, so each use has a step that is.
+const fdText=dark=>dark?"#F97316":"#C2410C";   // words and numbers on the page
+const FD_FILL="#EA580C";                         // buttons with white text
+// Text greys for these screens, the same steps as theme() in startSitUi.js.
+const mutedText=dark=>dark?"#A3ACBA":"#4B5563";
+const dimText=dark=>dark?"#8792A2":"#6B7280";
+
 // ============================================================
 // HEADER
 // ============================================================
@@ -2190,19 +2198,19 @@ function Header({dark,onDark,onStats,onHome,onHow,onScoring,mode,onMode,showMode
 function GameTabs({game,setGame,dark,handoff=false}) {
   const tab=(id,label,color)=>(
     <button key={id} onClick={()=>setGame(id)} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontStyle:"italic",fontSize:"15px",letterSpacing:"0.5px",padding:"10px 0",borderRadius:"6px",cursor:"pointer",
-      border:`1px solid ${game===id?color:(dark?"#2a2a2a":"#E5E7EB")}`,background:game===id?color:"transparent",color:game===id?"#fff":(dark?"#777":"#888")}}>{label}</button>
+      border:`1px solid ${game===id?color:(dark?"#263042":"#E5E7EB")}`,background:game===id?color:"transparent",color:game===id?"#fff":mutedText(dark)}}>{label}</button>
   );
   return <div style={{display:"flex",gap:"8px",marginBottom:"18px"}}>{handoff&&tab("handoff","HANDOFF","#16A34A")}{tab("fourdowns","FOUR DOWNS","#F97316")}{tab("startsit","START/SIT","#2563EB")}</div>;
 }
 
 function HelpSteps({steps,dark,accent}) {
-  const fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#222":"#E5E7EB";
+  const fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#263042":"#E5E7EB";
   return steps.map(s=>(
     <div key={s.n} style={{display:"flex",gap:"14px",marginBottom:"12px",background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"16px"}}>
       <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontStyle:"italic",fontSize:"24px",color:accent,flexShrink:0,lineHeight:1,marginTop:"2px"}}>{s.n}</div>
       <div>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg,marginBottom:"3px"}}>{s.title}</div>
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13.5px",color:dark?"#888":"#666",lineHeight:1.5}}>{s.desc}</div>
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13.5px",color:mutedText(dark),lineHeight:1.5}}>{s.desc}</div>
       </div>
     </div>
   ));
@@ -2210,14 +2218,14 @@ function HelpSteps({steps,dark,accent}) {
 
 function HowTo({dark,game:initial="fourdowns",onClose,onPlay}) {
   const [game,setGame]=useState(initial);
-  const bg=dark?"#0B0F19":"#F3F4F6", fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#222":"#E5E7EB";
+  const bg=dark?"#0B0F19":"#F3F4F6", fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#263042":"#E5E7EB";
   const ss=game==="startsit", ho=game==="handoff", accent=ho?"#16A34A":ss?"#2563EB":"#F97316";
   return (
     <div style={{background:bg,minHeight:"calc(100vh - 52px)",padding:"20px 16px 40px",overflowY:"auto"}}>
       <div style={{maxWidth:"480px",margin:"0 auto"}}>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"clamp(34px,9vw,44px)",fontWeight:800,fontStyle:"italic",letterSpacing:"0.5px",lineHeight:1,color:fg,marginBottom:"12px"}}>HOW TO PLAY</div>
         <GameTabs game={game} setGame={setGame} dark={dark} handoff/>
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:dark?"#666":"#888",fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:mutedText(dark),fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>
           {ho?"Two players who never shared a locker room. Connect them through teammates.":ss?"Six start/sit calls from one real NFL week. Beat the House.":"Sixteen names, four hidden groups. Find them fast."}</div>
         {ho ? (
           <HelpSteps dark={dark} accent={accent} steps={[
@@ -2245,7 +2253,7 @@ function HowTo({dark,game:initial="fourdowns",onClose,onPlay}) {
                 ["PLAYER CARD","Tap a name: age, years in the league, team record and every game he's played that season so far."]].map(([k,d],i)=>(
                 <div key={k} style={{display:"flex",gap:"10px",padding:"6px 0",borderTop:i?`1px solid ${border}`:"none"}}>
                   <span style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.3px",color:accent,minWidth:"92px"}}>{k}</span>
-                  <span style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:dark?"#888":"#666",lineHeight:1.45}}>{d}</span>
+                  <span style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:mutedText(dark),lineHeight:1.45}}>{d}</span>
                 </div>
               ))}
             </div>
@@ -2266,7 +2274,7 @@ function HowTo({dark,game:initial="fourdowns",onClose,onPlay}) {
                   <div style={{width:"11px",height:"11px",borderRadius:"3px",background:c,flexShrink:0}}/>
                   <div>
                     <span style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.3px",color:fg}}>{t}</span>
-                    <span style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",color:dark?"#666":"#888",fontStyle:"normal",marginLeft:"8px"}}>{d}</span>
+                    <span style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",color:mutedText(dark),fontStyle:"normal",marginLeft:"8px"}}>{d}</span>
                   </div>
                 </div>
               ))}
@@ -2275,7 +2283,7 @@ function HowTo({dark,game:initial="fourdowns",onClose,onPlay}) {
         )}
         <button onClick={()=>onPlay?onPlay(game):onClose()} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"16px",letterSpacing:"1px",padding:"16px",background:accent,color:"#fff",fontWeight:800,fontStyle:"italic",border:"none",borderRadius:"8px",cursor:"pointer"}}>
           {ho?"PLAY TODAY'S HANDOFF":ss?"SET TODAY'S LINEUP":"PLAY TODAY'S FOUR DOWNS"}</button>
-        <button onClick={onClose} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"1px",padding:"13px",background:"transparent",color:"#888",border:`1px solid ${dark?"#2a2a2a":"#ccc"}`,borderRadius:"8px",cursor:"pointer",marginTop:"8px"}}>BACK</button>
+        <button onClick={onClose} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"1px",padding:"13px",background:"transparent",color:dimText(dark),border:`1px solid ${dark?"#263042":"#E5E7EB"}`,borderRadius:"8px",cursor:"pointer",marginTop:"8px"}}>BACK</button>
       </div>
     </div>
   );
@@ -2291,7 +2299,7 @@ function HowTo({dark,game:initial="fourdowns",onClose,onPlay}) {
 // ============================================================
 function OnboardingModal({dark,onClose}) {
   const [dontShow,setDontShow] = useState(true);
-  const card = dark?"#131A26":"#fff", fg = dark?"#E5E7EB":"#111827", border = dark?"#222":"#E5E7EB";
+  const card = dark?"#131A26":"#fff", fg = dark?"#E5E7EB":"#111827", border = dark?"#263042":"#E5E7EB";
   const handleClose = () => {
     try { if(dontShow) localStorage.setItem("pd_onboarding_seen","1"); } catch {}
     onClose();
@@ -2300,7 +2308,7 @@ function OnboardingModal({dark,onClose}) {
     <div onClick={handleClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.72)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:"18px"}}>
       <div onClick={e=>e.stopPropagation()} style={{background:card,border:`1px solid ${border}`,borderRadius:"14px",padding:"24px 20px 20px",maxWidth:"360px",width:"100%",maxHeight:"85vh",overflowY:"auto",animation:"popIn 0.2s ease"}}>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"clamp(28px,7vw,34px)",fontWeight:800,fontStyle:"italic",color:fg,marginBottom:"4px",textAlign:"center"}}>FOUR DOWNS</div>
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:dark?"#888":"#777",fontStyle:"normal",marginBottom:"18px",textAlign:"center",lineHeight:1.5}}>Find the four groups. The clock is running.</div>
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:mutedText(dark),fontStyle:"normal",marginBottom:"18px",textAlign:"center",lineHeight:1.5}}>Find the four groups. The clock is running.</div>
         {[
           {icon:"1",title:"16 PLAYERS, 4 GROUPS",desc:"Sort 16 NFL players into 4 hidden groups of 4."},
           {icon:"2",title:"FIND THE LINK",desc:"Some groups are obvious. Some are traps."},
@@ -2310,13 +2318,13 @@ function OnboardingModal({dark,onClose}) {
             <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontStyle:"italic",fontSize:"22px",lineHeight:1,color:"#F97316",minWidth:"14px"}}>{s.icon}</div>
             <div>
               <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.5px",color:fg,marginBottom:"2px"}}>{s.title}</div>
-              <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:dark?"#999":"#666",lineHeight:1.45}}>{s.desc}</div>
+              <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:mutedText(dark),lineHeight:1.45}}>{s.desc}</div>
             </div>
           </div>
         ))}
         <label style={{display:"flex",alignItems:"center",gap:"8px",margin:"12px 0 16px",cursor:"pointer",userSelect:"none"}}>
           <input type="checkbox" checked={dontShow} onChange={e=>setDontShow(e.target.checked)} style={{width:"16px",height:"16px",accentColor:"#F97316",cursor:"pointer",flexShrink:0}}/>
-          <span style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:dark?"#888":"#777"}}>Don't show this again</span>
+          <span style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:mutedText(dark)}}>Don't show this again</span>
         </label>
         <button onClick={handleClose} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"15px",letterSpacing:"1px",padding:"14px",fontWeight:800,fontStyle:"italic",background:"#F97316",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer"}}>PLAY</button>
       </div>
@@ -2333,20 +2341,18 @@ function ContributorBanner({contributor,dark}) {
   return (
     <div style={{
       display:"flex",alignItems:"center",justifyContent:"center",gap:"8px",
-      background:dark?"linear-gradient(90deg,#1a1408,#2a2010,#1a1408)":"linear-gradient(90deg,#f5edda,#faf3e2,#f5edda)",
-      border:"1px solid #B45309",borderRadius:"8px",padding:"9px 12px",marginBottom:"12px",
+      background:dark?"#131A26":"#fff",
+      border:`1px solid ${dark?"#263042":"#E5E7EB"}`,borderRadius:"8px",padding:"9px 12px",marginBottom:"12px",
       animation:"fadeUp 0.5s ease"
     }}>
-      <span style={{fontSize:"13px",lineHeight:1}}>⭐</span>
       <div style={{textAlign:"center"}}>
-        <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"10px",letterSpacing:"1px",color:"#B45309",lineHeight:1.2}}>
+        <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:fdText(dark),lineHeight:1.2}}>
           {contributor.tag||"GUEST DRAFT"}
         </div>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"15px",letterSpacing:"0.7px",color:dark?"#E5E7EB":"#111827",lineHeight:1.2}}>
           BUILT BY {contributor.name}
         </div>
       </div>
-      <span style={{fontSize:"13px",lineHeight:1}}>⭐</span>
     </div>
   );
 }
@@ -2363,13 +2369,12 @@ function Tile({name,selected,onClick,dark,shaking}) {
       display:"flex",alignItems:"center",justifyContent:"center",
       textAlign:"center",lineHeight:1.15,
       background:selected?(dark?"#1e2d4a":"#111827"):(dark?"#1B2433":"#ffffff"),
-      color:selected?"#B45309":(dark?"#E5E7EB":"#111827"),
-      border:`2px solid ${selected?"#B45309":(dark?"#2a2a2a":"#E5E7EB")}`,
+      color:selected?"#fff":(dark?"#E5E7EB":"#111827"),
+      border:`2px solid ${selected?"#F97316":(dark?"#263042":"#E5E7EB")}`,
       borderRadius:"8px",
       cursor:"pointer",
-      transform:selected?"scale(1.02)":"scale(1)",
-      boxShadow:selected?"0 0 0 3px rgba(180,83,9,0.15)":"0 1px 3px rgba(0,0,0,0.06)",
-      transition:"all 0.15s ease",
+      boxShadow:"0 1px 2px rgba(0,0,0,0.05)",
+      transition:"background-color .15s ease,border-color .15s ease,color .15s ease",
       animation:shaking?"shake 0.5s ease":"none",
       WebkitTapHighlightColor:"transparent",
       touchAction:"manipulation"
@@ -2382,10 +2387,10 @@ function Tile({name,selected,onClick,dark,shaking}) {
 // ============================================================
 function SolvedRow({group}) {
   return (
-    <div style={{background:group.color,borderRadius:"8px",padding:"12px 14px",marginBottom:"6px",animation:"popIn 0.35s cubic-bezier(0.34,1.56,0.64,1)"}}>
-      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"9px",letterSpacing:"1px",color:"rgba(255,255,255,0.6)",marginBottom:"2px"}}>{DIFF_LABELS[group.difficulty]}</div>
+    <div style={{background:group.color,borderRadius:"8px",padding:"12px 14px",marginBottom:"6px",animation:"popIn 0.3s cubic-bezier(0.22,1,0.36,1)"}}>
+      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:"rgba(255,255,255,0.85)",marginBottom:"2px"}}>{DIFF_LABELS[group.difficulty]}</div>
       <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"clamp(13px,3.5vw,17px)",fontWeight:"700",fontStyle:"normal",color:"#fff",lineHeight:1.2}}>{group.label}</div>
-      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.3px",color:"rgba(255,255,255,0.8)",marginTop:"5px"}}>{group.players.join(" · ")}</div>
+      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.3px",color:"rgba(255,255,255,0.92)",marginTop:"5px"}}>{group.players.join(" · ")}</div>
     </div>
   );
 }
@@ -2467,7 +2472,7 @@ function ReminderSignup({dark,won}) {
 // ============================================================
 function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mode}) {
   const [copied,setCopied]=useState(false);
-  const bg=dark?"#111":"#F3F4F6",fg=dark?"#E5E7EB":"#111827";
+  const fg=dark?"#E5E7EB":"#111827";
   const st=loadStats();
   const cleanGame=wrong===0;
   const streak=mode==="daily"?liveStreak(st):0;
@@ -2482,38 +2487,23 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
   const shareToThreads=()=>{window.open(threadsIntentUrl(`${shareText}\n@playdraftgame`,{blocks:true}),"_blank","noopener");fireShareEvent();};
   const nativeShare=()=>{ if(navigator.share){navigator.share({title:"PlayDraft",text:shareText});}else{copy();} fireShareEvent(); };
 
+  const F="'Barlow Condensed','Arial Narrow',sans-serif", line=dark?"#263042":"#E5E7EB";
+  const smallBtn={flex:1,fontFamily:F,fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",padding:"11px",background:"transparent",color:fg,border:`1.5px solid ${line}`,borderRadius:"8px",cursor:"pointer"};
   return (
-    <div style={{background:bg,borderRadius:"12px",padding:"24px 18px 28px",width:"100%",maxWidth:"460px",margin:"16px auto 0",border:`2px solid ${won?"#B45309":"#8B1A2A"}`,animation:"fadeUp 0.5s ease"}}>
+    <div style={{background:dark?"#131A26":"#fff",borderRadius:"12px",padding:"20px 16px 24px",width:"100%",maxWidth:"460px",margin:"16px auto 0",border:`1px solid ${line}`,animation:"fadeUp 0.4s cubic-bezier(0.22,1,0.36,1)"}}>
 
-        <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"38px",letterSpacing:"1.4px",color:won?"#B45309":"#8B1A2A",textAlign:"center",lineHeight:1,marginBottom:"4px"}}>
-          {won?(cleanGame?"CLEAN GAME 🔒":"NICE WORK"):"GAME OVER"}
+        <div style={{fontFamily:F,fontWeight:800,fontStyle:"italic",fontSize:"36px",color:won?fdText(dark):(dark?"#F87171":"#B91C1C"),textAlign:"center",lineHeight:1}}>
+          {won?(cleanGame?"CLEAN GAME":"TOUCHDOWN"):"TURNOVER ON DOWNS"}
+        </div>
+        <div style={{fontSize:"14px",color:mutedText(dark),textAlign:"center",marginTop:"4px"}}>
+          {puzzle.title}{puzzle.contributor?` · ${puzzle.contributor.tag||"GUEST DRAFT"} BY ${puzzle.contributor.name}`:""}{won&&(streak>=3||(cleanGame&&streak>=1))?` · ${streak}-DAY STREAK`:""}
         </div>
 
-        {(streak>=3||(cleanGame&&streak>=1))&&won&&(
-          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"16px",color:"#B45309",textAlign:"center",marginBottom:"6px",letterSpacing:"0.7px"}}>🔥 {streak}-DAY STREAK</div>
-        )}
-
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:"#888",textAlign:"center",marginBottom:puzzle.contributor?"4px":"20px",fontStyle:"normal"}}>{puzzle.title}</div>
-
-
-        {puzzle.contributor&&(
-          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:"#B45309",textAlign:"center",marginBottom:"20px"}}>
-            ⭐ {puzzle.contributor.tag||"GUEST DRAFT"} BY {puzzle.contributor.name}
-          </div>
-        )}
-
-        {/* Time prominent */}
-        <div style={{textAlign:"center",marginBottom:"20px"}}>
-          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontVariantNumeric:"tabular-nums",fontSize:"52px",fontWeight:"800",color:fg,letterSpacing:"0.7px",lineHeight:1}}>{fmt(ms)}</div>
-          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"10px",letterSpacing:"1px",color:"#888",marginTop:"4px"}}>FINAL TIME</div>
-        </div>
-
-        {/* Stats row */}
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"10px",marginBottom:"20px"}}>
-          {[["DOWNS LEFT",4-wrong],["RESULT",won?(cleanGame?"CLEAN":"WIN"):"LOSS"]].map(([l,v])=>(
-            <div key={l} style={{textAlign:"center",background:dark?"#181818":"#F3F4F6",padding:"12px 6px",borderRadius:"8px"}}>
-              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"22px",color:fg,lineHeight:1}}>{v}</div>
-              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"9px",letterSpacing:"0.7px",color:"#888",marginTop:"2px"}}>{l}</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",margin:"16px 0",padding:"12px 0",borderTop:`1px solid ${line}`,borderBottom:`1px solid ${line}`}}>
+          {[["FINAL TIME",fmt(ms)],["DOWNS LEFT",4-wrong]].map(([l,v],i)=>(
+            <div key={l} style={{textAlign:"center",borderLeft:i?`1px solid ${line}`:"none"}}>
+              <div style={{fontFamily:F,fontVariantNumeric:"tabular-nums",fontSize:"44px",fontWeight:800,color:fg,lineHeight:1}}>{v}</div>
+              <div style={{fontFamily:F,fontWeight:700,fontSize:"12px",letterSpacing:"1px",color:dimText(dark),marginTop:"4px"}}>{l}</div>
             </div>
           ))}
         </div>
@@ -2522,20 +2512,20 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
             emotional peak is the moment the result lands, so the prompt is
             specific ("can anyone beat 2:14") rather than a passive label. */}
         <div style={{marginBottom:"18px"}}>
-          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.7px",color:fg,textAlign:"center",marginBottom:"3px"}}>
+          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"20px",lineHeight:1.1,color:fg,textAlign:"center",marginBottom:"4px"}}>
             {won?(cleanGame?"YOU WENT A PERFECT 4-FOR-4":`CAN ANYONE BEAT ${fmt(ms)}?`):"THINK THEY'D DO ANY BETTER?"}
           </div>
-          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#777":"#888",textAlign:"center",marginBottom:"10px"}}>
+          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),textAlign:"center",marginBottom:"12px"}}>
             {won?"Send the card. No spoilers, just your grid and your time.":"Send the card and see how they do. It gives nothing away."}
           </div>
-          <button onClick={nativeShare} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"17px",letterSpacing:"1px",padding:"17px",background:"#B45309",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer",marginBottom:"8px",boxShadow:"0 2px 8px rgba(180,83,9,0.25)"}}>
-            📲 SHARE YOUR RESULT
+          <button onClick={nativeShare} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontStyle:"italic",fontSize:"20px",letterSpacing:"0.5px",padding:"14px",background:FD_FILL,color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer",marginBottom:"8px"}}>
+            SHARE YOUR RESULT
           </button>
           <div style={{display:"flex",gap:"8px"}}>
-            <button onClick={shareToThreads} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.7px",padding:"11px",background:"#000",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer"}}>
+            <button onClick={shareToThreads} style={smallBtn}>
               THREADS
             </button>
-            <button onClick={copy} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.7px",padding:"11px",background:copied?"#2E6B3E":(dark?"#222":"#F3F4F6"),color:copied?"#fff":(dark?"#888":"#999"),border:"none",borderRadius:"8px",cursor:"pointer",transition:"background 0.2s"}}>
+            <button onClick={copy} style={{...smallBtn,...(copied?{background:"#2E6B3E",borderColor:"#2E6B3E",color:"#fff"}:{}),transition:"background-color .2s ease"}}>
               {copied?"✓ COPIED":"COPY"}
             </button>
           </div>
@@ -2549,7 +2539,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
             return (
               <div key={g.id} style={{display:"flex",alignItems:"center",gap:"8px",padding:"7px 0",borderBottom:`1px solid ${dark?"#1B2433":"#E5E7EB"}`}}>
                 <div style={{width:"11px",height:"11px",borderRadius:"3px",background:s?g.color:"#444",flexShrink:0}}/>
-                <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:s?fg:"#666"}}>{g.label}</div>
+                <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:s?fg:mutedText(dark)}}>{g.label}</div>
               </div>
             );
           })}
@@ -2559,21 +2549,21 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
         {SUBMIT_PUZZLE_URL&&(
           <a href={SUBMIT_PUZZLE_URL} target="_blank" rel="noopener noreferrer" style={{
             display:"block",textDecoration:"none",textAlign:"center",
-            border:`1px solid ${puzzle.contributor?"#B45309":(dark?"#2a2a2a":"#ddd")}`,
-            background:puzzle.contributor?(dark?"rgba(180,83,9,0.08)":"rgba(180,83,9,0.12)"):"transparent",
+            border:`1px solid ${puzzle.contributor?"#F97316":(dark?"#263042":"#E5E7EB")}`,
+            background:puzzle.contributor?(dark?"rgba(249,115,22,0.08)":"rgba(249,115,22,0.12)"):"transparent",
             borderRadius:"8px",padding:"12px 14px",marginBottom:"18px"
           }}>
-            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",color:"#B45309",lineHeight:1.3}}>
+            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",color:fdText(dark),lineHeight:1.3}}>
               {puzzle.contributor?`${puzzle.contributor.name} BUILT THIS ONE`:"BUILD YOUR OWN DRAFT"}
             </div>
-            <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:dark?"#9a9a9a":"#777",marginTop:"3px"}}>
+            <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:mutedText(dark),marginTop:"3px"}}>
               {puzzle.contributor?"Submit yours — get your name on the board →":"Submit a puzzle, get credited on the board →"}
             </div>
           </a>
         )}
 
-        <button onClick={onPlayAgain} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"14px",background:"transparent",color:fg,border:`2px solid ${dark?"#333":"#D1D5DB"}`,borderRadius:"8px",cursor:"pointer"}}>
-          PLAY AGAIN
+        <button onClick={onPlayAgain} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"14px",background:"transparent",color:fg,border:`2px solid ${dark?"#263042":"#E5E7EB"}`,borderRadius:"8px",cursor:"pointer"}}>
+          {mode==="daily"?"ALL GAMES":"NEXT PUZZLE"}
         </button>
 
         {mode==="daily"&&<NextUp current="fourdowns" dark={dark}/>}
@@ -2581,7 +2571,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
 
         {/* Feedback link */}
         <div style={{marginTop:"16px",textAlign:"center"}}>
-          <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer" style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"10px",letterSpacing:"0.7px",color:dark?"#555":"#999",textDecoration:"none",borderBottom:`1px dashed ${dark?"#333":"#D1D5DB"}`,paddingBottom:"2px"}}>
+          <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer" style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.5px",color:dimText(dark),textDecoration:"none",borderBottom:`1px dashed ${dark?"#263042":"#E5E7EB"}`,paddingBottom:"2px"}}>
             CONTACT US →
           </a>
         </div>
@@ -2595,22 +2585,22 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
 // ============================================================
 function ScoringPage({dark,game:initial="fourdowns",onClose}) {
   const [game,setGame]=useState(initial);
-  const bg=dark?"#0B0F19":"#F3F4F6", fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#222":"#E5E7EB";
+  const bg=dark?"#0B0F19":"#F3F4F6", fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#263042":"#E5E7EB";
   const box=(title,body,extra)=>(
     <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"20px",marginBottom:"12px"}}>
       <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>{title}</div>
-      <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.6}}>{body}</div>
+      <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.6}}>{body}</div>
       {extra}
     </div>
   );
-  const mono={marginTop:"12px",background:dark?"#0B0F19":"#F3F4F6",borderRadius:"8px",padding:"12px",fontFamily:"'Courier New',monospace",fontSize:"13px",color:dark?"#B45309":"#111827",lineHeight:1.8};
+  const mono={marginTop:"12px",background:dark?"#0B0F19":"#F3F4F6",borderRadius:"8px",padding:"12px",fontSize:"14px",color:fg,lineHeight:1.8};
   return (
     <div style={{background:bg,minHeight:"calc(100vh - 52px)",padding:"20px 16px 40px",overflowY:"auto"}}>
       <div style={{maxWidth:"480px",margin:"0 auto"}}>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"clamp(34px,9vw,44px)",fontWeight:800,fontStyle:"italic",letterSpacing:"0.5px",lineHeight:1,color:fg,marginBottom:"12px"}}>HOW SCORING WORKS</div>
         <GameTabs game={game} setGame={setGame} dark={dark} handoff/>
         {game==="handoff" ? (<>
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:dark?"#888":"#666",fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Fewer downs is better. A touchdown on 1st down is a perfect game.</div>
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:mutedText(dark),fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Fewer downs is better. A touchdown on 1st down is a perfect game.</div>
         {box("DOWNS ARE YOUR SCORE","Every guess uses a down, right or wrong. Score in as few downs as you can. No touchdown by 4th down is a turnover on downs.")}
         {box("1ST-DOWN TOUCHDOWN","Name one player who played with both the start and the end player and you score on 1st down, the best result. Your Locker Room counts them.",(
           <div style={mono}>
@@ -2623,32 +2613,31 @@ function ScoringPage({dark,game:initial="fourdowns",onClose}) {
         {box("ROOKIE SOLVES","Picking from four faces is Rookie mode. A Rookie solve counts as a win, is marked ROOKIE on your share, and doesn't count as a 1st-down TD.")}
         {box("STREAKS","Solve Handoff on back-to-back days to build a streak. A turnover on downs resets it.")}
         </>) : game==="startsit" ? (<>
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:dark?"#666":"#888",fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Your six calls against the House's. Most points wins.</div>
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:mutedText(dark),fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Your six calls against the House's. Most points wins.</div>
         {box("SIX CALLS","Each day is one real NFL week. Pick 1 of 2 players at QB, RB, RB, WR, WR and TE using only what you'd have known at kickoff. A call is right when your pick outscored the other player (0.5 PPR).")}
         {box("WIN, LOSE OR PUSH","The House always takes the player with the higher season average. Your six picks' total vs his total decides the day.")}
         {box("PERFECT","Get all six calls right and you've set the best lineup possible from that week.")}
         {box("CHALLENGE A FRIEND","Your share link opens the exact same week for whoever taps it, with your score to beat.",(
           <div style={mono}>
-            PlayDraft Start/Sit · 2010 Week 11<br/>
-            🎯 5/6 right calls · 98.4 pts, beat the House<br/>
+            5/6 on 2010 Week 11 and I beat the House by 12.4. Your move.<br/>
             🟩🟩🟥🟩🟩🟩<br/>
-            Beat me: playdraft.app/?c=43&amp;s=984&amp;h=5
+            Same 6 calls: playdraft.app/c/43
           </div>))}
         {box("YOUR RECORD","Only your first daily play counts toward your record against the House. Play another week as often as you like for fun.")}
         </>) : (<>
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:dark?"#666":"#888",fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Your time is the score. Wrong guesses don't add time, but four of them end it.</div>
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:mutedText(dark),fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Your time is the score. Wrong guesses don't add time, but four of them end it.</div>
 
         {/* Time is the score */}
         <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"20px",marginBottom:"12px"}}>
           <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>TIME IS YOUR SCORE</div>
-          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.6}}>Find all four groups as fast as you can. Your time goes on your share.</div>
+          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.6}}>Find all four groups as fast as you can. Your time goes on your share.</div>
         </div>
 
         {/* Clean game */}
         <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"20px",marginBottom:"12px"}}>
           <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>CLEAN GAME</div>
-          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.6}}>Solve all four groups with no wrong guesses and your share says CLEAN GAME.</div>
-          <div style={{marginTop:"12px",background:dark?"#0B0F19":"#F3F4F6",borderRadius:"8px",padding:"12px",fontFamily:"'Courier New',monospace",fontSize:"13px",color:dark?"#B45309":"#111827",lineHeight:1.8}}>
+          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.6}}>Solve all four groups with no wrong guesses and your share says CLEAN GAME.</div>
+          <div style={{marginTop:"12px",background:dark?"#0B0F19":"#F3F4F6",borderRadius:"8px",padding:"12px",fontSize:"14px",color:fg,lineHeight:1.8}}>
             FOUR DOWNS #169 🏈<br/>
             ⚡ 1:43 · 🔒 CLEAN GAME<br/>
             🟨🟨🟨🟨<br/>
@@ -2661,19 +2650,19 @@ function ScoringPage({dark,game:initial="fourdowns",onClose}) {
         {/* Wrong downs */}
         <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"20px",marginBottom:"12px"}}>
           <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>FOUR DOWNS</div>
-          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.6}}>Each wrong guess costs a down. Lose all four and it's a turnover on downs: the groups are revealed and no time is recorded.</div>
+          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.6}}>Each wrong guess costs a down. Lose all four and it's a turnover on downs: the groups are revealed and no time is recorded.</div>
         </div>
 
         {/* Streaks */}
         <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"20px",marginBottom:"12px"}}>
           <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>STREAKS</div>
-          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.6}}>Solve the daily every day to build a streak. Miss a day and it resets. At 3 days it shows on your share.</div>
+          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.6}}>Solve the daily every day to build a streak. Miss a day and it resets. At 3 days it shows on your share.</div>
         </div>
 
         {/* One away */}
         <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"20px",marginBottom:"20px"}}>
           <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>ONE AWAY</div>
-          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.6}}>If three of your four picks are in the same group, you'll see ONE AWAY.</div>
+          <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.6}}>If three of your four picks are in the same group, you'll see ONE AWAY.</div>
         </div>
         </>)}
 
@@ -2696,7 +2685,7 @@ const handoffRecord=()=>{
   return {played:st.played||0,won:st.won||0,par:st.par||0,rookie:st.rookie||0,streak:live,best:st.best||0};
 };
 function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,onPlayHandoff}) {
-  const bg=dark?"#0B0F19":"#F3F4F6", fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#222":"#E5E7EB";
+  const bg=dark?"#0B0F19":"#F3F4F6", fg=dark?"#E5E7EB":"#111827", card=dark?"#131A26":"#fff", border=dark?"#263042":"#E5E7EB";
   const [copied,setCopied]=useState(false);
   const [game,setGame]=useState(initial);
   const st=loadStats(), d=deriveStats(st), streak=liveStreak(st), week=last7(st);
@@ -2719,8 +2708,8 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
   const Stat=({label,value,hint})=>(
     <div style={{textAlign:"center",background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"14px 6px"}}>
       <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"28px",color:fg,lineHeight:1}}>{value}</div>
-      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.7px",color:"#888",marginTop:"3px"}}>{label}</div>
-      {hint&&<div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#555":"#aaa",marginTop:"2px"}}>{hint}</div>}
+      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.7px",color:dimText(dark),marginTop:"3px"}}>{label}</div>
+      {hint&&<div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dimText(dark),marginTop:"2px"}}>{hint}</div>}
     </div>
   );
 
@@ -2728,7 +2717,7 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
     <div style={{background:bg,minHeight:"calc(100vh - 52px)",padding:"20px 16px 40px",overflowY:"auto"}}>
       <div style={{maxWidth:"480px",margin:"0 auto"}}>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"clamp(34px,9vw,44px)",fontWeight:800,fontStyle:"italic",letterSpacing:"0.5px",lineHeight:1,color:fg,marginBottom:"4px"}}>LOCKER ROOM</div>
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:dark?"#666":"#888",fontStyle:"normal",marginBottom:"14px",lineHeight:1.6}}>Your season so far, all three games.</div>
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:mutedText(dark),fontStyle:"normal",marginBottom:"14px",lineHeight:1.6}}>Your season so far, all three games.</div>
         <GameTabs game={game} setGame={setGame} dark={dark} handoff/>
 
         {game==="handoff" ? (
@@ -2736,19 +2725,19 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
             {!ho.played ? (
               <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"32px 20px",textAlign:"center",marginBottom:"16px"}}>
                 <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"22px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>NO HANDOFFS YET</div>
-                <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.5}}>Play today&apos;s Handoff to get on the board and start a streak.</div>
+                <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.5}}>Play today&apos;s Handoff to get on the board and start a streak.</div>
               </div>
             ) : (
               <>
                 <div style={{background:ho.streak>0?"#16A34A":card,border:`1px solid ${ho.streak>0?"#16A34A":border}`,borderRadius:"12px",padding:"20px",marginBottom:"12px",textAlign:"center"}}>
-                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"1px",color:ho.streak>0?"rgba(255,255,255,0.75)":"#888"}}>CURRENT STREAK</div>
-                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"52px",lineHeight:1,color:ho.streak>0?"#fff":fg}}>{ho.streak>0?`🔥 ${ho.streak}`:"0"}</div>
-                  <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",fontStyle:"normal",color:ho.streak>0?"rgba(255,255,255,0.88)":"#888",marginTop:"4px"}}>
+                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"1px",color:ho.streak>0?"rgba(255,255,255,0.9)":dimText(dark)}}>CURRENT STREAK</div>
+                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"52px",lineHeight:1,color:ho.streak>0?"#fff":fg}}>{ho.streak>0?ho.streak:"0"}</div>
+                  <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",fontStyle:"normal",color:ho.streak>0?"rgba(255,255,255,0.88)":dimText(dark),marginTop:"4px"}}>
                     {hoDone?"Today's Handoff is done. Come back tomorrow.":ho.streak>0?"Score today or the streak ends.":"Score today\u2019s Handoff to start one."}
                   </div>
-                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:ho.streak>0?"rgba(255,255,255,0.75)":"#888",marginTop:"8px"}}>SEASON HIGH · {ho.best}</div>
+                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:ho.streak>0?"rgba(255,255,255,0.9)":dimText(dark),marginTop:"8px"}}>SEASON HIGH · {ho.best}</div>
                 </div>
-                <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:"#888",margin:"18px 0 8px"}}>SEASON STATS</div>
+                <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:dimText(dark),margin:"18px 0 8px"}}>SEASON STATS</div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:"8px",marginBottom:"8px"}}>
                   <Stat label="GAMES PLAYED" value={ho.played}/>
                   <Stat label="TOUCHDOWN %" value={`${Math.round(ho.won/ho.played*100)}%`} hint={`${ho.won} of ${ho.played}`}/>
@@ -2757,7 +2746,7 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
                   <Stat label="1ST-DOWN TDS" value={ho.par} hint="the perfect game"/>
                   <Stat label="ROOKIE SOLVES" value={ho.rookie} hint="picked from four"/>
                 </div>
-                <button onClick={shareBrag} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"15px",background:copied?"#2E6B3E":(dark?"#1B2433":"#fff"),color:copied?"#fff":fg,border:`2px solid ${copied?"#2E6B3E":(dark?"#333":"#D1D5DB")}`,borderRadius:"8px",cursor:"pointer",marginTop:"10px",transition:"background 0.2s"}}>
+                <button onClick={shareBrag} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"15px",background:copied?"#2E6B3E":(dark?"#1B2433":"#fff"),color:copied?"#fff":fg,border:`2px solid ${copied?"#2E6B3E":(dark?"#263042":"#E5E7EB")}`,borderRadius:"8px",cursor:"pointer",marginTop:"10px",transition:"background 0.2s"}}>
                   {copied?"✓ COPIED":"SHARE YOUR LOCKER ROOM"}
                 </button>
               </>
@@ -2773,20 +2762,20 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
             {!ls.played ? (
               <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"32px 20px",textAlign:"center",marginBottom:"16px"}}>
                 <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"22px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>NO LINEUPS SET YET</div>
-                <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.5}}>Set today&apos;s lineup to start your record against the House.</div>
+                <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.5}}>Set today&apos;s lineup to start your record against the House.</div>
               </div>
             ) : (
               <>
                 <div style={{background:"#2563EB",borderRadius:"12px",padding:"20px",marginBottom:"12px",textAlign:"center"}}>
-                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"1px",color:"rgba(255,255,255,0.75)"}}>RECORD VS THE HOUSE</div>
+                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"1px",color:"rgba(255,255,255,0.9)"}}>RECORD VS THE HOUSE</div>
                   <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"52px",lineHeight:1,color:"#fff"}}>{lineupRecord(ls)}</div>
                   <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",fontStyle:"normal",color:"rgba(255,255,255,0.88)",marginTop:"4px"}}>
                     {lsDone?"Today's lineup is locked. Come back tomorrow.":"Today's lineup is waiting."}
                   </div>
-                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:"rgba(255,255,255,0.75)",marginTop:"8px"}}>
+                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:"rgba(255,255,255,0.9)",marginTop:"8px"}}>
                     WIN STREAK {ls.streak||0} · BEST {ls.best||0}{ls.pushes?` · ${ls.pushes} PUSH${ls.pushes===1?"":"ES"}`:""}</div>
                 </div>
-                <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:"#888",margin:"18px 0 8px"}}>SEASON STATS</div>
+                <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:dimText(dark),margin:"18px 0 8px"}}>SEASON STATS</div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:"8px",marginBottom:"8px"}}>
                   <Stat label="LINEUPS SET" value={ls.played}/>
                   <Stat label="WIN %" value={`${lsWinPct}%`} hint={`${ls.wins} of ${ls.played}`}/>
@@ -2802,33 +2791,33 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
                 <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"16px",marginBottom:"8px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
                   <div>
                     <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg}}>CALLS WON</div>
-                    <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#777":"#888",marginTop:"2px"}}>Went against the House and beat his pick</div>
+                    <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:mutedText(dark),marginTop:"2px"}}>Went against the House and beat his pick</div>
                   </div>
                   <div style={{textAlign:"right"}}>
                     <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"28px",color:"#2563EB",lineHeight:1}}>{ls.upsets||0}</div>
-                    <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.3px",color:"#888"}}>{ls.fades?`${Math.round((ls.upsets||0)/ls.fades*100)}% OF CALLS WON`:"NO CALLS YET"}</div>
+                    <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.3px",color:dimText(dark)}}>{ls.fades?`${Math.round((ls.upsets||0)/ls.fades*100)}% OF CALLS WON`:"NO CALLS YET"}</div>
                   </div>
                 </div>
-                <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:"#888",margin:"18px 0 8px"}}>GAME LOG · LAST 7 DAYS</div>
+                <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:dimText(dark),margin:"18px 0 8px"}}>GAME LOG · LAST 7 DAYS</div>
                 <div style={{display:"flex",gap:"6px",marginBottom:"6px"}}>
                   {lsWeek.map((w,i)=>(
                     <div key={i} style={{flex:1,textAlign:"center"}}>
                       <div style={{height:"34px",borderRadius:"7px",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",
                         background:w.state==="W"?"#2E6B3E":w.state==="L"?"#8B1A2A":w.state==="P"?"#92400E":(dark?"#151B26":"#F3F4F6"),
                         color:w.state==="-"?(dark?"#3a3a3a":"#9CA3AF"):"#fff",
-                        border:`1px solid ${w.state==="-"?(dark?"#222":"#E5E7EB"):"transparent"}`}}>
+                        border:`1px solid ${w.state==="-"?(dark?"#263042":"#E5E7EB"):"transparent"}`}}>
                         {w.state==="-"?"·":w.state}
                       </div>
-                      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.3px",color:"#888",marginTop:"3px"}}>{w.label}</div>
+                      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.3px",color:dimText(dark),marginTop:"3px"}}>{w.label}</div>
                     </div>
                   ))}
                 </div>
                 {ls.played>lsLog.length&&(
-                  <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#666":"#999",marginBottom:"8px",lineHeight:1.5}}>
+                  <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:mutedText(dark),marginBottom:"8px",lineHeight:1.5}}>
                     Call stats started with the nine-call version, so earlier lineups only count toward your record.
                   </div>
                 )}
-                <button onClick={shareBrag} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"15px",background:copied?"#2E6B3E":(dark?"#1B2433":"#fff"),color:copied?"#fff":fg,border:`2px solid ${copied?"#2E6B3E":(dark?"#333":"#D1D5DB")}`,borderRadius:"8px",cursor:"pointer",marginTop:"10px",transition:"background 0.2s"}}>
+                <button onClick={shareBrag} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"15px",background:copied?"#2E6B3E":(dark?"#1B2433":"#fff"),color:copied?"#fff":fg,border:`2px solid ${copied?"#2E6B3E":(dark?"#263042":"#E5E7EB")}`,borderRadius:"8px",cursor:"pointer",marginTop:"10px",transition:"background 0.2s"}}>
                   {copied?"✓ COPIED":"SHARE YOUR LOCKER ROOM"}
                 </button>
               </>
@@ -2843,24 +2832,24 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
         {empty ? (
           <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"32px 20px",textAlign:"center",marginBottom:"16px"}}>
             <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"22px",letterSpacing:"0.5px",color:fg,marginBottom:"6px"}}>NO SNAPS TAKEN YET</div>
-            <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:dark?"#888":"#666",lineHeight:1.5}}>Solve today&apos;s Four Downs to get on the board and start a streak.</div>
+            <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"14px",color:mutedText(dark),lineHeight:1.5}}>Solve today&apos;s Four Downs to get on the board and start a streak.</div>
           </div>
         ) : (
           <>
             {/* Streak hero */}
-            <div style={{background:streak>0?"#F97316":card,border:`1px solid ${streak>0?"#F97316":border}`,borderRadius:"12px",padding:"20px",marginBottom:"12px",textAlign:"center"}}>
-              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"1px",color:streak>0?"rgba(255,255,255,0.7)":"#888"}}>CURRENT STREAK</div>
-              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"52px",lineHeight:1,color:streak>0?"#fff":fg}}>{streak>0?`🔥 ${streak}`:"0"}</div>
-              <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",fontStyle:"normal",color:streak>0?"rgba(255,255,255,0.85)":"#888",marginTop:"4px"}}>
+            <div style={{background:streak>0?FD_FILL:card,border:`1px solid ${streak>0?FD_FILL:border}`,borderRadius:"12px",padding:"20px",marginBottom:"12px",textAlign:"center"}}>
+              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"1px",color:streak>0?"rgba(255,255,255,0.9)":dimText(dark)}}>CURRENT STREAK</div>
+              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"52px",lineHeight:1,color:streak>0?"#fff":fg}}>{streak>0?streak:"0"}</div>
+              <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",fontStyle:"normal",color:streak>0?"rgba(255,255,255,0.85)":dimText(dark),marginTop:"4px"}}>
                 {streak>0
                   ? (doneToday?"Locked in for today. Come back tomorrow.":"Play today or the streak ends.")
                   : "Solve today\u2019s Four Downs to start one."}
               </div>
-              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:streak>0?"rgba(255,255,255,0.7)":"#888",marginTop:"8px"}}>SEASON HIGH · {st.bestStreak||0}</div>
+              <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"0.7px",color:streak>0?"rgba(255,255,255,0.9)":dimText(dark),marginTop:"8px"}}>SEASON HIGH · {st.bestStreak||0}</div>
             </div>
 
             {/* Season stats */}
-            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:"#888",margin:"18px 0 8px"}}>SEASON STATS</div>
+            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:dimText(dark),margin:"18px 0 8px"}}>SEASON STATS</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:"8px",marginBottom:"8px"}}>
               <Stat label="GAMES PLAYED" value={d.played}/>
               <Stat label="WIN %" value={`${d.winPct}%`} hint={`${d.wins} of ${d.played}`}/>
@@ -2872,36 +2861,36 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
             <div style={{background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"16px",marginBottom:"8px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
               <div>
                 <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontSize:"15px",letterSpacing:"0.5px",color:fg}}>CLEAN GAMES</div>
-                <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#777":"#888",marginTop:"2px"}}>Solved with zero wrong downs</div>
+                <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:mutedText(dark),marginTop:"2px"}}>Solved with zero wrong downs</div>
               </div>
               <div style={{textAlign:"right"}}>
                 <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"28px",color:"#F97316",lineHeight:1}}>{d.clean}</div>
-                <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.3px",color:"#888"}}>{d.cleanPct}% OF WINS</div>
+                <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.3px",color:dimText(dark)}}>{d.cleanPct}% OF WINS</div>
               </div>
             </div>
 
             {/* Game log */}
-            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:"#888",margin:"18px 0 8px"}}>GAME LOG · LAST 7 DAYS</div>
+            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:dimText(dark),margin:"18px 0 8px"}}>GAME LOG · LAST 7 DAYS</div>
             <div style={{display:"flex",gap:"6px",marginBottom:"6px"}}>
               {week.map((w,i)=>(
                 <div key={i} style={{flex:1,textAlign:"center"}}>
                   <div style={{height:"34px",borderRadius:"7px",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",
                     background:w.state==="W"?"#2E6B3E":w.state==="L"?"#8B1A2A":(dark?"#151B26":"#F3F4F6"),
                     color:w.state==="-"?(dark?"#3a3a3a":"#9CA3AF"):"#fff",
-                    border:`1px solid ${w.state==="-"?(dark?"#222":"#E5E7EB"):"transparent"}`}}>
+                    border:`1px solid ${w.state==="-"?(dark?"#263042":"#E5E7EB"):"transparent"}`}}>
                     {w.state==="-"?"·":w.state}
                   </div>
-                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.3px",color:"#888",marginTop:"3px"}}>{w.label}</div>
+                  <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.3px",color:dimText(dark),marginTop:"3px"}}>{w.label}</div>
                 </div>
               ))}
             </div>
             {!d.hasHistory&&(
-              <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#666":"#999",marginBottom:"8px",lineHeight:1.5}}>
+              <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:mutedText(dark),marginBottom:"8px",lineHeight:1.5}}>
                 Day-by-day logging started recently, so earlier games won&apos;t appear here yet.
               </div>
             )}
 
-            <button onClick={shareBrag} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"15px",background:copied?"#2E6B3E":(dark?"#1B2433":"#fff"),color:copied?"#fff":fg,border:`2px solid ${copied?"#2E6B3E":(dark?"#333":"#D1D5DB")}`,borderRadius:"8px",cursor:"pointer",marginTop:"10px",transition:"background 0.2s"}}>
+            <button onClick={shareBrag} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"15px",background:copied?"#2E6B3E":(dark?"#1B2433":"#fff"),color:copied?"#fff":fg,border:`2px solid ${copied?"#2E6B3E":(dark?"#263042":"#E5E7EB")}`,borderRadius:"8px",cursor:"pointer",marginTop:"10px",transition:"background 0.2s"}}>
               {copied?"✓ COPIED":"SHARE YOUR LOCKER ROOM"}
             </button>
           </>
@@ -2913,7 +2902,7 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
           </button>
         )}
         </>)}
-        <button onClick={onClose} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"1px",padding:"14px",background:"transparent",color:dark?"#888":"#888",border:`1px solid ${dark?"#2a2a2a":"#ccc"}`,borderRadius:"8px",cursor:"pointer",marginTop:"8px"}}>BACK</button>
+        <button onClick={onClose} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"1px",padding:"14px",background:"transparent",color:mutedText(dark),border:`1px solid ${dark?"#263042":"#E5E7EB"}`,borderRadius:"8px",cursor:"pointer",marginTop:"8px"}}>BACK</button>
       </div>
     </div>
   );
@@ -3080,13 +3069,13 @@ function Game({puzzle,dark,onFinish,mode}) {
     // Check if this exact combination was already tried (no penalty)
     const comboKey=[...selected].sort().join("|");
     if(triedCombos.includes(comboKey)){
-      showToast("ALREADY RAN THAT PLAY 🔁",1800);
+      showToast("ALREADY RAN THAT PLAY",1800);
       return;
     }
     const group=puzzle.groups.find(g=>selected.every(p=>g.players.includes(p))&&g.players.every(p=>selected.includes(p)));
     if(group){
       const ns=[...solved,group];setSolved(ns);setSelected([]);
-      showToast(["LOCKED IN 🔒","TOUCHDOWN! 🏈","YOU GOT IT!","NICE READ! 🎯","FIRST DOWN! ✅"][Math.floor(Math.random()*5)]);
+      showToast(["LOCKED IN","MOVE THE CHAINS","COMPLETE","NICE READ","FIRST DOWN"][Math.floor(Math.random()*5)]);
       if(ns.length===4){
         setTimerOn(false);setOver(true);
         // Show result panel after last category lock-in animation completes
@@ -3099,9 +3088,9 @@ function Game({puzzle,dark,onFinish,mode}) {
       const nw=wrong+1;setWrong(nw);
       const left=4-nw, downs=`${left} DOWN${left===1?"":"S"} LEFT`;
       if(oneAway){
-        showToast({title:"ONE AWAY 👀",sub:`3 OF THESE 4 CONNECT · ${downs}`,tone:"warn"},2400);
+        showToast({title:"ONE AWAY",sub:`3 OF THESE 4 CONNECT · ${downs}`,tone:"warn"},2400);
       } else {
-        const flavor=["FUMBLE 😬","INTERCEPTION! 🙈","DELAY OF GAME 🚩","TURNOVER! 😤","SACKED! 🏃"][Math.floor(Math.random()*5)];
+        const flavor=["FUMBLE","PICKED OFF","DELAY OF GAME","INCOMPLETE","SACKED"][Math.floor(Math.random()*5)];
         showToast({title:flavor,sub:`NOT CLOSE · ${downs}`,tone:"bad"},2200);
       }
       setTriedCombos(prev=>[...prev,comboKey]);
@@ -3133,21 +3122,21 @@ function Game({puzzle,dark,onFinish,mode}) {
 
         {/* Top bar */}
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"12px"}}>
-          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"1px",color:dark?"#666":"#999"}}>{puzzle.title}</div>
+          <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"1px",color:mutedText(dark)}}>{puzzle.title}</div>
           <Timer running={timerOn} onTick={setTimeMs} dark={dark} initial={timeMs}/>
           <div style={{textAlign:"right"}}>
-            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"8px",letterSpacing:"0.7px",color:dark?"#444":"#aaa"}}>DOWNS</div>
-            <div style={{display:"flex",gap:"4px",justifyContent:"flex-end",marginTop:"2px"}}>
+            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:700,fontSize:"11px",lineHeight:1,letterSpacing:"0.7px",color:dimText(dark)}}>DOWNS</div>
+            <div style={{display:"flex",gap:"4px",justifyContent:"flex-end",marginTop:"4px"}}>
               {[...Array(4)].map((_,i)=>(
-                <div key={i} style={{width:"10px",height:"10px",borderRadius:"50%",background:i<(4-wrong)?"#B45309":(dark?"#222":"#E5E7EB"),transition:"background 0.3s"}}/>
+                <div key={i} style={{width:"10px",height:"10px",borderRadius:"50%",background:i<(4-wrong)?"#F97316":(dark?"#263042":"#D1D5DB"),transition:"background-color .3s ease"}}/>
               ))}
             </div>
           </div>
         </div>
 
         {/* Objective + progress */}
-        <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.7px",color:dark?"#666":"#999",textAlign:"center",marginBottom:"10px"}}>
-          FIND 4 GROUPS OF 4 CONNECTED PLAYERS · <span style={{color:"#B45309"}}>{solved.length}/4 FOUND</span>
+        <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.5px",color:mutedText(dark),textAlign:"center",marginBottom:"10px"}}>
+          FIND 4 GROUPS OF 4 CONNECTED PLAYERS · <span style={{color:fdText(dark)}}>{solved.length}/4 FOUND</span>
         </div>
 
         {/* Solved + auto-revealed (on loss) rows — all in difficulty order */}
@@ -3168,18 +3157,18 @@ function Game({puzzle,dark,onFinish,mode}) {
         {!over&&(
           <div style={{display:"flex",flexDirection:"column",gap:"8px"}}>
             <div style={{display:"flex",gap:"8px"}}>
-              <button onClick={()=>setTiles(shuffle(unsolved))} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"16px",background:"transparent",color:dark?"#888":"#888",border:`1px solid ${dark?"#2a2a2a":"#ccc"}`,borderRadius:"8px",cursor:"pointer",WebkitTapHighlightColor:"transparent"}}>SHUFFLE</button>
-              <button onClick={()=>setSelected([])} disabled={!selected.length} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"16px",background:"transparent",color:selected.length?(dark?"#E5E7EB":"#111827"):"#888",border:`1px solid ${selected.length?(dark?"#444":"#999"):(dark?"#222":"#ddd")}`,borderRadius:"8px",cursor:selected.length?"pointer":"default",WebkitTapHighlightColor:"transparent"}}>CLEAR</button>
-              <button onClick={handleSubmit} disabled={selected.length!==4} style={{flex:2,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"16px",letterSpacing:"0.7px",padding:"16px",background:selected.length===4?"#B45309":(dark?"#1B2433":"#E5E7EB"),color:selected.length===4?"#fff":(dark?"#333":"#bbb"),border:"none",borderRadius:"8px",cursor:selected.length===4?"pointer":"default",transition:"background 0.15s",WebkitTapHighlightColor:"transparent"}}>SUBMIT</button>
+              <button onClick={()=>setTiles(shuffle(unsolved))} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"16px",background:"transparent",color:mutedText(dark),border:`1px solid ${dark?"#263042":"#E5E7EB"}`,borderRadius:"8px",cursor:"pointer",WebkitTapHighlightColor:"transparent"}}>SHUFFLE</button>
+              <button onClick={()=>setSelected([])} disabled={!selected.length} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"16px",background:"transparent",color:selected.length?(dark?"#E5E7EB":"#111827"):dimText(dark),border:`1px solid ${selected.length?(dimText(dark)):(dark?"#263042":"#E5E7EB")}`,borderRadius:"8px",cursor:selected.length?"pointer":"default",WebkitTapHighlightColor:"transparent"}}>CLEAR</button>
+              <button onClick={handleSubmit} disabled={selected.length!==4} style={{flex:2,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontStyle:"italic",fontSize:"19px",lineHeight:1,letterSpacing:"0.5px",padding:"16px",background:selected.length===4?FD_FILL:(dark?"#1B2433":"#E5E7EB"),color:selected.length===4?"#fff":dimText(dark),border:"none",borderRadius:"8px",cursor:selected.length===4?"pointer":"default",transition:"background 0.15s",WebkitTapHighlightColor:"transparent"}}>SUBMIT</button>
             </div>
           </div>
         )}
 
         {/* Toast */}
         {toast&&(
-          <div style={{position:"fixed",top:"64px",left:"50%",transform:"translateX(-50%)",background:dark?"#1a1a1a":"#111827",padding:"10px 22px",borderRadius:"8px",boxShadow:"0 4px 20px rgba(0,0,0,0.5)",zIndex:200,textAlign:"center",whiteSpace:"nowrap",animation:"toastIn 0.2s ease",border:`1px solid ${toast.tone==="bad"?"rgba(139,26,42,0.9)":"rgba(180,83,9,0.4)"}`}}>
-            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"16px",letterSpacing:"1px",color:toast.tone==="bad"?"#D9788A":"#B45309"}}>{toast.title}</div>
-            {toast.sub&&<div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"10px",letterSpacing:"0.7px",color:"#8a8a8a",marginTop:"3px"}}>{toast.sub}</div>}
+          <div role="status" style={{position:"fixed",top:"104px",left:"50%",transform:"translateX(-50%)",background:"#0B1530",padding:"10px 20px",borderRadius:"8px",boxShadow:"0 6px 18px rgba(11,21,48,.35)",zIndex:200,textAlign:"center",whiteSpace:"nowrap",animation:"toastIn 0.2s ease",border:"1px solid rgba(255,255,255,.18)"}}>
+            <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:800,fontStyle:"italic",fontSize:"20px",lineHeight:1.1,color:toast.tone==="bad"?"#FCA5A5":toast.tone==="warn"?"#FDBA74":"#fff"}}>{toast.title}</div>
+            {toast.sub&&<div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontWeight:700,fontSize:"13px",letterSpacing:"0.5px",color:"#D6DEF2",marginTop:"2px"}}>{toast.sub}</div>}
           </div>
         )}
 
@@ -3315,7 +3304,7 @@ export default function App() {
         @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
         @keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(-6px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
         @keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-5px);}40%{transform:translateX(5px);}60%{transform:translateX(-3px);}80%{transform:translateX(3px);}}
-        button:focus-visible{outline:2px solid #B45309;outline-offset:2px;}
+        button:focus-visible{outline:2px solid #F97316;outline-offset:2px;}
         button{-webkit-tap-highlight-color:transparent;}
       `}</style>
       <Header dark={dark} onDark={()=>setDark(d=>!d)} onStats={()=>openHelp("locker")} onHome={()=>setScreen("home")} onHow={()=>openHelp("howto")} onScoring={()=>openHelp("scoring")} mode={mode} onMode={handleModeChange} showModes={screen==="game"}
