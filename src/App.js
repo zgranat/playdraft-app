@@ -2435,7 +2435,7 @@ function ReminderSignup({dark,won}) {
     const v=email.trim();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){setErr("Enter a valid email");return;}
     setErr(""); setState("sending");
-    fetch("/api/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:v})})
+    fetch("/api/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:v,hello:1})})
       .then(r=>r.json())
       .then(d=>{
         if(d&&d.ok){ try{localStorage.setItem("draft_sub","1");}catch{} setState("done"); trackEvent("fd_subscribe"); }
@@ -2448,7 +2448,7 @@ function ReminderSignup({dark,won}) {
     <div style={{marginTop:"18px",paddingTop:"16px",borderTop:`1px solid ${dark?"#1B2433":"#E5E7EB"}`}}>
       <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.7px",color:fg,textAlign:"center"}}>{won?"🔥 DON'T LOSE THE STREAK":"🏈 GET THE NEXT ONE"}</div>
       <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#777":"#888",textAlign:"center",margin:"4px 0 10px",lineHeight:1.4}}>
-        One email a day when the new puzzle drops. Nothing else, unsubscribe anytime.
+        One email a day when the new puzzle drops, plus one hello from Zack. Unsubscribe anytime.
       </div>
       <div style={{display:"flex",gap:"6px"}}>
         <input

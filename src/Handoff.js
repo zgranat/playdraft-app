@@ -789,7 +789,7 @@ function Remind({ C }) {
     const v = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { setState("bad"); return; }
     setState("sending");
-    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: "handoff" }) })
+    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: "handoff", hello: 1 }) })
       .then(r => r.json())
       .then(d => { if (d && d.ok) { try { localStorage.setItem("draft_sub", "1"); } catch {} setState("done"); ev("subscribe"); } else setState("idle"); })
       .catch(() => setState("idle"));
@@ -797,7 +797,7 @@ function Remind({ C }) {
   return (
     <div style={{ marginTop: "14px", textAlign: "left" }}>
       <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "13px", letterSpacing: "1.2px", color: C.dim }}>DON'T LOSE THE STREAK</div>
-      <div style={{ fontSize: "14px", color: C.muted, margin: "2px 0 8px" }}>One email a day when the new games drop. Unsubscribe anytime.</div>
+      <div style={{ fontSize: "14px", color: C.muted, margin: "2px 0 8px" }}>One email a day when the new games drop, plus one hello from Zack. Unsubscribe anytime.</div>
       <div style={{ display: "flex", gap: "8px" }}>
         <input type="email" inputMode="email" autoComplete="email" placeholder="you@email.com" value={email}
           onChange={e => setEmail(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submit(); }}

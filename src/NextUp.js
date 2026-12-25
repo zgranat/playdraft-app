@@ -394,7 +394,7 @@ function FinishAsk({ current, won, dark, fg, muted, panel, line }) {
     const v = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { setState("bad"); return; }
     setState("sending");
-    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: current }) })
+    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: current, hello: 1 }) })
       .then(r => r.json())
       .then(d => {
         if (d && d.ok) { try { localStorage.setItem("draft_sub", "1"); } catch {} writeAsk({ ...readAsk(), off: true }); track(`rem_mail_${g}`); setState("done"); }
@@ -425,6 +425,7 @@ function FinishAsk({ current, won, dark, fg, muted, panel, line }) {
         <button onClick={dismiss} aria-label="No thanks" style={{ ...small, textDecoration: "none", fontSize: 18, lineHeight: 1, padding: "0 2px" }}>×</button>
       </div>
       {emailMode ? (
+        <>
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <input type="email" inputMode="email" autoComplete="email" placeholder="you@email.com" value={email} autoFocus
             onChange={e => setEmail(e.target.value)} onKeyDown={e => { if (e.key === "Enter") sendEmail(); }}
@@ -433,6 +434,8 @@ function FinishAsk({ current, won, dark, fg, muted, panel, line }) {
             {state === "sending" ? "..." : "EMAIL ME"}
           </button>
         </div>
+        <div style={{ marginTop: 6 }}>One email a day at 8:30am ET, plus one hello from Zack. Unsubscribe anytime.</div>
+        </>
       ) : (
         <>
           <button onClick={() => addCal(apple ? "apple" : "google")}
