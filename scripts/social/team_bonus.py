@@ -34,6 +34,7 @@ PAIRS = {
 }
 
 # id: route = the answer shown at the end (must be a shortest chain).
+# id: letters only, since /t/<digit> opens a vault puzzle (so "niners", not "49ers").
 # known = fan favorites, best known first. They lead the search results, and
 # tips and Rookie picks prefer them.
 DRIVES = {
@@ -57,7 +58,125 @@ DRIVES = {
             "Noah Fant", "Drew Lock", "Teddy Bridgewater", "Joe Flacco", "Case Keenum", "Melvin Gordon",
         ],
     },
+    "niners": {
+        "team": "49ers", "abbr": "SF", "since": 1979,
+        "route": ["Joe Montana", "Derrick Deese", "Brandon Lloyd", "Jimmie Ward", "Brock Purdy"],
+        "known": [
+            "Joe Montana", "Jerry Rice", "Steve Young", "Brock Purdy", "Ronnie Lott", "Frank Gore",
+            "Patrick Willis", "George Kittle", "Terrell Owens", "Christian McCaffrey", "Nick Bosa", "Deebo Samuel",
+            "Roger Craig", "Dwight Clark", "Colin Kaepernick", "Alex Smith", "Fred Warner", "Joe Staley",
+            "Vernon Davis", "NaVorro Bowman", "Bryant Young", "Jeff Garcia", "Trent Williams", "Jimmy Garoppolo",
+            "Richard Sherman", "Garrison Hearst", "Justin Smith", "Aldon Smith", "Brandon Aiyuk", "Kyle Juszczyk",
+            "Michael Crabtree", "John Taylor", "Brent Jones", "Charles Haley", "Merton Hanks", "Ricky Watters",
+            "Tom Rathman", "Deion Sanders", "Tim McDonald", "Dana Stubblefield", "Ken Norton", "William Floyd",
+            "J.J. Stokes", "Julian Peterson", "Andre Carter", "Kevan Barlow", "Brandon Lloyd", "Nate Clements",
+            "Isaac Bruce", "Shawntae Spencer", "Ahmad Brooks", "Eric Reid", "Anquan Boldin", "Carlos Hyde",
+            "Arik Armstead", "DeForest Buckner", "Raheem Mostert", "Jaquiski Tartt", "Jimmie Ward", "Robbie Gould",
+            "Phil Dawson", "David Akers", "Andy Lee", "Randy Moss", "Derrick Deese", "Tony Parrish", "Tim Rattay",
+            "Trent Dilfer", "Shaun Hill", "Dre Greenlaw", "Dee Ford", "Mike Iupati", "Jesse Sapolu",
+            "Harris Barton", "Keena Turner", "Eric Wright", "Randy Cross", "Freddie Solomon", "Fred Dean",
+            "Bill Romanowski", "Guy McIntyre", "Steve Wallace", "Jauan Jennings", "Talanoa Hufanga",
+            "Jeremy Newberry", "Marquise Goodwin", "Elijah Mitchell", "Ricky Pearsall", "Mac Jones",
+        ],
+    },
+    "steelers": {
+        "team": "Steelers", "abbr": "PIT", "since": 1970,
+        "route": ["Terry Bradshaw", "Gary Anderson", "Chad Brown", "Ben Roethlisberger", "T.J. Watt"],
+        "known": [
+            "Terry Bradshaw", "Ben Roethlisberger", "Troy Polamalu", "T.J. Watt", "Hines Ward", "Jerome Bettis",
+            "Franco Harris", "Joe Greene", "Jack Lambert", "Lynn Swann", "John Stallworth", "Mel Blount",
+            "Jack Ham", "Antonio Brown", "Le'Veon Bell", "Rod Woodson", "Heath Miller", "James Harrison",
+            "Cameron Heyward", "Greg Lloyd", "Kevin Greene", "Kordell Stewart", "Dermontti Dawson", "Alan Faneca",
+            "Casey Hampton", "Mike Webster", "Joey Porter", "Maurkice Pouncey", "Santonio Holmes",
+            "Antwaan Randle El", "Plaxico Burress", "Willie Parker", "LaMarr Woodley", "Lawrence Timmons",
+            "James Farrior", "Ike Taylor", "Brett Keisel", "Aaron Smith", "Ryan Clark", "JuJu Smith-Schuster",
+            "James Conner", "Minkah Fitzpatrick", "Najee Harris", "George Pickens", "Pat Freiermuth",
+            "Kenny Pickett", "Mason Rudolph", "Aaron Rodgers", "DK Metcalf", "Neil O'Donnell", "Bubby Brister",
+            "Louis Lipps", "Barry Foster", "Carnell Lake", "Levon Kirkland", "Chad Brown", "Tommy Maddox",
+            "Jeff Reed", "Chris Boswell", "Mike Wallace", "Emmanuel Sanders", "Rocky Bleier", "L.C. Greenwood",
+            "Donnie Shell", "Mark Malone", "Gary Anderson", "Tunch Ilkin", "Ernie Mills", "Yancey Thigpen",
+            "Charles Johnson", "Jason Gildon", "Marvel Smith", "Larry Foote", "Ryan Shazier", "David DeCastro",
+            "Alejandro Villanueva", "Marcus Gilbert", "Joe Haden", "Bud Dupree", "Stephon Tuitt", "Alex Highsmith",
+            "William Gay", "Deshea Townsend", "Merril Hoge", "Tim Worley", "Eric Green", "Amos Zereoue",
+            "Vance McDonald", "Diontae Johnson", "Russell Wilson", "Justin Fields", "Jaylen Warren",
+        ],
+    },
+    "seahawks": {
+        "team": "Seahawks", "abbr": "SEA", "since": 1976,
+        "route": ["Steve Largent", "Brian Blades", "Walter Jones", "Jon Ryan", "Jarran Reed", "Sam Darnold"],
+        "known": [
+            "Steve Largent", "Russell Wilson", "Marshawn Lynch", "Richard Sherman", "Shaun Alexander",
+            "Walter Jones", "Matt Hasselbeck", "Sam Darnold", "Jaxon Smith-Njigba", "Kam Chancellor",
+            "Earl Thomas", "Bobby Wagner", "Cortez Kennedy", "Doug Baldwin", "Tyler Lockett", "DK Metcalf",
+            "Kenny Easley", "Geno Smith", "Curt Warner", "Dave Krieg", "Jim Zorn", "Steve Hutchinson",
+            "Lofa Tatupu", "Michael Bennett", "Cliff Avril", "K.J. Wright", "Golden Tate", "Jimmy Graham",
+            "Percy Harvin", "Sidney Rice", "Bruce Irvin", "Marcus Trufant", "Darrell Jackson", "Bobby Engram",
+            "Deion Branch", "Mack Strong", "Brandon Mebane", "Red Bryant", "Max Unger", "Russell Okung",
+            "Chris Carson", "Rashaad Penny", "Kenneth Walker III", "Devon Witherspoon", "Leonard Williams",
+            "Julian Love", "Zach Charbonnet", "Jamal Adams", "Quandre Diggs", "Jadeveon Clowney", "Frank Clark",
+            "Jarran Reed", "Shaquill Griffin", "Steven Hauschka", "Jason Myers", "Jon Ryan", "Michael Dickson",
+            "Ricky Watters", "Joey Galloway", "Chad Brown", "Shawn Springs", "Warren Moon", "Jon Kitna",
+            "Rick Mirer", "Chris Warren", "Eugene Robinson", "John L. Williams", "Brian Blades", "Jacob Green",
+            "Joe Nash", "Rufus Porter", "Michael Sinclair", "Sam Adams", "Trent Dilfer", "Itula Mili",
+            "Grant Wistrom", "Julian Peterson", "Patrick Kerney", "Leroy Hill", "Chris Clemons", "Aaron Curry",
+            "Charlie Whitehurst", "Tarvaris Jackson", "Matt Flynn", "Zach Miller", "Luke Willson",
+            "Jermaine Kearse", "Byron Maxwell", "Jeremy Lane", "Will Dissly", "Noah Fant", "Charles Cross",
+            "Abraham Lucas", "Boye Mafe", "Riq Woolen", "Cooper Kupp", "Robbie Tobeck", "Chris Gray",
+            "Sean Locklear", "T.J. Houshmandzadeh", "Justin Forsett", "Nate Burleson", "John Carlson",
+        ],
+    },
+    "commanders": {
+        "team": "Commanders", "abbr": "WAS", "since": 1974,
+        "route": ["Joe Theismann", "Darrell Green", "Chris Samuels", "Santana Moss", "Tress Way", "Jayden Daniels"],
+        "known": [
+            "Joe Theismann", "Darrell Green", "Jayden Daniels", "John Riggins", "Sean Taylor", "Clinton Portis",
+            "Robert Griffin III", "Art Monk", "Champ Bailey", "Santana Moss", "Chris Cooley", "London Fletcher",
+            "Ryan Kerrigan", "Terry McLaurin", "Trent Williams", "Kirk Cousins", "Doug Williams", "Mark Rypien",
+            "Gary Clark", "Ricky Sanders", "Dexter Manley", "Russ Grimm", "Joe Jacoby", "Charles Mann",
+            "Chris Samuels", "LaVar Arrington", "Stephen Davis", "Brian Mitchell", "Ken Harvey", "Alfred Morris",
+            "DeSean Jackson", "Pierre Garcon", "Jordan Reed", "Brian Orakpo", "Josh Norman", "Chase Young",
+            "Montez Sweat", "Jonathan Allen", "Daron Payne", "Brian Robinson", "Antonio Gibson", "Tress Way",
+            "Zach Ertz", "Bobby Wagner", "Marcus Mariota", "Mark Brunell", "Jason Campbell", "Patrick Ramsey",
+            "Brad Johnson", "Gus Frerotte", "Heath Shuler", "Trent Green", "Rod Gardner", "Laveranues Coles",
+            "Fred Smoot", "Shawn Springs", "Cornelius Griffin", "Marcus Washington", "Antwaan Randle El",
+            "Casey Rabach", "Jon Jansen", "Rock Cartwright", "LaRon Landry", "DeAngelo Hall", "Carlos Rogers",
+            "Andre Carter", "Albert Haynesworth", "Donovan McNabb", "Colt McCoy", "Alex Smith", "Adrian Peterson",
+            "Taylor Heinicke", "Sam Howell", "Case Keenum", "Jamison Crowder", "Chris Thompson", "Brandon Scherff",
+            "Morgan Moses", "Preston Smith", "Landon Collins", "Kendall Fuller", "Kam Curl", "Jahan Dotson",
+            "Curtis Samuel", "Logan Thomas", "Mark Moseley", "Dave Butz", "Monte Coleman", "Earnest Byner",
+            "Jim Lachey", "Mark Schlereth", "Ken Houston", "Billy Kilmer", "Michael Westbrook", "Terry Allen",
+            "Leslie Shepherd", "Marco Coleman", "Bruce Smith", "Deion Sanders", "Deebo Samuel", "Laremy Tunsil",
+            "Frankie Luvu", "Jeremy Reaves",
+        ],
+    },
+    "eagles": {
+        "team": "Eagles", "abbr": "PHI", "since": 1985,
+        "route": ["Randall Cunningham", "Bobby Taylor", "Brian Dawkins", "DeSean Jackson", "Jalen Hurts"],
+        "known": [
+            "Randall Cunningham", "Reggie White", "Donovan McNabb", "Brian Dawkins", "Jalen Hurts", "Jason Kelce",
+            "LeSean McCoy", "Nick Foles", "Carson Wentz", "Michael Vick", "DeSean Jackson", "Brian Westbrook",
+            "Fletcher Cox", "Saquon Barkley", "A.J. Brown", "DeVonta Smith", "Zach Ertz", "Brandon Graham",
+            "Lane Johnson", "Jason Peters", "Jeremy Maclin", "Terrell Owens", "Jeremiah Trotter", "Tra Thomas",
+            "Jon Runyan", "Troy Vincent", "Bobby Taylor", "Duce Staley", "Hugh Douglas", "David Akers",
+            "Jerome Brown", "Seth Joyner", "Clyde Simmons", "Eric Allen", "Wes Hopkins", "Andre Waters",
+            "Mike Quick", "Keith Byars", "Keith Jackson", "Cris Carter", "Ricky Watters", "Irving Fryar",
+            "Rodney Peete", "Ty Detmer", "Koy Detmer", "Freddie Mitchell", "Todd Pinkston", "Correll Buckhalter",
+            "Chad Lewis", "L.J. Smith", "Brent Celek", "Kevin Curtis", "Reggie Brown", "Lito Sheppard",
+            "Sheldon Brown", "Asante Samuel", "Trent Cole", "Connor Barwin", "Malcolm Jenkins", "Jordan Mailata",
+            "Jordan Hicks", "Nigel Bradham", "Darren Sproles", "Jay Ajayi", "LeGarrette Blount", "Nelson Agholor",
+            "Alshon Jeffery", "Torrey Smith", "Rodney McLeod", "Dallas Goedert", "Miles Sanders", "Darius Slay",
+            "Haason Reddick", "Josh Sweat", "Jalen Carter", "Jordan Davis", "Cooper DeJean", "Quinyon Mitchell",
+            "Landon Dickerson", "Jake Elliott", "Cody Parkey", "Mychal Kendricks", "DeMeco Ryans", "Evan Mathis",
+            "Todd Herremans", "Riley Cooper", "Sam Bradford", "Mark Sanchez", "Vinny Curry", "Bennie Logan",
+            "Jevon Kearse", "A.J. Feeley", "Charlie Garner", "William Thomas", "Mike Mamula", "William Fuller",
+            "Herschel Walker", "Heath Sherman", "Fred Barnett", "Calvin Williams",
+        ],
+    },
 }
+
+# players.csv spelling -> the name fans type
+NAMES = {"Mike Vick": "Michael Vick"}
+SAME_MAN_GAP = 4   # seasons between two roster rows with one name that can still be one player
 
 
 def name_key(n):
@@ -81,9 +200,17 @@ def build_pool(cfg):
     r = pd.concat(rows)
     # Some 1980s rows have no player id. Use the id from the same name's other
     # seasons, or make one from the name.
-    ids = {name_key(n): i for n, i in r[r.gsis_id.notna()][["full_name", "gsis_id"]].itertuples(index=False)}
-    r["id"] = [i if isinstance(i, str) else ids.get(name_key(n), "x-" + name_key(n).replace(" ", "-"))
-               for i, n in zip(r.gsis_id, r.full_name)]
+    # Only when the seasons are close: the 1980s 49ers cornerback Eric Wright is
+    # not the one who played there in 2013.
+    ids = {}
+    for n, i, y in r[r.gsis_id.notna()][["full_name", "gsis_id", "season"]].itertuples(index=False):
+        ids.setdefault(name_key(n), []).append((int(y), i))
+    def pid_for(i, n, y):
+        if isinstance(i, str):
+            return i
+        gap, near = min(((abs(y - s), j) for s, j in ids.get(name_key(n), [])), default=(99, None))
+        return near if gap <= SAME_MAN_GAP else "x-" + name_key(n).replace(" ", "-")
+    r["id"] = [pid_for(i, n, int(y)) for i, n, y in zip(r.gsis_id, r.full_name, r.season)]
     people = get("players.csv", f"{REL}players/players.csv").set_index("gsis_id")
     fame = {name_key(n): i for i, n in enumerate(cfg["known"])}
     schools, players = {}, []
@@ -91,6 +218,7 @@ def build_pool(cfg):
         row = people.loc[pid] if pid in people.index else None
         txt = lambda v: v if isinstance(v, str) else ""
         name = txt(row.display_name) if row is not None else g.full_name.iloc[-1]
+        name = NAMES.get(name, name)
         shots = ([txt(row.headshot)] if row is not None else []) + [txt(h) for h in g.headshot_url[::-1]]
         shot = next((h.split("/image/", 1)[1] for h in shots if "/image/" in h), "")
         col = [c.strip() for c in txt(row.college_name).split(";") if c.strip()] if row is not None else []
