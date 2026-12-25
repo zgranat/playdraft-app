@@ -460,7 +460,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
   const pick = (p, fromChoices = false) => {
     if (done) return;
     setQ("");
-    if (!plays.length) ev("start");
+    if (!plays.length) { ev("start"); if (puzzle.bonus) evRaw("bonus_start"); }
     const isRookie = rookie || fromChoices;
     if (fromChoices && !rookie) { setRookie(true); if (!puzzle.bonus) ev("rookie"); }
     const last = players[players.length - 1];

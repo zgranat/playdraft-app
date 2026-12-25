@@ -13,8 +13,8 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // Tapped "Copy for Reddit" on any Handoff result; not counted as a share.
   'handoff_reddit',
   // Return hooks: tapped "play next" on a result screen (src/NextUp.js), and
-  // Handoff's game-day bonus pair (#/handoff?a=..&b=..) opened / solved.
-  'nextup_startsit', 'nextup_fourdowns', 'nextup_handoff', 'bonus_open', 'bonus_win', 'bonus_loss', 'bonus_share',
+  // Handoff's game-day bonus pair (#/handoff?a=..&b=..) opened / first guess / solved.
+  'nextup_startsit', 'nextup_fourdowns', 'nextup_handoff', 'bonus_open', 'bonus_start', 'bonus_win', 'bonus_loss', 'bonus_share',
   // "Add to home screen" line under Today's three: tapped it, and installed (Android).
   'a2hs_tap', 'a2hs_installed',
   // Return and share loops (src/daily.js, src/NextUp.js, App.js): finished a

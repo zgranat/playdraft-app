@@ -65,6 +65,7 @@ add(`visitors:${etDay(9)}`, 'a', 'unknown');    // solver back next day
 add(`visitors:${etDay(7)}`, 'c');               // non-solver back on day 3
 add(`visitors:${etDay(6)}`, 'b', 'd');          // day 4: too late
 add(`evt:handoff_win:${D}`, 'a'); add(`evt:bonus_win:${D}`, 'e'); // bonus left out
+add(`evt:bonus_open:${D}`, 'e', 'f'); add(`evt:bonus_start:${D}`, 'e'); add(`evt:bonus_share:${D}`, 'e');
 add(`evt:lineup_push:${D}`, 'a');               // a tie is not a win
 add(`evt:win:${etDay(2)}`, 'z');                // too recent to judge
 
@@ -74,6 +75,9 @@ const feed = await call({ feed: '1' });
 const s = feed.days.find(d => d.d === D).solve;
 expect(JSON.stringify(s.fd) === '{"won":2,"wonBack":1,"lost":3,"lostBack":1}', `feed, Four Downs: ${JSON.stringify(s.fd)}`);
 expect(JSON.stringify(s.ho) === '{"won":1,"wonBack":1,"lost":0,"lostBack":0}', `feed, Handoff without bonus pairs: ${JSON.stringify(s.ho)}`);
+const day = feed.days.find(d => d.d === D);
+expect(JSON.stringify(day.bonus) === '{"opened":2,"started":1,"shared":1,"finished":1,"won":1}', `feed, bonus boards alone: ${JSON.stringify(day.bonus)}`);
+expect(day.games.ho.finished === 2 && day.games.ho.won === 2 && day.games.ho.shared === 1, `feed, Handoff totals include bonus boards: ${JSON.stringify(day.games.ho)}`);
 expect(JSON.stringify(s.ss) === '{"won":0,"wonBack":0,"lost":1,"lostBack":1}', `feed, Start/Sit tie counts as not won: ${JSON.stringify(s.ss)}`);
 expect(JSON.parse(db.get(`snap:day:${D}`) || '{}').solve?.fd.won === 2, 'saved in the permanent snapshot');
 await call({});
