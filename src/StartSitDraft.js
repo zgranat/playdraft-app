@@ -222,14 +222,27 @@ export default function StartSitDraft({ onExit, dark = false }) {
       saveLine("ss", `${result.rows.map(x => (x.right ? "\u{1F7E9}" : "\u{1F7E5}")).join("")} ${result.hits}/6`);
   }, [phase, result, n, counts, restored]);
 
+  // A tapped card flashes green for a moment before the next call, so the
+  // pick registers. A double tap during the flash is ignored.
+  const [flash, setFlash] = useState(null);
+  const busy = useRef(false);
   function choose(id) {
-    if (phase !== "pick") return;
-    const next = [...picks, id];
-    setPicks(next);
-    if (next.length === STEPS.length) setPhase("review");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (phase !== "pick" || busy.current) return;
+    busy.current = true;
+    setFlash(id);
+    setTimeout(() => {
+      busy.current = false;
+      setFlash(null);
+      setPicks(p => {
+        const next = [...p, id];
+        if (next.length === STEPS.length) setPhase("review");
+        return next;
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 220);
   }
   function undo() {
+    if (busy.current) return;
     if (phase === "review") setPhase("pick");
     setPicks(p => p.slice(0, -1));
   }
@@ -408,8 +421,8 @@ export default function StartSitDraft({ onExit, dark = false }) {
     return (
       <button key={t.id} onClick={() => onPick(t.id)} aria-label={`Start ${t.name}`}
         style={{ display: "flex", flexDirection: "column", gap: 10, textAlign: "left", width: "100%", cursor: "pointer",
-          background: C.panel, color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: 14, padding: "14px 14px 12px",
-          fontFamily: BODY, boxShadow: "0 1px 2px rgba(0,0,0,.05)" }}>
+          background: flash === t.id ? C.winBg : C.panel, color: C.fg, border: `1.5px solid ${flash === t.id ? "#16A34A" : C.line}`, borderRadius: 14, padding: "14px 14px 12px",
+          fontFamily: BODY, boxShadow: flash === t.id ? "0 0 0 3px rgba(22,163,74,.35)" : "0 1px 2px rgba(0,0,0,.05)", transition: "background .12s, box-shadow .12s" }}>
         <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <Face t={t} size={52} />
           <span style={{ flex: 1, minWidth: 0 }}>
