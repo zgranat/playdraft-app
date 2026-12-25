@@ -602,7 +602,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
       {primer && !howOpen && (
         <div style={{ ...card, padding: "10px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
           {drive
-            ? <><b style={{ color: C.fg }}>Drive from {A.n} to {B.n}, {puzzle.team} only.</b> Name a {puzzle.team} teammate of the last player in your chain.
+            ? <><b style={{ color: C.fg }}>Drive from {A.n} to {B.n}, {puzzle.team} only.</b> Name {/^[AEIOU]/.test(puzzle.team) ? "an" : "a"} {puzzle.team} teammate of the last player in your chain.
               Every teammate is a first down. Miss four in a row and it's a turnover. <b style={{ color: C.fg }}>Perfect score: {best} plays.</b>{" "}</>
             : <><b style={{ color: C.fg }}>Get from the first player to the last in four downs.</b> Each down, name a teammate of the last player in your chain.
               Name one who also played with the end player and it's a touchdown. <b style={{ color: C.fg }}>Perfect score: a touchdown on {ORD[best - 1]} down.</b>{" "}</>}

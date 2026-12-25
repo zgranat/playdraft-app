@@ -66,5 +66,92 @@
   "label": "Broncos Handoff",
   "team": "Broncos",
   "pool": "broncos"
+ },
+ "niners": {
+  "a": "00-0011493",
+  "b": "00-0037834",
+  "par": 4,
+  "route": [
+   "00-0011493",
+   "00-0004128",
+   "00-0022097",
+   "00-0031298",
+   "00-0037834"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "49ers Handoff",
+  "team": "49ers",
+  "pool": "niners"
+ },
+ "steelers": {
+  "a": "x-terry-bradshaw",
+  "b": "00-0033886",
+  "par": 4,
+  "route": [
+   "x-terry-bradshaw",
+   "00-0000313",
+   "00-0001887",
+   "00-0022924",
+   "00-0033886"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Steelers Handoff",
+  "team": "Steelers",
+  "pool": "steelers"
+ },
+ "seahawks": {
+  "a": "x-steve-largent",
+  "b": "00-0034869",
+  "par": 5,
+  "route": [
+   "x-steve-largent",
+   "00-0001321",
+   "00-0008894",
+   "00-0023742",
+   "00-0032387",
+   "00-0034869"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Seahawks Handoff",
+  "team": "Seahawks",
+  "pool": "seahawks"
+ },
+ "commanders": {
+  "a": "x-joe-theismann",
+  "b": "00-0039910",
+  "par": 5,
+  "route": [
+   "x-joe-theismann",
+   "00-0006316",
+   "00-0019640",
+   "00-0020494",
+   "00-0030140",
+   "00-0039910"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Commanders Handoff",
+  "team": "Commanders",
+  "pool": "commanders"
+ },
+ "eagles": {
+  "a": "00-0003761",
+  "b": "00-0036389",
+  "par": 4,
+  "route": [
+   "00-0003761",
+   "00-0016082",
+   "00-0004073",
+   "00-0026189",
+   "00-0036389"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Eagles Handoff",
+  "team": "Eagles",
+  "pool": "eagles"
  }
 }
