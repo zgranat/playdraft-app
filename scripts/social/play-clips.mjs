@@ -2,8 +2,9 @@
 // Instagram Reels, Threads and TikTok. Each one is a real screen recording of
 // the live site, played the way a person plays it:
 //   - a phone status bar, the iOS-style "show touches" dot on every tap
-//   - an on-screen keyboard; names typed letter by letter, with a typo fixed
-//   - pauses to think, a changed mind, one or two wrong guesses first
+//   - an on-screen keyboard; names typed letter by letter (no staged typos:
+//     Zack found typos and type-then-delete forced)
+//   - pauses to think, one or two believable wrong guesses first
 //   - plain casual captions (white boxes), no voiceover, no motion template
 // It never shows an answer: anything correct (a right Handoff link, a solved
 // Four Downs group, Start/Sit results) is blurred the way people cover
@@ -415,15 +416,7 @@ function handoffPlay(pz, { hook, end } = {}) {
     await h.pause(500, 800);
     for (const [i, f] of fumbles.entries()) {
       const words = f.n.split(" ");
-      if (i === 0) {
-        // Starts typing someone, stops, deletes it.
-        const other = (pick(pool.slice(fumbles.length, fumbles.length + 6)) || fumbles[0]).n.split(" ")[0];
-        await h.type(other.slice(0, 3 + Math.floor(rnd() * 2)));
-        await h.pause(700, 1100);
-        await h.erase(5);
-        await h.pause(500, 900);
-      }
-      await h.type(`${words[0]} ${words.slice(1).join(" ").slice(0, 3)}`, { typo: i === 0 });
+      await h.type(`${words[0]} ${words.slice(1).join(" ").slice(0, 3)}`);
       await h.pause(500, 900);
       const t = sharedTeam(f);
       if (t && (i === 0 || rnd() < .5)) {
@@ -497,10 +490,7 @@ function fourDownsPlay() {
       await h.tap(pg.getByText("SHUFFLE", { exact: true }));
       await h.think(1400, 2000);
     }
-    // Changes their mind once: taps a tile, taps it again to unselect.
-    const second = pick(groups[3].players.filter(n => !wrong.includes(n)));
     for (const [i, n] of wrong.entries()) {
-      if (i === 2) { await h.tap(tile(second)); await h.pause(700, 1000); await h.tap(tile(second)); await h.pause(500, 800); }
       await h.tap(tile(n)); await h.pause(450, 900);
       if (i === 1) { h.say([pick([`these go together... i think`, `ok what's the 4th one`, `one more...`])], { at: "mid", dur: 2 }); await h.pause(1600, 2300); }
     }
@@ -529,7 +519,7 @@ function fourDownsPlay() {
   };
 }
 
-// Start/Sit: read each call, hover between the two, change a pick once,
+// Start/Sit: read each call, hover between the two,
 // lock it, results blurred.
 function startSitPlay() {
   return async (pg, h) => {
@@ -547,8 +537,7 @@ function startSitPlay() {
       [`start/sit, week ${week} ${season}`, `i don't remember any of this`],
     ]), { at: "top", dur: 3.4 });
     await h.pause(2200, 2800);
-    const undoAt = 1 + Math.floor(rnd() * 4);
-    const stallAt = [2, 3, 4, 5].filter(x => x !== undoAt)[Math.floor(rnd() * 3)];   // not call 1: the hook already names those QBs
+    const stallAt = 2 + Math.floor(rnd() * 4);   // not call 1: the hook already names those QBs
     for (let i = 0; i < 6; i++) {
       const c = cards();
       await c.first().waitFor({ timeout: 4000 });
@@ -559,14 +548,7 @@ function startSitPlay() {
         if (a && b) h.say([pick([`${a} or ${b}...`, `ugh ${a} or ${b}`, `was ${a} even good in ${season}?`])], { at: "mid", dur: 2.4 });
         await h.think(1800, 2600);
       }
-      if (i === undoAt) {
-        await h.tap(c.nth(pickIdx));
-        await h.pause(600, 900);
-        h.say([pick([`wait no`, `hmm actually`, `no no no`, `changed my mind`])], { dur: 1.6 });
-        await h.tap(pg.getByText(/Undo last pick/).first());
-        await h.pause(900, 1300);
-        await h.tap(cards().nth(1 - pickIdx));
-      } else await h.tap(c.nth(pickIdx));
+      await h.tap(c.nth(pickIdx));
       await h.pause(300, 500);
     }
     await h.pause(1200, 1700);
