@@ -1,40 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_16_HOU_PHI",
-   "kickoff": "2026-12-24T20:15:00-05:00",
-   "slot": "TNF",
-   "away": "HOU",
-   "home": "PHI",
-   "label": "HOU @ PHI",
-   "qbA": {
-    "id": "00-0039163",
-    "n": "C.J. Stroud"
-   },
-   "qbB": {
-    "id": "00-0039398",
-    "n": "Joe Milton III"
-   },
-   "par": 2
-  },
-  {
-   "id": "2026_16_GB_CHI",
-   "kickoff": "2026-12-25T13:00:00-05:00",
-   "slot": "Christmas",
-   "away": "GB",
-   "home": "CHI",
-   "label": "GB @ CHI",
-   "qbA": {
-    "id": "00-0036264",
-    "n": "Jordan Love"
-   },
-   "qbB": {
-    "id": "00-0039918",
-    "n": "Caleb Williams"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_16_BUF_DEN",
    "kickoff": "2026-12-25T16:30:00-05:00",
    "slot": "Christmas",
@@ -167,6 +133,57 @@
    "qbB": {
     "id": "00-0036442",
     "n": "Joe Burrow"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_17_WAS_JAX",
+   "kickoff": "2027-01-02T16:30:00-05:00",
+   "slot": "Saturday",
+   "away": "WAS",
+   "home": "JAX",
+   "label": "WAS @ JAX",
+   "qbA": {
+    "id": "00-0039910",
+    "n": "Jayden Daniels"
+   },
+   "qbB": {
+    "id": "00-0036971",
+    "n": "Trevor Lawrence"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_17_KC_LAC",
+   "kickoff": "2027-01-02T20:00:00-05:00",
+   "slot": "Saturday",
+   "away": "KC",
+   "home": "LAC",
+   "label": "KC @ LAC",
+   "qbA": {
+    "id": "00-0033873",
+    "n": "Patrick Mahomes"
+   },
+   "qbB": {
+    "id": "00-0036355",
+    "n": "Justin Herbert"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_17_MIN_NYJ",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "slot": "Sunday",
+   "away": "MIN",
+   "home": "NYJ",
+   "label": "MIN @ NYJ",
+   "qbA": {
+    "id": "00-0029604",
+    "n": "Kirk Cousins"
+   },
+   "qbB": {
+    "id": "00-0030565",
+    "n": "Geno Smith"
    },
    "par": 2
   }

@@ -1,17 +1,4 @@
 {
- "2026-12-17": {
-  "kind": "poll",
-  "text": "Better career: Derrick Henry or Aaron Jones? \ud83c\udfc8\n\nVote, then make your case in the replies.",
-  "poll": {
-   "option_a": "Henry",
-   "option_b": "Jones"
-  },
-  "answers": [],
-  "used": [
-   "Derrick Henry",
-   "Aaron Jones"
-  ]
- },
  "2026-12-18": {
   "kind": "both",
   "text": "Name a player who was teammates with both David Montgomery and Jameis Winston. \ud83c\udfc8\n\nDrop yours below. No googling.",
@@ -374,6 +361,20 @@
   "used": [
    "Drew Brees",
    "Ryan Tannehill"
+  ]
+ },
+ "2027-01-14": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Calais Campbell and Chris Godwin Jr.. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
+  "answers": [
+   "DeSean Jackson",
+   "Jason Pierre-Paul",
+   "Le'Veon Bell",
+   "Leonard Fournette"
+  ],
+  "used": [
+   "Calais Campbell",
+   "Chris Godwin Jr."
   ]
  }
 }
