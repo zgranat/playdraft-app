@@ -6,12 +6,13 @@ const HELLO_DAILY_CAP = 50; // this endpoint is public, so a flood of fake signu
 // The one-time hello. Wording approved by Zack, Dec 25, 2026: don't change it
 // without asking. Goes only to a brand-new signup from a form that promised it
 // ("plus one hello from Zack", which sends hello: 1), once per address ever.
-// Replies go to HELLO_REPLY_TO, else ALERT_EMAIL. Never fails the signup.
+// Replies go to HELLO_REPLY_TO, which forwards to Zack. It is fixed here, not read
+// from a setting, so his own address can never show. Never fails the signup.
+const HELLO_REPLY_TO = 'hello@playdraft.app';
 async function sendHello({ email, token, redis }) {
-  const { RESEND_API_KEY, REMINDER_FROM, HELLO_REPLY_TO, ALERT_EMAIL } = process.env;
-  const replyTo = HELLO_REPLY_TO || ALERT_EMAIL;
+  const { RESEND_API_KEY, REMINDER_FROM } = process.env;
   const addr = (String(REMINDER_FROM || '').match(/[^\s<>]+@[^\s<>]+/) || [])[0];
-  if (!RESEND_API_KEY || !replyTo || !addr) return;
+  if (!RESEND_API_KEY || !addr) return;
 
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
   const sentToday = await redis('INCR', `hello:day:${day}`);
@@ -32,7 +33,7 @@ async function sendHello({ email, token, redis }) {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: `Zack from PlayDraft <${addr}>`, to: email, reply_to: replyTo,
+        from: `Zack from PlayDraft <${addr}>`, to: email, reply_to: HELLO_REPLY_TO,
         subject: 'Thanks for trying PlayDraft',
         text: `${lines.join('\n\n')}\n\nUnsubscribe: ${unsub}`,
         html: `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;max-width:460px;color:#1a1a2e">${lines.map(l => `<p style="margin:0 0 14px">${l}</p>`).join('')}<p style="font-size:12px;margin:26px 0 0"><a href="${unsub}" style="color:#999">Unsubscribe</a></p></div>`,

@@ -40,7 +40,8 @@ const expect = (ok, what) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : '
 let r = await join({ email: 'New@fan.com', hello: 1 });
 const m = r.emails[0] || {};
 expect(r.ok && r.emails.length === 1 && m.to === 'new@fan.com', 'new signup gets one email');
-expect(m.reply_to === 'owner@example.com' && m.from === 'Zack from PlayDraft <daily@example.com>', 'sender and reply address');
+expect(m.reply_to === 'hello@playdraft.app' && m.from === 'Zack from PlayDraft <daily@example.com>', 'sender and reply address');
+expect(!JSON.stringify(m).includes('owner@example.com'), "the owner's own address appears nowhere in the email");
 expect(m.subject === 'Thanks for trying PlayDraft' && m.text.startsWith("Hey, it's Zack. I make PlayDraft. Thanks for playing, and for signing up.\n\nOne question: what would make you play again tomorrow?\n\nHit reply. One line is plenty, and it comes straight to me.\n\nZack\n\n"), 'approved wording, word for word');
 expect(m.text.includes(subs.get('new@fan.com')) && m.html.includes(subs.get('new@fan.com')), 'unsubscribe link carries their token');
 r = await join({ email: 'new@fan.com', hello: 1 });
