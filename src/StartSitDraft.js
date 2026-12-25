@@ -110,7 +110,7 @@ function ComeBack({ C, nextWeek, streak }) {
     const v = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { setErr("Enter a valid email"); return; }
     setErr(""); setState("sending");
-    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: "startsit" }) })
+    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: "startsit", hello: 1 }) })
       .then(r => r.json())
       .then(d => {
         if (d && d.ok) { try { localStorage.setItem("draft_sub", "1"); } catch {} setState("done"); ev("subscribed"); }
@@ -131,7 +131,7 @@ function ComeBack({ C, nextWeek, streak }) {
         <div style={{ fontSize: 14, color: C.win, fontWeight: 700, marginTop: 8 }}>{"✅"} You'll get it by email at 8:30am ET.</div>
       ) : (
         <>
-          <div style={{ fontSize: 14, color: C.muted, margin: "4px 0 10px" }}>Get it by email. One a day, unsubscribe anytime.</div>
+          <div style={{ fontSize: 14, color: C.muted, margin: "4px 0 10px" }}>Get it by email. One a day, plus one hello from Zack. Unsubscribe anytime.</div>
           <div style={{ display: "flex", gap: 8 }}>
             <input type="email" inputMode="email" autoComplete="email" placeholder="you@email.com" value={email}
               onChange={e => setEmail(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submit(); }}
