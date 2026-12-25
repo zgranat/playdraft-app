@@ -73,6 +73,43 @@ def get(name, url, refresh=False):
     return pd.read_csv(p, low_memory=False)
 
 
+def on_team(w, y):
+    """The regular-season weekly roster rows where a player really was on the team.
+
+    Status is per week from 2016 on, so ACT is the game-day roster. Two gaps in
+    the older files need the box scores to sort out:
+
+    Through 2015 every row carries the player's status at the END of the season.
+    Tom Nalen started for the 2007 Broncos, but all his weeks say RES because he
+    finished on injured reserve. ACT alone drops about 1 in 7 players who played
+    in those years. The rows only cover weeks a player was with the team, so
+    injured reserve counts, and so does any other status (cut, traded, practice
+    squad) if he played for that team that season.
+
+    In 2016, weeks 1 and 2 also list hundreds of players who had retired or were
+    free agents (Tyler Polumbus retired that April). Those weeks only count for
+    players who also show up later or played.
+    """
+    w = w[(w.game_type == "REG") & w.gsis_id.notna()]
+    if y > 2016:
+        return w[w.status == "ACT"]
+    now = lambda t: SAME_FRANCHISE.get(FIX.get(t, t), FIX.get(t, t))   # box scores use today's team codes
+    st = get(f"pw{y}.csv", f"{REL}stats_player/stats_player_week_{y}.csv")
+    st = st[st.season_type == "REG"]
+    played = set(zip(st.player_id, st.team.map(now)))
+    if y >= 2012:   # snap counts start here and cover linemen, who have no stats
+        ids = get("players.csv", f"{REL}players/players.csv").dropna(subset=["pfr_id", "gsis_id"]).set_index("pfr_id").gsis_id
+        sn = get(f"snaps{y}.csv", f"{REL}snap_counts/snap_counts_{y}.csv")
+        sn = sn[sn.game_type == "REG"]
+        played |= set(zip(sn.pfr_player_id.map(ids), sn.team.map(now)))
+    has_played = pd.Series([(p, now(t)) in played for p, t in zip(w.gsis_id, w.team)], index=w.index)
+    if y == 2016:
+        act = w[w.status == "ACT"]
+        later = set(zip(act.gsis_id[act.week > 2], act.team[act.week > 2]))
+        return act[has_played[act.index] | pd.Series([k in later for k in zip(act.gsis_id, act.team)], index=act.index)]
+    return w[w.status.isin(["ACT", "RES"]) | has_played]
+
+
 def load(last_season, refresh):
     weeks = []
     for y in range(FIRST, last_season + 1):
@@ -80,7 +117,7 @@ def load(last_season, refresh):
             w = get(f"rw{y}.csv", f"{REL}weekly_rosters/roster_weekly_{y}.csv", refresh and y >= last_season - 1)
         except requests.HTTPError:
             print(f"no weekly roster for {y}", file=sys.stderr); continue
-        w = w[(w.status == "ACT") & (w.game_type == "REG") & w.gsis_id.notna()]
+        w = on_team(w, y)
         weeks.append(w[["season", "team", "gsis_id"]].drop_duplicates())
     roster = pd.concat(weeks).drop_duplicates()
     roster["team"] = roster.team.replace(FIX)

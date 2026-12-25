@@ -338,7 +338,10 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
   const pid = `${puzzle.a}|${puzzle.b}`;
   // Boards saved under the old rules (links + misses, PR 28) start fresh.
   const bid = `${pid}|d4`;
-  const fresh = saved.day === puzzle.key && saved.pid === bid ? saved : null;
+  // So does a board with a link the roster data no longer supports.
+  const linked = ids => ids.every((id, i) => byId.has(id) && (i === 0 || linker(byId.get(ids[i - 1]), byId.get(id))));
+  const fresh = saved.day === puzzle.key && saved.pid === bid
+    && linked([A.id, ...saved.chain, ...(saved.done === "won" ? [B.id] : [])]) ? saved : null;
   // chain: ids from A (exclusive) onward; plays: what each guess did, for the share grid
   const [chain, setChain] = useState(fresh ? fresh.chain : []);
   const [plays, setPlays] = useState(fresh ? fresh.plays : []);
@@ -517,7 +520,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
     const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
     const head = (puzzle.team ? `${puzzle.number.toUpperCase()} 🏈` : puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "");
     const tipTxt = tips ? ` · 💡${tips > 1 ? `×${tips}` : ""}` : "";
-    const line = (done === "won" ? (drive ? `Touchdown in ${downsUsed} plays` : `Touchdown on ${ORD[downsUsed - 1]} down`) : "Turnover on downs") + tipTxt;
+    const line = (done === "won" ? (drive ? `Touchdown in ${downsUsed} plays` : `Touchdown on ${ORD[downsUsed - 1]} down`) + (downsUsed <= best && !rookie ? " (perfect score)" : "") : "Turnover on downs") + tipTxt;
     const link = puzzle.team ? `playdraft.app/t/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK;
     return { head, pair: `${A.n} ➜ ${B.n}`, grid, line, link };
   };

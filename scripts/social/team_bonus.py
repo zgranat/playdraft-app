@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from mine_handoff import FIRST, REL, Graph, connectors, get, KNOWN_OFF  # noqa: E402
+from mine_handoff import FIRST, REL, Graph, connectors, get, on_team, KNOWN_OFF  # noqa: E402
 
 # id: (team label, start player, end player, preferred route player)
 PAIRS = {
@@ -76,7 +76,7 @@ def build_pool(cfg):
             d = d[d.status.isin(["ACT", "RES"])]
         else:
             d = get(f"rw{y}.csv", f"{REL}weekly_rosters/roster_weekly_{y}.csv", y == last)
-            d = d[(d.status == "ACT") & (d.game_type == "REG")]
+            d = on_team(d, y)
         rows.append(d[d.team == cfg["abbr"]][["season", "full_name", "position", "gsis_id", "headshot_url"]])
     r = pd.concat(rows)
     # Some 1980s rows have no player id. Use the id from the same name's other
