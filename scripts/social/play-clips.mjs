@@ -96,6 +96,7 @@ const PHONE_JS = () => {
   ready(() => {
     const css = document.createElement("style");
     css.textContent = `
+.pdx-pick{box-shadow:inset 0 0 0 4px #16A34A,0 0 0 3px rgba(22,163,74,.35)!important;background:#ECFDF3!important;transform:scale(1.025);transition:transform .15s ease}
 .pdx-touch{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;pointer-events:none;z-index:2147483647;
   background:rgba(140,140,140,.55);border:2px solid rgba(255,255,255,.75);box-shadow:0 1px 6px rgba(0,0,0,.25);transition:opacity .28s ease,transform .28s ease}
 .pdx-kb{position:fixed;left:0;right:0;bottom:0;height:262px;background:#D2D4DA;z-index:2147483646;padding:8px 3px 0;box-sizing:border-box;
@@ -373,6 +374,8 @@ const teamsHO = p => new Set(p.s.map(s => s.slice(0, -2)));
 const NICK = { ARI: "Cardinals", ATL: "Falcons", BAL: "Ravens", BUF: "Bills", CAR: "Panthers", CHI: "Bears", CIN: "Bengals", CLE: "Browns", DAL: "Cowboys", DEN: "Broncos", DET: "Lions", GB: "Packers", HOU: "Texans", IND: "Colts", JAX: "Jaguars", KC: "Chiefs", LV: "Raiders", OAK: "Raiders", LAC: "Chargers", SD: "Chargers", LA: "Rams", LAR: "Rams", STL: "Rams", MIA: "Dolphins", MIN: "Vikings", NE: "Patriots", NO: "Saints", NYG: "Giants", NYJ: "Jets", PHI: "Eagles", PIT: "Steelers", SF: "49ers", SEA: "Seahawks", TB: "Bucs", TEN: "Titans", WAS: "Commanders" };
 const nick = t => NICK[t] || t;
 // The team a player spent the most seasons with.
+// Last season in the data is 2026; a player with no 2025-26 seasons is retired.
+const retired = p => p && p.s.every(s => Number(s.slice(-2)) < 25);
 const mainTeam = p => { const n = {}; for (const s of p.s) n[s.slice(0, -2)] = (n[s.slice(0, -2)] || 0) + 1; return Object.entries(n).sort((x, y) => y[1] - x[1])[0][0]; };
 
 // Handoff: one or two believable fumbles (a famous player from the START
@@ -412,6 +415,14 @@ function handoffPlay(pz, { hook, end } = {}) {
       [`who played with ${A.n}...`],
     ]), { at: "mid", dur: 3.2 });
     await h.think(1600, 2400);
+    // One nostalgia line when an older (retired) player is on the board.
+    const old = [A, B].find(retired);
+    if (old) {
+      h.say([pick(old.r < 200
+        ? [`man, ${old.n} was great`, `prime ${old.n} 🥹`, `forgot how good ${old.n} was`]
+        : [`${old.n}. haven't thought about him in years`, `${old.n}. what a throwback`, `remember ${old.n}?`])], { at: "mid", dur: 2.4 });
+      await h.pause(1800, 2300);
+    }
     await h.tap(input);
     await h.pause(500, 800);
     for (const [i, f] of fumbles.entries()) {
@@ -534,21 +545,45 @@ function startSitPlay() {
       [`it's week ${week}, ${season}`, `${last(qbs[0])} or ${last(qbs[1])}? 🤔`],
       [`start/sit but it's ${season}`, `you only get what you knew at kickoff`],
       [`week ${week}, ${season}.`, `who you starting at QB`],
-      [`start/sit, week ${week} ${season}`, `i don't remember any of this`],
+      [`taking it back to ${season}`, `week ${week}. who you starting?`],
+      [`${season} start/sit 🥹`, `week ${week}. throwback`],
     ]), { at: "top", dur: 3.4 });
     await h.pause(2200, 2800);
     const stallAt = 2 + Math.floor(rnd() * 4);   // not call 1: the hook already names those QBs
+    // Two other calls get a nostalgia line about the player being started.
+    const nostAt = [1, 2, 3, 4, 5].filter(x => x !== stallAt).sort(() => rnd() - .5).slice(0, 2);
+    // A card's text: name, "RB · NYJ @ BAL", season-to-date PTS/G (shown on
+    // the card, so a line about it gives nothing away).
+    const GOOD = { QB: 20, RB: 15, WR: 14, TE: 11 };
+    const parse = t => { const l = t.split("\n").map(x => x.trim()).filter(Boolean);
+      const i = l.indexOf("PTS/G"); const pos = (l.find(x => /^(QB|RB|WR|TE) ·/.test(x)) || "").slice(0, 2);
+      return { name: l.find(x => /^[A-Z][a-z]/.test(x) && x.includes(" ")) || "", pos, pts: Number(i > 0 ? l[i - 1] : 0) }; };
     for (let i = 0; i < 6; i++) {
       const c = cards();
       await c.first().waitFor({ timeout: 4000 });
       const pickIdx = rnd() < .55 ? 0 : 1;
       await h.pause(i === 0 ? 300 : 900, i === 0 ? 600 : 1900);
+      const two = (await c.allInnerTexts()).map(parse);
       if (i === stallAt) {
-        const [a, b] = (await c.allInnerTexts()).map(t => t.split("\n")[1]).map(last);
-        if (a && b) h.say([pick([`${a} or ${b}...`, `ugh ${a} or ${b}`, `was ${a} even good in ${season}?`])], { at: "mid", dur: 2.4 });
+        const [a, b] = two.map(x => last(x.name));
+        if (a && b) h.say([pick([`${a} or ${b}...`, `ugh ${a} or ${b}`, `${season} ${a} or ${season} ${b} 🤔`])], { at: "mid", dur: 2.4 });
         await h.think(1800, 2600);
+      } else if (nostAt.includes(i) && two[pickIdx] && two[pickIdx].name) {
+        const me = two[pickIdx], other = two[1 - pickIdx] || { pts: 0 }, l = last(me.name);
+        const great = me.pts >= (GOOD[me.pos] || 99) && me.pts >= other.pts;
+        h.say([pick(great
+          ? [`${l}. man, he was great in ${season}`, `${season} ${l} was a problem`, `prime ${l} 🥹`, `forgot how good ${l} was`]
+          : [`${season} ${l}. that's a name`, `remember ${l}? 🥹`, `${l}. what a throwback`])], { at: "mid", dur: 2.4 });
+        await h.pause(1500, 1900);
       }
-      await h.tap(c.nth(pickIdx));
+      // The site moves on to the next call as soon as a card is tapped, so the
+      // pick is held (lit up) for a beat first, the way a thumb rests on it.
+      const card = c.nth(pickIdx);
+      await card.scrollIntoViewIfNeeded().catch(() => {});
+      await card.evaluate(el => el.classList.add("pdx-pick")).catch(() => {});
+      await h.pause(650, 850);
+      await h.tap(card);
+      await pg.evaluate(() => document.querySelectorAll(".pdx-pick").forEach(e => e.classList.remove("pdx-pick"))).catch(() => {});
       await h.pause(300, 500);
     }
     await h.pause(1200, 1700);
