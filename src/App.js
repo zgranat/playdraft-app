@@ -1919,13 +1919,37 @@ const trackEvent = (type, extra = {}) => {
   } catch {}
 };
 
+// Team Handoff addresses: /t/<team> (Reddit posts) and /f/<team>/<score>
+// (friend links, src/friend.js). These are real pages with their own link
+// preview (scripts/team-pages.mjs), so the address stays as it is while that
+// puzzle is open: people copy it from the browser. The puzzle itself is opened
+// through the hash, as everywhere else.
+const teamPath = () => {
+  try {
+    const m = window.location.pathname.match(/^\/(t|f)\/([a-z]+)(?:\/([^/]*))?\/?$/);
+    if (!m) return null;
+    const score = m[1] === 'f' && /^[a-z]+-(\d{1,2}r?|x)$/.test(m[3] || '') ? `&f=${m[3]}` : '';
+    return { hash: `#/handoff?g=${m[2]}${score}`, source: m[1] === 'f' ? 'share' : 'reddit', content: `${m[1] === 'f' ? 'friend' : 'team'}-${m[2]}` };
+  } catch { return null; }
+};
+const arrivalParams = () => {
+  const params = new URLSearchParams(window.location.search), t = teamPath();
+  if (t && !params.get('utm_source')) { params.set('utm_source', t.source); params.set('utm_content', t.content); }
+  return params;
+};
+const BONUS_HASH = /^#\/handoff\?g=[A-Za-z0-9_]+(&f=[a-z]+-(\d{1,2}r?|x))?$/;
+// Left the team puzzle (today's Handoff, another game): drop its address too.
+const dropTeamPath = () => {
+  if (teamPath() && !BONUS_HASH.test(window.location.hash)) window.history.replaceState(null, '', `/${window.location.search}${window.location.hash}`);
+};
+
 // First-touch source for this browser: utm_source (+ utm_content), else the
 // referring site, else "direct". Stored once and sent with every visit and
 // event, so a player who arrived from an ad is still credited to that ad when
 // they come back three days later with no UTM in the URL.
 const captureSource = () => {
   try {
-    const params = new URLSearchParams(window.location.search);
+    const params = arrivalParams();
     if (params.get('me') === '1') localStorage.setItem('pd_me', '1');
     if (params.get('me') === '0') localStorage.removeItem('pd_me');
     if (params.has('me')) {
@@ -1974,7 +1998,9 @@ const ARRIVAL = (() => {
   try {
     ensureAnonId();
     captureSource();
-    return new URLSearchParams(window.location.search).get('utm_source') || '';
+    const t = teamPath();
+    if (t && !window.location.hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${t.hash}`);
+    return arrivalParams().get('utm_source') || '';
   } catch { return ''; }
 })();
 
@@ -3239,14 +3265,18 @@ export default function App() {
       // playdraft.app/live is an old shared path (Start/Sit LIVE, retired); it opens Start/Sit, then the URL drops back to "/".
       const onLivePath=window.location.pathname.replace(/\/+$/,"")==="/live";
       // Keep a bonus pair (#/handoff?g=<game or team>) and a friend's score (&f=) for the Handoff screen.
-      const keep=screen==="handoff"&&/^#\/handoff\?g=[A-Za-z0-9_]+(&f=[a-z]+-(\d{1,2}r?|x))?$/.test(window.location.hash);
+      const keep=screen==="handoff"&&BONUS_HASH.test(window.location.hash);
       if((window.location.hash!==h&&!keep)||onLivePath) window.history.replaceState(null,"",(onLivePath?"/"+window.location.search:"")+h);
+      dropTeamPath();
     }catch{}
   },[screen]);
   useEffect(()=>{
-    const onHash=()=>setScreen(routeFor(window.location.hash));
+    const onHash=()=>{dropTeamPath();setScreen(routeFor(window.location.hash));};
+    // popstate too: going back to a /t/ or /f/ address changes the path as well
+    // as the hash, and browsers don't send hashchange for that.
     window.addEventListener("hashchange",onHash);
-    return ()=>window.removeEventListener("hashchange",onHash);
+    window.addEventListener("popstate",onHash);
+    return ()=>{window.removeEventListener("hashchange",onHash);window.removeEventListener("popstate",onHash);};
   },[]);
   const [showScoring,setShowScoring]=useState(false);
   // Help, scoring and the Locker Room open on the game the player came from,
