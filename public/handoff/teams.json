@@ -153,5 +153,91 @@
   "label": "Eagles Handoff",
   "team": "Eagles",
   "pool": "eagles"
+ },
+ "chiefs": {
+  "a": "00-0012335",
+  "b": "00-0033873",
+  "par": 4,
+  "route": [
+   "00-0012335",
+   "00-0016248",
+   "00-0006101",
+   "00-0023449",
+   "00-0033873"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Chiefs Handoff",
+  "team": "Chiefs",
+  "pool": "chiefs"
+ },
+ "raiders": {
+  "a": "x-bo-jackson",
+  "b": "00-0034973",
+  "par": 4,
+  "route": [
+   "x-bo-jackson",
+   "00-0002058",
+   "00-0018227",
+   "00-0031280",
+   "00-0034973"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Raiders Handoff",
+  "team": "Raiders",
+  "pool": "raiders"
+ },
+ "rams": {
+  "a": "00-0004266",
+  "b": "00-0026498",
+  "par": 5,
+  "route": [
+   "00-0004266",
+   "00-0015035",
+   "00-0002099",
+   "00-0022736",
+   "00-0028872",
+   "00-0026498"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Rams Handoff",
+  "team": "Rams",
+  "pool": "rams"
+ },
+ "giants": {
+  "a": "00-0016128",
+  "b": "00-0039337",
+  "par": 4,
+  "route": [
+   "00-0016128",
+   "00-0015795",
+   "00-0022803",
+   "00-0035683",
+   "00-0039337"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Giants Handoff",
+  "team": "Giants",
+  "pool": "giants"
+ },
+ "patriots": {
+  "a": "x-steve-grogan",
+  "b": "00-0039851",
+  "par": 4,
+  "route": [
+   "x-steve-grogan",
+   "00-0005363",
+   "00-0019596",
+   "00-0031852",
+   "00-0039851"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Patriots Handoff",
+  "team": "Patriots",
+  "pool": "patriots"
  }
 }
