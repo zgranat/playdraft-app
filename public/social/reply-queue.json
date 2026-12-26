@@ -1,4 +1,10 @@
 {
   "note": "Written by the Social Grower agent. api/threads-repost.js posts these as Threads replies (4pm and 10pm ET runs): max 12 a day, never twice to one post, no links, 500 characters max. Take post ids from https://www.playdraft.app/api/threads-repost?inbox=1",
-  "replies": []
+  "replies": [
+    {
+      "to": "18126790570976574",
+      "text": "Bobby Trees counts. Bills first, then the Rams, and easily the best nickname on the list.",
+      "why": "reply_to_us"
+    }
+  ]
 }
