@@ -377,7 +377,8 @@ def drive(tid, cfg, refresh):
     print(f"{tid}: {' -> '.join(cfg['route'])} ({len(g.P)} players, {routes[route[-1]]} shortest chains)")
     ids = [g.P[i]["id"] for i in route]
     return {"a": ids[0], "b": ids[-1], "par": len(ids) - 1, "route": ids, "alts": [], "wild": False,
-            "label": f"{cfg['team']} Handoff", "team": cfg["team"], "pool": tid}
+            "label": f"{cfg['team']} Handoff", "team": cfg["team"], "pool": tid,
+            "from": cfg["route"][0], "to": cfg["route"][-1]}
 
 
 def main():
@@ -395,10 +396,13 @@ def main():
         out[tid] = {"a": P[ia]["id"], "b": P[ib]["id"], "par": 2,
                     "route": [P[ia]["id"], P[iv]["id"], P[ib]["id"]],
                     "alts": [P[u]["id"] for u in alts], "wild": False,
-                    "label": f"{team} Handoff", "team": team}
+                    "label": f"{team} Handoff", "team": team, "from": a, "to": b}
         print(f"{tid}: {a} -> {b} via {', '.join(P[u]['n'] for u in alts)}")
     for tid, cfg in DRIVES.items():
         out[tid] = drive(tid, cfg, "--refresh" in sys.argv[1:])
+    for tid in out:   # link-preview picture, made by scripts/og/team-cards.mjs
+        if (ROOT / f"public/handoff/og/{tid}.jpg").exists():
+            out[tid]["card"] = True
     (ROOT / "public/handoff/teams.json").write_text(json.dumps(out, indent=1) + "\n")
 
 

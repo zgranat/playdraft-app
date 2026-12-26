@@ -3,6 +3,7 @@ import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } fr
 import NextUp, { UpNext, askShowing } from "./NextUp";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine } from "./daily";
+import { teamList, parseFriend, friendIntro, friendResult, friendText } from "./friend";
 
 /* ------------------------------------------------------------------ *
  * Handoff: the off-season connections game.
@@ -55,6 +56,9 @@ const BONUS_STORE = "pd_handoff_bonus_v1";
 // #/handoff?g=2026_15_DET_MIN opens that game's bonus pair from bonus.json.
 const bonusId = () => { try { const m = window.location.hash.match(/[?&]g=([A-Za-z0-9_]+)/); return m ? m[1] : null; } catch { return null; } };
 
+// ...&f=commanders-6 is the score of the friend who sent the link (src/friend.js).
+const friendHash = () => { try { const m = window.location.hash.match(/[?&]f=([a-z]+-(?:\d{1,2}r?|x))$/); return m ? m[1] : null; } catch { return null; } };
+
 const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 
 function ev(name, props = {}) {
@@ -73,6 +77,12 @@ function evRaw(type) {
   if (isMe()) return;
   try { fetch("/api/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, ...ident() }) }).catch(() => {}); } catch {}
 }
+
+// Friend links sent from this browser ("giants/commanders-6"), so a sender
+// checking their own link isn't counted as a friend.
+const SENT = "pd_friend_sent";
+const sentLinks = () => { try { return JSON.parse(localStorage.getItem(SENT)) || []; } catch { return []; } };
+const rememberSent = l => { try { localStorage.setItem(SENT, JSON.stringify([l, ...sentLinks().filter(x => x !== l)].slice(0, 30))); } catch {} };
 
 // Copy to the clipboard, with the older method for in-app browsers that block
 // the clipboard API. Resolves to whether it worked.
@@ -265,10 +275,11 @@ export default function Handoff({ onExit, dark = false }) {
   const [err, setErr] = useState(false);
   const [bonus, setBonus] = useState(null);
   const [gid, setGid] = useState(bonusId);
+  const [fromCode, setFromCode] = useState(friendHash);
   const day = todayKey();
 
   useEffect(() => {
-    const onHash = () => setGid(bonusId());
+    const onHash = () => { setGid(bonusId()); setFromCode(friendHash()); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -277,7 +288,7 @@ export default function Handoff({ onExit, dark = false }) {
     fetch("/handoff/bonus.json").then(r => r.json()).then(async b => {
       if (!b || !b[gid]) { setBonus(false); return; }
       const pool = b[gid].pool ? await fetch(`/handoff/pools/${b[gid].pool}.json`).then(r => r.json()) : null;
-      setBonus({ ...b[gid], id: gid, data: pool });
+      setBonus({ ...b[gid], id: gid, data: pool, teams: teamList(b) });
       evRaw("bonus_open");
     }).catch(() => setBonus(false));
   }, [gid]);
@@ -315,11 +326,17 @@ export default function Handoff({ onExit, dark = false }) {
     return { ...puzzles[key], key, number: keys.indexOf(key) + 1 };
   }, [puzzles, day, bonus, gid]);
 
+  // The friend whose link this is, if any. Opening your own sent link doesn't count.
+  const friend = useMemo(() => (puzzle && puzzle.team ? parseFriend(fromCode, puzzle.teams) : null), [puzzle, fromCode]);
+  const friendLink = friend ? `${gid}/${fromCode}` : "";
+  useEffect(() => { if (friendLink && !sentLinks().includes(friendLink)) evRaw("friend_open"); }, [friendLink]);
+
   if (err) return <Shell C={C}><p style={{ color: C.muted }}>Couldn't load today's Handoff. Check your connection and try again.</p></Shell>;
   if (!data || !puzzle || !linker) return <Shell C={C}><div style={{ minHeight: "60vh" }} /></Shell>;
   const A = byId.get(puzzle.a), B = byId.get(puzzle.b);
   if (!A || !B) return <Shell C={C}><p style={{ color: C.muted }}>Today's Handoff is being rebuilt. Check back soon.</p></Shell>;
-  return <Board key={puzzle.key} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} onExit={onExit} />;
+  return <Board key={puzzle.key} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} onExit={onExit}
+    friend={friend} ownLink={!!friendLink && sentLinks().includes(friendLink)} />;
 }
 
 function Shell({ C, children }) {
@@ -330,7 +347,7 @@ function Shell({ C, children }) {
   );
 }
 
-function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
+function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, friend, ownLink }) {
   const SK = puzzle.bonus ? BONUS_STORE : STORE;
   const saved = load(SK);
   // A saved board only belongs to this exact pair: if a day's puzzle is ever
@@ -422,6 +439,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
     if (puzzle.bonus) {
       // Bonus plays count toward Handoff's finishes in the stats email.
       evRaw(result === "won" ? "bonus_win" : "bonus_loss");
+      if (friend && !ownLink) evRaw("friend_finish");
       return;
     }
     const s = load();
@@ -547,6 +565,27 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
   };
 
+  // Send this puzzle, or a friend's own team's, with this score on it. friend_tap =
+  // opened the team list; friend_send = the share sheet finished or the text
+  // was copied, so a cancelled sheet isn't counted.
+  const me = puzzle.team ? puzzle.teams.find(t => t.id === puzzle.id) : null;
+  const mine = { won: done === "won", plays: downsUsed, rookie };
+  const [pickTeam, setPickTeam] = useState(false);
+  const [sent, setSent] = useState(null);   // { id, how: "sent" | "copied" | "no" }
+  const chipBg = t => (sent && sent.id === t.id && sent.how !== "no" ? (dark ? "#14532D" : "#DCFCE7") : C.panelHi);
+  const sendTo = async t => {
+    const text = friendText(t, me, mine);
+    // Remembered first: the friend's link may be opened from the share sheet itself.
+    rememberSent(text.split("/f/")[1]);
+    let how;
+    if (isPhone() && navigator.share) {
+      try { await navigator.share({ text }); how = "sent"; } catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    if (!how) how = (await copyText(text)) ? "copied" : "no";
+    if (how !== "no") evRaw("friend_send");
+    setSent({ id: t.id, how });
+  };
+
   // Counted apart from shares (handoff_reddit), daily and bonus boards alike,
   // so it's clear whether it adds to the share button or replaces it.
   const copyReddit = () => {
@@ -598,6 +637,16 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
           {howOpen ? "HIDE RULES" : "RULES"}
         </button>
       </div>
+
+      {friend && !done && (() => {
+        const t = friendIntro(friend, me);
+        return (
+          <div style={{ ...card, borderLeft: `4px solid ${ACCENT}`, padding: "10px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
+            <div style={{ ...label, color: C.fg }}>A FRIEND SENT YOU THIS</div>
+            {t.did} <b style={{ color: C.fg }}>{t.goal}</b>
+          </div>
+        );
+      })()}
 
       {primer && !howOpen && (
         <div style={{ ...card, padding: "10px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
@@ -727,6 +776,15 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "34px", color: done === "won" ? ACCENT : C.loss }}>{v.title}</div>
           <div style={{ color: C.muted, fontSize: "15px", marginTop: "2px" }}>{v.sub}</div>
           <div style={{ fontSize: "26px", letterSpacing: "2px", margin: "10px 0" }}>{plays.filter(x => x !== "B").map(x => SQ[x]).join("")}</div>
+          {friend && (() => {
+            const r = friendResult(friend, me, mine);
+            return (
+              <div style={{ margin: "0 0 14px", padding: "10px 12px", background: C.panelHi, border: `1px solid ${C.line}`, borderRadius: "10px", fontSize: "14px", color: C.muted, lineHeight: 1.4 }}>
+                <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "22px", textTransform: "uppercase", color: C.fg }}>{r.title}</div>
+                {r.line}{r.note && <div style={{ fontSize: "13px", color: C.dim }}>{r.note}</div>}
+              </div>
+            );
+          })()}
           <button onClick={share} style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "20px", background: ACCENT, color: "#fff", border: "none", padding: "11px 30px", cursor: "pointer", clipPath: "polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)" }}>
             {copied ? "COPIED!" : "SHARE"}
           </button>
@@ -738,6 +796,37 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit }) {
               {copiedR === "ok" ? "Copied. Paste it in a comment." : copiedR === "no" ? "Couldn't copy" : "Copy for Reddit (route hidden)"}
             </button>
           </div>
+          {me && (
+            <div style={{ marginTop: "4px" }}>
+              <button onClick={() => { if (!pickTeam) evRaw("friend_tap"); setPickTeam(!pickTeam); }} aria-expanded={pickTeam}
+                style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${ACCENT}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
+                CHALLENGE YOUR GROUP CHAT
+              </button>
+              {pickTeam && (
+                <div style={{ marginTop: "12px" }}>
+                  <button onClick={() => sendTo(me)}
+                    style={{ width: "100%", minHeight: "44px", padding: "10px 12px", borderRadius: "8px", cursor: "pointer", fontFamily: BODY, fontWeight: 700, fontSize: "15px", color: C.fg,
+                      background: chipBg(me), border: `1px solid ${C.line}` }}>
+                    Same puzzle, see who beats you
+                  </button>
+                  <div style={{ ...label, marginTop: "14px" }}>OR SEND A RIVAL THEIR TEAM'S</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px", marginTop: "8px" }}>
+                    {puzzle.teams.filter(t => t.id !== me.id).map(t => (
+                      <button key={t.id} onClick={() => sendTo(t)}
+                        style={{ minHeight: "40px", padding: "8px 12px", borderRadius: "8px", cursor: "pointer", fontFamily: BODY, fontWeight: 600, fontSize: "15px", color: C.fg,
+                          background: chipBg(t), border: `1px solid ${C.line}` }}>
+                        {t.team}
+                      </button>
+                    ))}
+                  </div>
+                  <div role="status" style={{ fontSize: "14px", color: C.muted, marginTop: "8px", lineHeight: 1.4 }}>
+                    {!sent ? "Your score goes with it." : sent.how === "copied" ? "Copied. Paste it in a text or group chat."
+                      : sent.how === "sent" ? `${(puzzle.teams.find(t => t.id === sent.id) || me).team} puzzle sent.` : "Couldn't copy on this browser."}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {!puzzle.bonus && <UpNext current="handoff" dark={dark} won={done === "won"} />}
           <div style={{ marginTop: "16px", textAlign: "left" }}>
             <div style={label}>{drive ? "ONE OF THE SHORTEST DRIVES" : "THE 1ST-DOWN TOUCHDOWN"}</div>

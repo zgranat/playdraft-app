@@ -1,0 +1,306 @@
+// End-to-end check of friend links on team Handoffs (src/friend.js): finish a
+// team puzzle, send a friend their team's puzzle, and play it as that friend.
+//
+// Same setup as finish-screen.mjs: the production build behind a local server
+// with the REAL api/ handlers, an in-memory Upstash and Resend, and a real
+// Chromium playing as new visitors.
+//
+// Usage (after `npx react-scripts build`):
+//   node scripts/e2e/friend-links.mjs [--shots <dir>]
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+// ---- in-memory Upstash REST stand-in ----
+const db = new Map(); // key -> Set | Map | string | array
+const set = k => (db.get(k) instanceof Set ? db.get(k) : db.set(k, new Set()).get(k));
+const hash = k => (db.get(k) instanceof Map ? db.get(k) : db.set(k, new Map()).get(k));
+function redis([cmd, ...a]) {
+  const c = cmd.toLowerCase();
+  if (c === 'sadd') { const s = set(a[0]); const had = s.has(a[1]); s.add(a[1]); return had ? 0 : 1; }
+  if (c === 'scard') return db.get(a[0]) instanceof Set ? db.get(a[0]).size : 0;
+  if (c === 'smembers') return db.get(a[0]) instanceof Set ? [...db.get(a[0])] : [];
+  if (c === 'sismember') return db.get(a[0]) instanceof Set && db.get(a[0]).has(a[1]) ? 1 : 0;
+  if (c === 'sunion') return [...new Set(a.flatMap(k => (db.get(k) instanceof Set ? [...db.get(k)] : [])))];
+  if (c === 'expire') return 1;
+  if (c === 'hsetnx') { const h = hash(a[0]); if (h.has(a[1])) return 0; h.set(a[1], a[2]); return 1; }
+  if (c === 'hget') return db.get(a[0]) instanceof Map ? db.get(a[0]).get(a[1]) ?? null : null;
+  if (c === 'hincrby') { const h = hash(a[0]); const v = Number(h.get(a[1]) || 0) + Number(a[2]); h.set(a[1], String(v)); return v; }
+  if (c === 'hgetall') return db.get(a[0]) instanceof Map ? [...db.get(a[0])].flat() : [];
+  if (c === 'hlen') return db.get(a[0]) instanceof Map ? db.get(a[0]).size : 0;
+  if (c === 'incrby' || c === 'incr') { const v = Number(db.get(a[0]) || 0) + Number(a[1] || 1); db.set(a[0], String(v)); return v; }
+  if (c === 'get') return typeof db.get(a[0]) === 'string' ? db.get(a[0]) : null;
+  if (c === 'set') { db.set(a[0], String(a[1])); return 'OK'; }
+  if (c === 'lpush') { const l = db.get(a[0]) || []; l.unshift(...a.slice(1)); db.set(a[0], l); return l.length; }
+  if (c === 'ltrim' || c === 'lrange') return c === 'ltrim' ? 'OK' : (db.get(a[0]) || []);
+  if (c === 'keys') { const re = new RegExp('^' + a[0].replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'); return [...db.keys()].filter(k => re.test(k)); }
+  if (c === 'scan') { const re = new RegExp('^' + a[2].replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'); return ['0', [...db.keys()].filter(k => re.test(k))]; }
+  if (c === 'mget') return a.map(k => (typeof db.get(k) === 'string' ? db.get(k) : null));
+  return null;
+}
+
+// ---- load the real API handlers (ESM in a CommonJS package: copy as .mjs) ----
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-e2e-'));
+for (const dir of ['api', 'lib']) {
+  fs.mkdirSync(path.join(tmp, dir));
+  for (const f of fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith('.js'))) {
+    const src = fs.readFileSync(path.join(root, dir, f), 'utf8').replace(/(from\s+'\.\.?\/[^']+)\.js'/g, "$1.mjs'");
+    fs.writeFileSync(path.join(tmp, dir, f.replace(/\.js$/, '.mjs')), src);
+  }
+}
+const load = async n => (await import(pathToFileURL(path.join(tmp, 'api', `${n}.mjs`)).href)).default;
+
+let PORT = 0;
+let emails = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts = {}) => {
+  const u = String(url);
+  if (u.startsWith('http://upstash.local')) {
+    const p = new URL(u).pathname;
+    if (p === '/pipeline') return Response.json(JSON.parse(opts.body).map(cmd => ({ result: redis(cmd) })));
+    return Response.json({ result: redis(p.slice(1).split('/').map(decodeURIComponent)) });
+  }
+  if (u.startsWith('https://api.resend.com')) { emails.push(JSON.parse(opts.body)); return Response.json({ id: 'test' }); }
+  if (/playdraft\.app|localhost/.test(u)) { // data files read by the link previews
+    const f = path.join(root, 'public', new URL(u).pathname);
+    return fs.existsSync(f) ? new Response(fs.readFileSync(f)) : new Response('', { status: 404 });
+  }
+  return realFetch(url, opts);
+};
+Object.assign(process.env, {
+  UPSTASH_REDIS_REST_URL: 'http://upstash.local', UPSTASH_REDIS_REST_TOKEN: 'test',
+  RESEND_API_KEY: 'test', ALERT_EMAIL: 'test@example.com', VERCEL_ENV: 'production',
+});
+const handlers = Object.fromEntries(await Promise.all(['challenge', 'event', 'track', 'daily-stats'].map(async n => [n, await load(n)])));
+
+// ---- the local "Vercel" ----
+const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff' };
+const calls = [];
+const server = http.createServer(async (req, res) => {
+  const u = new URL(req.url, `http://localhost:${PORT}`);
+  for (const r of vercel.redirects || []) {
+    const m = u.pathname.match(new RegExp('^' + r.source.replace(/:(\w+)(\([^)]*\))?/g, (_, k, p) => `(?<${k}>${p ? p.slice(1, -1) : '[^/]+'})`) + '$'));
+    if (m) { res.writeHead(307, { Location: r.destination.replace(/:(\w+)/g, (_, k) => m.groups[k]) }); return res.end(); }
+  }
+  const friend = u.pathname.match(/^\/f\/([^/]+)\/([^/]+)$/); // the /f/:id/:score rewrite in vercel.json
+  const api = u.pathname.match(/^\/api\/([\w-]+)$/) || (friend && ['', 'challenge']);
+  if (api && handlers[api[1]]) {
+    let body = '';
+    for await (const ch of req) body += ch;
+    const query = Object.fromEntries(u.searchParams);
+    if (friend) { query.f = friend[1]; query.score = friend[2]; }
+    const parsed = body ? JSON.parse(body) : undefined;
+    if (api[1] === 'event' || api[1] === 'track') calls.push({ api: api[1], ...parsed });
+    const shim = {
+      statusCode: 200, headers: {},
+      setHeader(k, v) { this.headers[k] = v; }, status(c) { this.statusCode = c; return this; },
+      json(o) { res.writeHead(this.statusCode, { ...this.headers, 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); return this; },
+      send(s) { res.writeHead(this.statusCode, this.headers); res.end(s); return this; },
+    };
+    await handlers[api[1]]({ method: req.method, query, body: parsed, headers: req.headers, url: req.url }, shim);
+    return;
+  }
+  let f = path.join(root, 'build', decodeURIComponent(u.pathname));
+  if (!f.startsWith(path.join(root, 'build')) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, 'build', 'index.html');
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+});
+await new Promise(r => server.listen(0, r));
+PORT = server.address().port;
+const BASE = `http://localhost:${PORT}`;
+
+// ---- play as brand-new visitors ----
+const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const browser = await chromium.launch();
+const visitor = async ({ desktop = false } = {}) => {
+  const ctx = await browser.newContext(desktop ? { viewport: { width: 1200, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], userAgent: UA.replace(/Linux; Android[^)]*/, 'Macintosh').replace('Mobile ', '') }
+    : { userAgent: UA, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  // Real phones don't set navigator.webdriver; the app skips events when it's true.
+  await ctx.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+    try { localStorage.setItem('pd_onboarding_seen', '1'); } catch {}
+    // The phone's share sheet: records the text, or is cancelled when window.__cancel is set.
+    window.__shared = [];
+    navigator.share = async d => { if (window.__cancel) throw new DOMException('cancelled', 'AbortError'); window.__shared.push(d.text); };
+  });
+  return ctx;
+};
+const settle = () => new Promise(r => setTimeout(r, 900));
+const idOf = async page => page.evaluate(() => localStorage.getItem('pd_anon_id'));
+const results = [];
+const expect = (ok, what) => { results.push({ ok, what }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`); };
+
+const shotDir = (() => { const i = process.argv.indexOf('--shots'); return i > 0 ? process.argv[i + 1] : null; })();
+if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
+const shot = async (page, name, locator) => {
+  if (!shotDir) return;
+  if (locator) await locator.screenshot({ path: path.join(shotDir, `${name}.png`) });
+  else await page.screenshot({ path: path.join(shotDir, `${name}.png`), fullPage: false });
+};
+const evs = id => calls.filter(c => c.id === id && c.type).map(c => c.type);
+
+const etNow = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+// ---- the team puzzles ----
+const read = f => JSON.parse(fs.readFileSync(path.join(root, 'public/handoff', f), 'utf8'));
+const bonus = read('bonus.json');
+const teams = Object.entries(bonus).filter(([, p]) => p.team);
+const names = id => { const m = new Map(read(bonus[id].pool ? `pools/${bonus[id].pool}.json` : 'players.json').players.map(p => [p.id, p.n])); return bonus[id].route.map(x => m.get(x)); };
+expect(teams.length >= 14 && teams.every(([id, p]) => p.from === names(id)[0] && p.to === names(id).at(-1)), `${teams.length} team puzzles, each with its first and last player's names`);
+
+const guess = async (page, name) => {
+  const input = page.getByLabel('Name the next player');
+  await input.fill(name);
+  await page.getByRole('option').filter({ hasText: name }).first().click({ timeout: 5000 });
+  await page.waitForTimeout(350);
+};
+// misses: wrong guesses first (the end player never played with the first one).
+async function play(page, id, { misses = 0 } = {}) {
+  const r = names(id);
+  for (let i = 0; i < misses; i++) await guess(page, r.at(-1));
+  if (misses < 4) for (const n of r.slice(1, -1)) await guess(page, n);
+  await settle();
+}
+const sendBtn = page => page.getByRole('button', { name: "CHALLENGE YOUR GROUP CHAT" });
+const body = page => page.locator('#root').innerText();
+const has = async (page, t) => (await body(page)).includes(t);
+const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+// A. A Reddit visitor finishes the Commanders puzzle one over perfect, on a phone.
+let link;
+{
+  const ctx = await visitor(); const page = await ctx.newPage();
+  await page.goto(`${BASE}/t/commanders`); await settle();
+  const id = await idOf(page);
+  expect(!(await has(page, 'A FRIEND SENT YOU THIS')), 'Reddit link: no friend banner');
+  await play(page, 'commanders', { misses: 1 });
+  await sendBtn(page).scrollIntoViewIfNeeded(); await shot(page, 'result');
+  await sendBtn(page).click();
+  expect(evs(id).includes('friend_tap') && !evs(id).includes('friend_send'), 'Opening the team list sends friend_tap only');
+  expect(await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).isVisible(), 'The same puzzle is offered first');
+  await page.evaluate(() => { window.__cancel = true; });
+  await page.getByRole('button', { name: 'Giants', exact: true }).click(); await page.waitForTimeout(400);
+  expect(!evs(id).includes('friend_send') && await has(page, 'Your score goes with it.'), 'Cancelled share sheet: not counted as sent');
+  await page.evaluate(() => { window.__cancel = false; });
+  await page.getByRole('button', { name: 'Giants', exact: true }).click(); await page.waitForTimeout(400);
+  const text = (await page.evaluate(() => window.__shared))[0] || '';
+  console.log('      text:', JSON.stringify(text));
+  expect(text === "I scored in 5 plays on the Commanders puzzle. Giants fans, your turn: Lawrence Taylor to Malik Nabers.\nhttps://playdraft.app/f/giants/commanders-5", 'Text names the friend\'s matchup and the real score');
+  expect(evs(id).includes('friend_send') && !evs(id).includes('bonus_share') && await has(page, 'Giants puzzle sent.'), 'Sent: friend_send counted, apart from normal shares');
+  expect(await noOverflow(page), 'Phone: nothing runs off the side');
+  await sendBtn(page).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, 250)); await shot(page, 'team-list');
+  link = text.split('playdraft.app').pop();
+  // The sender checks their own link: not a friend.
+  await page.goto(BASE + link); await settle();
+  expect(!evs(id).includes('friend_open'), 'Sender opening their own link is not counted as a friend');
+  await ctx.close();
+}
+
+// B. The link preview.
+{
+  const html = await (await realFetch(BASE + link)).text();
+  const og = k => (html.match(new RegExp(`property="og:${k}" content="([^"]*)"`)) || [])[1];
+  console.log('      preview:', og('title'), '|', og('description'));
+expect(og('title') === 'Giants fans: Lawrence Taylor to Malik Nabers' && og('description').startsWith('Score to beat: 5 plays on the Commanders puzzle.'), 'Link preview shows the matchup and the score');
+  const img = og('image');
+  expect(img.endsWith('/handoff/og/giants.jpg') && teams.every(([t2, p]) => p.card && fs.existsSync(path.join(root, `public/handoff/og/${t2}.jpg`))), 'Preview uses the matchup picture, and every team has one');
+  const same = await (await realFetch(`${BASE}/f/commanders/commanders-5`)).text();
+  expect(same.includes('<title>Joe Theismann to Jayden Daniels. Beat 5 plays.</title>'), 'Same puzzle: the title carries the score to beat');
+  const bad = await (await realFetch(`${BASE}/f/${encodeURIComponent('"><script>')}/${encodeURIComponent('x"<b>-9')}`)).text();
+  expect(!/<b>|"><script>/.test(bad), 'Junk in the link is not echoed into the page');
+}
+
+// C. The friend opens it, beats the score, and sends one back.
+{
+  const ctx = await visitor(); const page = await ctx.newPage();
+  await page.goto(BASE + link); await page.waitForURL(/#\/handoff\?g=giants&f=commanders-5/); await settle();
+  const id = await idOf(page);
+  expect(await page.evaluate(() => localStorage.getItem('pd_src')) === 'share/friend-giants', 'Friend is credited to a share, not to Reddit');
+  expect(await has(page, 'They scored in 5 plays, 1 over perfect on the Commanders puzzle.'), 'Friend sees the score to beat');
+  expect(await has(page, 'Score in 3 plays to beat them. 4 ties.'), 'Friend sees what it takes here');
+  expect(evs(id).filter(x => x === 'friend_open').length === 1 && evs(id).includes('share_open'), 'friend_open and share_open sent once');
+  await shot(page, 'friend-arrives');
+  await page.reload(); await settle();
+  expect(await has(page, 'A FRIEND SENT YOU THIS'), 'Score to beat survives a reload');
+  await play(page, 'giants');
+  expect(evs(id).includes('friend_finish') && evs(id).includes('bonus_win'), 'friend_finish sent');
+  expect(await has(page, 'You: perfect. Them: 1 over perfect.') && await has(page, 'Different puzzles, so it goes by plays over perfect.'), 'Result compares by plays over perfect and says why');
+  await page.getByText('Different puzzles').scrollIntoViewIfNeeded(); await shot(page, 'friend-wins');
+  await sendBtn(page).click(); await page.getByRole('button', { name: 'Commanders', exact: true }).click(); await page.waitForTimeout(400);
+  expect((await page.evaluate(() => window.__shared))[0].endsWith('/f/commanders/giants-3'), 'Friend can send one back');
+  await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).click(); await page.waitForTimeout(400);
+  expect((await page.evaluate(() => window.__shared))[1].startsWith('Lawrence Taylor to Malik Nabers in 3 plays. Who can match that?'), 'Perfect score, same puzzle: asks who can match it, not beat it');
+  await page.getByRole('link', { name: /Now play today's Handoff/ }).click(); await settle();
+  expect(!(await has(page, 'A FRIEND SENT YOU THIS')) && !(await sendBtn(page).isVisible()), "Today's daily Handoff: no friend banner, no send button");
+  await ctx.close();
+}
+
+// C2. A group chat: three more people open the same link.
+{
+  const n0 = (db.get(`evt:friend_open:${etNow}`) || new Set()).size;
+  await Promise.all([1, 2, 3].map(async () => { const ctx = await visitor(); const page = await ctx.newPage(); await page.goto(`${BASE}/f/commanders/commanders-5`); await settle(); await ctx.close(); }));
+  expect((db.get(`evt:friend_open:${etNow}`) || new Set()).size === n0 + 3, 'Group chat: each person who opens the link is counted');
+}
+
+// D. Desktop: copies instead. A lost board, sent as the same puzzle.
+{
+  const ctx = await visitor({ desktop: true }); const page = await ctx.newPage();
+  await page.goto(`${BASE}/t/eagles`); await settle();
+  const id = await idOf(page);
+  await play(page, 'eagles', { misses: 4 });
+  await sendBtn(page).click(); await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).click(); await page.waitForTimeout(400);
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text === "I couldn't get from Randall Cunningham to Jalen Hurts. Who can?\nhttps://playdraft.app/f/eagles/eagles-x", `Desktop, lost, same puzzle: ${JSON.stringify(text)}`);
+  expect(evs(id).includes('friend_send') && await has(page, 'Copied. Paste it in a text or group chat.'), 'Desktop: says it was copied');
+  await sendBtn(page).scrollIntoViewIfNeeded(); await shot(page, 'desktop');
+  await ctx.close();
+}
+
+// E. Other shapes: a tie, a lost sender, an older four-down board, junk scores.
+await Promise.all([
+  ['/f/chiefs/giants-3', 'to tie. That\'s perfect here.'],
+  ['/f/chiefs/giants-x', 'Any touchdown beats them.'],
+  ['/f/bears/commanders-5', 'Score on 1st down to beat them. 2nd ties.'],
+  ['/f/chiefs/bears-2r', 'They scored on 2nd down as a Rookie, 1 over perfect on the Bears puzzle.'],
+  ['/f/chiefs/giants-1', null, 'A FRIEND SENT YOU THIS'],
+  ['/f/chiefs/nobody-5', null, 'A FRIEND SENT YOU THIS'],
+].map(async ([url, want, not]) => {
+  const ctx = await visitor(); const page = await ctx.newPage();
+  await page.goto(BASE + url); await settle();
+  const t = (await body(page)).replace(/\s+/g, ' ');
+  expect(/HANDOFF/i.test(t) && (want ? t.includes(want) : !t.includes(not)), `${url}: ${want || 'plain puzzle, no banner'}`);
+  await ctx.close();
+}));
+
+// F. Stats: the email and the /stats table.
+{
+  const et = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(d);
+  const t = et(new Date()), y = et(new Date(Date.now() - 864e5));
+  const n = k => (db.get(`evt:${k}:${t}`) || new Set()).size;
+  console.log('      counts:', ['bonus_win', 'bonus_loss', 'friend_tap', 'friend_send', 'friend_open', 'friend_finish'].map(k => `${k} ${n(k)}`).join(', '));
+  expect(n('friend_send') === 3 && n('friend_finish') === 1, 'Counts: 3 senders, 1 friend finished');
+  for (const k of [...db.keys()]) if (k.includes(t)) db.set(k.replace(t, y), db.get(k)); // the email covers finished days
+  await handlers['daily-stats']({ method: 'GET', query: {}, headers: {} }, { setHeader() {}, status() { return this; }, json() { return this; }, send() { return this; } });
+  const html = emails.length ? emails.at(-1).html : '';
+  expect(/Friend's team puzzles sent/.test(html) && /Friends who opened one/.test(html), 'Stats email has both friend rows');
+  const { createHash } = await import('node:crypto');
+  const key = createHash('sha256').update('playdraft-stats:test').digest('hex').slice(0, 24);
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 1200 } }); const page = await ctx.newPage();
+  await page.goto(`${BASE}/stats.html#key=${key}`); await page.waitForTimeout(2500);
+  const row = await page.locator('#loopTable tbody tr').first().innerText();
+  expect(new RegExp(`${n('friend_send')} / ${n('friend_open')} / ${n('friend_finish')}`).test(row), `/stats row: ${row.replace(/\s+/g, ' ')}`);
+  await ctx.close();
+}
+await browser.close();
+server.close();
+fs.rmSync(tmp, { recursive: true, force: true });
+const failed = results.filter(r => !r.ok).length;
+console.log(failed ? `\n${failed} check(s) FAILED` : `\nALL ${results.length} CHECKS PASS`);
+process.exit(failed ? 1 : 0);

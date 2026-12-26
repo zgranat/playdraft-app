@@ -3238,8 +3238,8 @@ export default function App() {
     try{
       // playdraft.app/live is an old shared path (Start/Sit LIVE, retired); it opens Start/Sit, then the URL drops back to "/".
       const onLivePath=window.location.pathname.replace(/\/+$/,"")==="/live";
-      // Keep a game-day bonus pair (#/handoff?g=<game>) for the Handoff screen.
-      const keep=screen==="handoff"&&/^#\/handoff\?g=[A-Za-z0-9_]+$/.test(window.location.hash);
+      // Keep a bonus pair (#/handoff?g=<game or team>) and a friend's score (&f=) for the Handoff screen.
+      const keep=screen==="handoff"&&/^#\/handoff\?g=[A-Za-z0-9_]+(&f=[a-z]+-(\d{1,2}r?|x))?$/.test(window.location.hash);
       if((window.location.hash!==h&&!keep)||onLivePath) window.history.replaceState(null,"",(onLivePath?"/"+window.location.search:"")+h);
     }catch{}
   },[screen]);
