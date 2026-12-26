@@ -79,7 +79,8 @@ export default async function handler(req, res) {
       'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd',
       'discord_add', 'discord_line',
       'rem_shown_fd', 'rem_shown_ss', 'rem_shown_ho', 'rem_cal_fd', 'rem_cal_ss', 'rem_cal_ho',
-      'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_x', 'fd_subscribe', 'handoff_subscribe'];
+      'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_x', 'fd_subscribe', 'handoff_subscribe',
+      'friend_tap', 'friend_send', 'friend_open', 'friend_finish'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -287,6 +288,8 @@ export default async function handler(req, res) {
         ${tr2('Challenge links opened', gw.ss.challenges, 'vault posts and friend links')}
         ${tr2('"Share your day" cards sent', wk.ev.day_share, 'all of a day\'s games in one message')}
         ${tr2('Handoff results copied for Reddit', wk.ev.handoff_reddit, 'not counted as shares')}
+        ${tr2("Friend's team puzzles sent", wk.ev.friend_send, `${show(pct(wk.ev.friend_send, gw.ho.bonus), '%')} of ${gw.ho.bonus} bonus and team Handoff finishes · ${wk.ev.friend_tap} opened the team list`)}
+        ${tr2('Friends who opened one', wk.ev.friend_open, `${wk.ev.friend_finish} finished it`)}
         ${tr2('Visits from shared links', wk.ev.share_open, 'player-days, new and returning')}
         ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}
       <div style="height:8px"></div>

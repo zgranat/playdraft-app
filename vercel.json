@@ -91,6 +91,10 @@
       "destination": "/api/challenge?n=:n"
     },
     {
+      "source": "/f/:id/:score",
+      "destination": "/api/challenge?f=:id&score=:score"
+    },
+    {
       "source": "/live",
       "destination": "/index.html"
     }
