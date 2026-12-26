@@ -1,40 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_16_BUF_DEN",
-   "kickoff": "2026-12-25T16:30:00-05:00",
-   "slot": "Christmas",
-   "away": "BUF",
-   "home": "DEN",
-   "label": "BUF @ DEN",
-   "qbA": {
-    "id": "00-0034857",
-    "n": "Josh Allen"
-   },
-   "qbB": {
-    "id": "00-0039732",
-    "n": "Bo Nix"
-   },
-   "par": 2
-  },
-  {
-   "id": "2026_16_LA_SEA",
-   "kickoff": "2026-12-25T20:15:00-05:00",
-   "slot": "Christmas",
-   "away": "LA",
-   "home": "SEA",
-   "label": "LA @ SEA",
-   "qbA": {
-    "id": "00-0026498",
-    "n": "Matthew Stafford"
-   },
-   "qbB": {
-    "id": "00-0034869",
-    "n": "Sam Darnold"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_16_CIN_IND",
    "kickoff": "2026-12-26T16:30:00-05:00",
    "slot": "Saturday",
@@ -184,6 +150,23 @@
    "qbB": {
     "id": "00-0030565",
     "n": "Geno Smith"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_17_DEN_NE",
+   "kickoff": "2027-01-03T20:20:00-05:00",
+   "slot": "SNF",
+   "away": "DEN",
+   "home": "NE",
+   "label": "DEN @ NE",
+   "qbA": {
+    "id": "00-0039732",
+    "n": "Bo Nix"
+   },
+   "qbB": {
+    "id": "00-0038476",
+    "n": "Tommy DeVito"
    },
    "par": 2
   }

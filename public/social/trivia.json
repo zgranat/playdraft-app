@@ -1,17 +1,4 @@
 {
- "2026-12-18": {
-  "kind": "both",
-  "text": "Name a player who was teammates with both David Montgomery and Jameis Winston. \ud83c\udfc8\n\nDrop yours below. No googling.",
-  "answers": [
-   "Andy Dalton",
-   "Jimmy Graham",
-   "Darnell Mooney"
-  ],
-  "used": [
-   "David Montgomery",
-   "Jameis Winston"
-  ]
- },
  "2026-12-19": {
   "kind": "teams",
   "text": "Name a player who played for both the Broncos and the Jaguars. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
@@ -375,6 +362,20 @@
   "used": [
    "Calais Campbell",
    "Chris Godwin Jr."
+  ]
+ },
+ "2027-01-15": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Cardinals and the Dolphins. \ud83c\udfc8\n\nDrop yours below. No googling.",
+  "answers": [
+   "Calais Campbell",
+   "Jacoby Brissett",
+   "Robbie Chosen",
+   "Ted Ginn",
+   "Kenyan Drake"
+  ],
+  "used": [
+   "ARI-MIA"
   ]
  }
 }
