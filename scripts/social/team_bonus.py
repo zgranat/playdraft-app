@@ -35,6 +35,8 @@ PAIRS = {
 
 # id: route = the answer shown at the end (must be a shortest chain).
 # id: letters only, since /t/<digit> opens a vault puzzle (so "niners", not "49ers").
+# codes = for a franchise that moved: (code in the roster files, code shown in
+# the game, first season, last season). STL was the Cardinals before the Rams.
 # known = fan favorites, best known first. They lead the search results, and
 # tips and Rookie picks prefer them.
 DRIVES = {
@@ -172,6 +174,128 @@ DRIVES = {
             "Herschel Walker", "Heath Sherman", "Fred Barnett", "Calvin Williams",
         ],
     },
+    "chiefs": {
+        "team": "Chiefs", "abbr": "KC", "since": 1987,
+        "route": ["Christian Okoye", "Derrick Thomas", "Tony Gonzalez", "Derrick Johnson", "Patrick Mahomes"],
+        "known": [
+            "Patrick Mahomes", "Travis Kelce", "Derrick Thomas", "Tony Gonzalez", "Jamaal Charles",
+            "Priest Holmes", "Christian Okoye", "Joe Montana", "Marcus Allen", "Tyreek Hill", "Alex Smith",
+            "Chris Jones", "Will Shields", "Neil Smith", "Eric Berry", "Tamba Hali", "Derrick Johnson",
+            "Dante Hall", "Justin Houston", "Larry Johnson", "Trent Green", "Dwayne Bowe", "Tyrann Mathieu",
+            "Jared Allen", "Steve Bono", "Rich Gannon", "Elvis Grbac", "Matt Cassel", "Nick Lowery",
+            "Dustin Colquitt", "Harrison Butker", "Willie Roaf", "Brian Waters", "Tim Grunhard", "Kimble Anders",
+            "Dale Carter", "Kevin Ross", "Albert Lewis", "Deron Cherry", "Barry Word", "Steve DeBerg",
+            "Dave Krieg", "Willie Davis", "Andre Rison", "Tony Richardson", "Eddie Kennison", "Donnie Edwards",
+            "Damon Huard", "Kareem Hunt", "Sammy Watkins", "Clyde Edwards-Helaire", "Isiah Pacheco",
+            "Rashee Rice", "Xavier Worthy", "Creed Humphrey", "Trey Smith", "Joe Thuney", "Orlando Brown",
+            "Eric Fisher", "Mitchell Schwartz", "Frank Clark", "Trent McDuffie", "Nick Bolton", "George Karlaftis",
+            "L'Jarius Sneed", "Dontari Poe", "Marcus Peters", "Jeremy Maclin", "Brandon Flowers", "Glenn Dorsey",
+            "Branden Albert", "Tyson Jackson", "Tyler Thigpen", "Brodie Croyle", "Mecole Hardman", "Chad Henne",
+            "Juan Thornhill", "Willie Gay", "JuJu Smith-Schuster", "Skyy Moore", "Ryan Succop", "Thomas Jones",
+            "John Alt", "Todd McNair", "Stephone Paige", "J.J. Birden", "Greg Hill", "Donnell Bennett",
+            "Derrick Alexander", "Jerome Woods", "Greg Wesley", "Eric Hicks",
+        ],
+    },
+    "raiders": {
+        "team": "Raiders", "abbr": "LV", "since": 1987,
+        "codes": [("RAI", "RAI", 1982, 1994), ("OAK", "OAK", 1995, 2019), ("LV", "LV", 2020, 9999)],
+        "route": ["Bo Jackson", "Tim Brown", "Charles Woodson", "Derek Carr", "Maxx Crosby"],
+        "known": [
+            "Bo Jackson", "Charles Woodson", "Tim Brown", "Marcus Allen", "Howie Long", "Derek Carr",
+            "Maxx Crosby", "Khalil Mack", "Marshawn Lynch", "Jerry Rice", "Rich Gannon", "Randy Moss",
+            "Darren McFadden", "Sebastian Janikowski", "Josh Jacobs", "Davante Adams", "Brock Bowers",
+            "Ashton Jeanty", "Fernando Mendoza", "Amari Cooper", "Darren Waller", "Hunter Renfrow",
+            "Shane Lechler", "Nnamdi Asomugha", "Ronnie Lott", "Eric Dickerson", "Jeff George", "Jeff Hostetler",
+            "Jay Schroeder", "Napoleon Kaufman", "Tyrone Wheatley", "Zack Crockett", "Charlie Garner",
+            "Jerry Porter", "James Jett", "Raghib Ismail", "Steve Wisniewski", "Barret Robbins", "Lincoln Kennedy",
+            "Kirk Morrison", "Rod Woodson", "Bill Romanowski", "Warren Sapp", "Richard Seymour",
+            "JaMarcus Russell", "Carson Palmer", "Jason Campbell", "Kerry Collins", "Michael Bush",
+            "Darrius Heyward-Bey", "Denarius Moore", "Jacoby Ford", "Zach Miller", "Justin Fargas",
+            "LaMont Jordan", "Latavius Murray", "Michael Crabtree", "Jared Cook", "Jalen Richard", "Rodney Hudson",
+            "Gabe Jackson", "Kolton Miller", "Donald Penn", "Bruce Irvin", "Karl Joseph", "Gareon Conley",
+            "Henry Ruggs", "Nelson Agholor", "Jakobi Meyers", "Tre Tucker", "Jimmy Garoppolo", "Gardner Minshew",
+            "Aidan O'Connell", "Geno Smith", "Daniel Carlson", "AJ Cole", "Greg Townsend",
+            "Terry McDaniel", "Chester McGlockton", "Greg Biekert", "Harvey Williams", "Willie Gault",
+            "Mervyn Fernandez", "Vann McElroy", "Matt Millen", "Steve Beuerlein", "Vince Evans",
+            "Todd Christensen", "Eric Allen", "Darrell Russell", "Phillip Buchanon", "Derrick Burgess",
+            "Tyler Brayton", "Robert Gallery", "Stanford Routt", "Lamarr Houston", "Rolando McClain",
+            "Terrelle Pryor", "Marcel Reece",
+        ],
+    },
+    "rams": {
+        "team": "Rams", "abbr": "LA", "since": 1983,
+        "codes": [("RAM", "LA", 1982, 1994), ("STL", "STL", 1995, 2001), ("SL", "STL", 2002, 2015), ("LA", "LA", 2016, 9999)],
+        "route": ["Eric Dickerson", "Jackie Slater", "Isaac Bruce", "Steven Jackson", "Johnny Hekker", "Matthew Stafford"],
+        "known": [
+            "Kurt Warner", "Eric Dickerson", "Marshall Faulk", "Isaac Bruce", "Torry Holt", "Aaron Donald",
+            "Matthew Stafford", "Cooper Kupp", "Puka Nacua", "Jared Goff", "Todd Gurley", "Steven Jackson",
+            "Orlando Pace", "Jackie Slater", "Henry Ellard", "Jerome Bettis", "Jim Everett", "Marc Bulger",
+            "Sam Bradford", "Kyren Williams", "Davante Adams", "Odell Beckham Jr.", "Von Miller", "Jalen Ramsey",
+            "Johnny Hekker", "Flipper Anderson", "Kevin Greene", "Ricky Proehl", "Az-Zahir Hakim", "Trent Green",
+            "Tony Banks", "Leonard Little", "London Fletcher", "Grant Wistrom", "D'Marco Farr", "Aeneas Williams",
+            "Adam Timmerman", "Jeff Wilkins", "Robert Quinn", "Chris Long", "James Laurinaitis", "Danny Amendola",
+            "Tavon Austin", "Kenny Britt", "Greg Zuerlein", "Rodger Saffold", "Andrew Whitworth", "Rob Havenstein",
+            "Tyler Higbee", "Brandin Cooks", "Robert Woods", "Cam Akers", "Sony Michel", "Darrell Henderson",
+            "Michael Brockers", "Alec Ogletree", "Mark Barron", "Janoris Jenkins", "Trumaine Johnson",
+            "Jared Cook", "Will Witherspoon", "Brian Quick", "Case Keenum", "Nick Foles", "Sean Mannion",
+            "Baker Mayfield", "Ernest Jones", "Kobie Turner", "Byron Young", "Jared Verse", "Braden Fiske",
+            "Greg Bell", "Cleveland Gary", "Charles White", "Vince Ferragamo", "Nolan Cromwell", "LeRoy Irvin",
+            "Jerry Gray", "Mike Lansford", "Doug Smith", "Dieter Brock", "Sean Gilbert", "Todd Lyght",
+            "Kevin Carter", "Lawrence Phillips", "Chris Miller", "Keith Lyle", "Dexter McCleon",
+            "Ryan Fitzpatrick", "Marcus Peters", "Ndamukong Suh", "Dante Fowler", "Clay Matthews", "Bobby Wagner",
+            "Eric Weddle", "John Johnson", "Demarcus Robinson", "Tutu Atwell", "Darious Williams",
+        ],
+    },
+    "giants": {
+        "team": "Giants", "abbr": "NYG", "since": 1981,
+        "route": ["Lawrence Taylor", "Michael Strahan", "Eli Manning", "Dexter Lawrence", "Malik Nabers"],
+        "known": [
+            "Eli Manning", "Lawrence Taylor", "Michael Strahan", "Odell Beckham Jr.", "Phil Simms",
+            "Saquon Barkley", "Tiki Barber", "Victor Cruz", "Malik Nabers", "Jaxson Dart", "Jeremy Shockey",
+            "Plaxico Burress", "Amani Toomer", "Harry Carson", "Carl Banks", "Mark Bavaro", "Justin Tuck",
+            "Osi Umenyiora", "Jason Pierre-Paul", "Ahmad Bradshaw", "Brandon Jacobs", "David Tyree",
+            "Hakeem Nicks", "Mario Manningham", "Steve Smith", "Daniel Jones", "Dexter Lawrence",
+            "Sterling Shepard", "Evan Engram", "Leonard Williams", "Kayvon Thibodeaux", "Brian Burns",
+            "Landon Collins", "Antonio Pierce", "Jessie Armstead", "Jason Sehorn", "Kerry Collins", "Ron Dayne",
+            "Rodney Hampton", "Dave Meggett", "Ottis Anderson", "Joe Morris", "Jeff Hostetler", "Kurt Warner",
+            "Dave Brown", "Danny Kanell", "Kent Graham", "Ike Hilliard", "Chris Calloway", "Leonard Marshall",
+            "Pepper Johnson", "Jim Burt", "Bart Oates", "Sean Landeta", "Matt Bahr", "Raul Allegre",
+            "George Martin", "Jumbo Elliott", "Mark Collins", "Everson Walls", "Stephen Baker", "Mark Ingram",
+            "Keith Hamilton", "Micheal Barrow", "Shaun O'Hara", "Chris Snee", "David Diehl", "Kareem McKenzie",
+            "Rich Seubert", "Lawrence Tynes", "Jeff Feagles", "Corey Webster", "Aaron Ross", "Antrel Rolle",
+            "Kenny Phillips", "Mathias Kiwanuka", "Barry Cofield", "Fred Robbins", "Zak DeOssie", "Kevin Boss",
+            "Rueben Randle", "Prince Amukamara", "Janoris Jenkins", "Damon Harrison", "Olivier Vernon",
+            "Darius Slayton", "Kadarius Toney", "Golden Tate", "Andrew Thomas", "Xavier McKinney", "Azeez Ojulari",
+            "Julian Love", "Tommy DeVito", "Tyrod Taylor", "Wan'Dale Robinson", "Cam Skattebo", "Abdul Carter",
+            "Tyrone Tracy Jr.", "Will Allen",
+        ],
+    },
+    "patriots": {
+        "team": "Patriots", "abbr": "NE", "since": 1975,
+        "route": ["Steve Grogan", "Doug Flutie", "Tom Brady", "David Andrews", "Drake Maye"],
+        "known": [
+            "Tom Brady", "Rob Gronkowski", "Drew Bledsoe", "Julian Edelman", "Randy Moss", "Tedy Bruschi",
+            "Ty Law", "Wes Welker", "Vince Wilfork", "Drake Maye", "Steve Grogan", "John Hannah", "Andre Tippett",
+            "Doug Flutie", "Troy Brown", "Deion Branch", "Willie McGinest", "Richard Seymour", "Adam Vinatieri",
+            "Corey Dillon", "Curtis Martin", "Terry Glenn", "Ben Coates", "Matt Light", "Logan Mankins",
+            "Devin McCourty", "Dont'a Hightower", "Rodney Harrison", "Lawyer Milloy", "Mike Vrabel",
+            "Asante Samuel", "Darrelle Revis", "Malcolm Butler", "Stephon Gilmore", "James White",
+            "LeGarrette Blount", "Danny Amendola", "Chandler Jones", "Aaron Hernandez", "Jerod Mayo",
+            "Stephen Gostkowski", "David Andrews", "Matthew Slater", "Patrick Chung", "Kyle Van Noy",
+            "Trey Flowers", "Sony Michel", "Mac Jones", "Cam Newton", "Jimmy Garoppolo", "Jacoby Brissett",
+            "Matt Cassel", "Tony Eason", "Stanley Morgan", "Irving Fryar", "Craig James", "Mosi Tatupu",
+            "Raymond Clayborn", "Mike Haynes", "Steve Nelson", "Sam Cunningham", "Russ Francis", "Bruce Armstrong",
+            "Fred Marion", "Leonard Russell", "Hugh Millen", "Scott Zolak", "Chris Slade", "Dave Meggett",
+            "Kevin Faulk", "David Givens", "David Patten", "Antowain Smith", "Benjamin Watson", "Laurence Maroney",
+            "Danny Woodhead", "Stevan Ridley", "Shane Vereen", "Aqib Talib", "Brandon Browner", "Joe Thuney",
+            "Marcus Cannon", "Nate Solder", "Sebastian Vollmer", "Dan Koppen", "Joe Andruzzi", "Ted Johnson",
+            "Roman Phifer", "Matthew Judon", "Jakobi Meyers", "Kendrick Bourne", "Hunter Henry",
+            "Rhamondre Stevenson", "Demario Douglas", "Christian Gonzalez", "Kyle Dugger", "Jabrill Peppers",
+            "Ja'Whaun Bentley", "Deatrich Wise", "Jonathan Jones", "Joshua Uche", "Damien Harris", "N'Keal Harry",
+            "Mike Onwenu", "Christian Barmore", "Joe Cardona", "Stefon Diggs", "TreVeyon Henderson",
+            "Will Campbell", "Milton Williams", "Harold Landry",
+        ],
+    },
 }
 
 # players.csv spelling -> the name fans type
@@ -196,7 +320,9 @@ def build_pool(cfg):
         else:
             d = get(f"rw{y}.csv", f"{REL}weekly_rosters/roster_weekly_{y}.csv", y == last)
             d = on_team(d, y)
-        rows.append(d[d.team == cfg["abbr"]][["season", "full_name", "position", "gsis_id", "headshot_url"]])
+        codes = {code: shown for code, shown, a, b in cfg.get("codes", [(cfg["abbr"], cfg["abbr"], 0, 9999)]) if a <= y <= b}
+        d = d[d.team.isin(codes)]
+        rows.append(d.assign(shown=d.team.map(codes))[["season", "full_name", "position", "gsis_id", "headshot_url", "shown"]])
     r = pd.concat(rows)
     # Some 1980s rows have no player id. Use the id from the same name's other
     # seasons, or make one from the name.
@@ -222,11 +348,12 @@ def build_pool(cfg):
         shots = ([txt(row.headshot)] if row is not None else []) + [txt(h) for h in g.headshot_url[::-1]]
         shot = next((h.split("/image/", 1)[1] for h in shots if "/image/" in h), "")
         col = [c.strip() for c in txt(row.college_name).split(";") if c.strip()] if row is not None else []
-        years = sorted(set(int(y) for y in g.season))
+        stints = sorted({(int(y), t) for y, t in zip(g.season, g.shown)})
+        years = [y for y, _ in stints]
         k = fame.get(name_key(name))
         players.append({"id": pid, "n": name, "p": (txt(row.position) if row is not None else "") or txt(g.position.iloc[-1]),
                         "c": [schools.setdefault(c, len(schools)) for c in col],
-                        "s": [f"{cfg['abbr']}{y % 100:02d}" for y in years], "h": shot, "f": int(k is not None),
+                        "s": [f"{t}{y % 100:02d}" for y, t in stints], "h": shot, "f": int(k is not None),
                         # after the known names, longer-serving players rank higher
                         "r": k if k is not None else len(fame) + 20 * max(0, 15 - len(years))})
     missing = set(fame) - {name_key(p["n"]) for p in players}
