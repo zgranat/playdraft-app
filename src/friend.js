@@ -34,18 +34,20 @@ export function parseFriend(code, teams) {
 
 export const friendCode = ({ id, won, plays, rookie }) => `${id}-${won ? `${plays}${rookie ? "r" : ""}` : "x"}`;
 
-// Above the board: what the friend did, and what it takes to beat it here.
+// Above the board: what the friend did, and what wins here. Two short
+// sentences, so it reads at a glance.
 export function friendIntro(f, me) {
   const same = f.id === me.id;
-  const did = f.lost ? "They turned it over on downs"
-    : `They scored ${inOn(f.plays, f.drive)}${f.rookie ? " as a Rookie" : ""}, ${over(f.over)}`;
   const where = same ? "" : ` on the ${f.team} puzzle`;
-  if (f.lost) return { did: `${did}${where}.`, goal: "Any touchdown beats them." };
+  const r = f.rookie ? " as a Rookie" : "";
+  if (f.lost) return { did: `They didn't score${where}.`, goal: "Any touchdown wins." };
+  const did = same ? `They scored ${inOn(f.plays, f.drive)}${r}${f.over ? "" : ", a perfect score"}.`
+    : f.over ? `They finished ${f.over} over perfect${where}${r}.` : `They were perfect${where}${r}.`;
   const tie = me.best + f.over;
-  const goal = !me.drive && tie > 4 ? "Any touchdown beats them."
-    : f.over === 0 ? `Score ${inOn(tie, me.drive)} to tie. That's perfect here.`
-    : `Score ${inOn(tie - 1, me.drive)} to beat them. ${me.drive ? tie : ORD[tie - 1]} ties.`;
-  return { did: `${did}${where}.`, goal };
+  const goal = !me.drive && tie > 4 ? "Any touchdown wins."
+    : f.over === 0 ? `Score ${inOn(tie, me.drive)} to tie.`
+    : me.drive ? `Win in ${tie - 1} plays, tie in ${tie}.` : `Win on ${ORD[tie - 2]} down, tie on ${ORD[tie - 1]}.`;
+  return { did, goal };
 }
 
 // On the result: who won. mine = { won, plays, rookie }.

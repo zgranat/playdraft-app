@@ -223,8 +223,8 @@ expect(og('title') === 'Giants fans: Lawrence Taylor to Malik Nabers' && og('des
   await page.goto(BASE + link); await page.waitForURL(/#\/handoff\?g=giants&f=commanders-5/); await settle();
   const id = await idOf(page);
   expect(await page.evaluate(() => localStorage.getItem('pd_src')) === 'share/friend-giants', 'Friend is credited to a share, not to Reddit');
-  expect(await has(page, 'They scored in 5 plays, 1 over perfect on the Commanders puzzle.'), 'Friend sees the score to beat');
-  expect(await has(page, 'Score in 3 plays to beat them. 4 ties.'), 'Friend sees what it takes here');
+  expect(await has(page, 'They finished 1 over perfect on the Commanders puzzle.'), 'Friend sees the score to beat');
+  expect(await has(page, 'Win in 3 plays, tie in 4.'), 'Friend sees what it takes here');
   expect(evs(id).filter(x => x === 'friend_open').length === 1 && evs(id).includes('share_open'), 'friend_open and share_open sent once');
   await shot(page, 'friend-arrives');
   await page.reload(); await settle();
@@ -265,10 +265,12 @@ expect(og('title') === 'Giants fans: Lawrence Taylor to Malik Nabers' && og('des
 
 // E. Other shapes: a tie, a lost sender, an older four-down board, junk scores.
 await Promise.all([
-  ['/f/chiefs/giants-3', 'to tie. That\'s perfect here.'],
-  ['/f/chiefs/giants-x', 'Any touchdown beats them.'],
-  ['/f/bears/commanders-5', 'Score on 1st down to beat them. 2nd ties.'],
-  ['/f/chiefs/bears-2r', 'They scored on 2nd down as a Rookie, 1 over perfect on the Bears puzzle.'],
+  ['/f/chiefs/giants-3', 'They were perfect on the Giants puzzle. Score in 3 plays to tie.'],
+  ['/f/chiefs/giants-x', 'They didn\'t score on the Giants puzzle. Any touchdown wins.'],
+  ['/f/bears/commanders-5', 'Win on 1st down, tie on 2nd.'],
+  ['/f/chiefs/bears-2r', 'They finished 1 over perfect on the Bears puzzle as a Rookie. Win in 3 plays, tie in 4.'],
+  ['/f/commanders/commanders-5', 'They scored in 5 plays. Win in 4 plays, tie in 5.'],
+  ['/f/commanders/commanders-4', 'They scored in 4 plays, a perfect score. Score in 4 plays to tie.'],
   ['/f/chiefs/giants-1', null, 'A FRIEND SENT YOU THIS'],
   ['/f/chiefs/nobody-5', null, 'A FRIEND SENT YOU THIS'],
 ].map(async ([url, want, not]) => {
