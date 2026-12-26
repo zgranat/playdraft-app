@@ -79,6 +79,14 @@
       "destination": "/v.html"
     },
     {
+      "source": "/t/:id([a-z][a-z-]*)",
+      "destination": "/team/:id.html"
+    },
+    {
+      "source": "/f/:id/:score",
+      "destination": "/team/:id.html"
+    },
+    {
       "source": "/t/:n",
       "destination": "/v.html"
     },
@@ -89,10 +97,6 @@
     {
       "source": "/c/:n",
       "destination": "/api/challenge?n=:n"
-    },
-    {
-      "source": "/f/:id/:score",
-      "destination": "/api/challenge?f=:id&score=:score"
     },
     {
       "source": "/live",
@@ -111,11 +115,6 @@
     }
   },
   "redirects": [
-    {
-      "source": "/t/:id([a-z][a-z-]*)",
-      "destination": "/?utm_source=reddit&utm_content=team-:id#/handoff?g=:id",
-      "permanent": false
-    },
     {
       "source": "/g/:id",
       "destination": "/?utm_source=gameday&utm_content=:id#/handoff?g=:id",

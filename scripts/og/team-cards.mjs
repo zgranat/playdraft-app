@@ -1,11 +1,10 @@
-// Link-preview cards for friend links (/f/<team>/<score>): one 1200x630 JPG per
+// Link-preview cards for team Handoffs (/t/<team> and /f/<team>/<score>): one 1200x630 JPG per
 // team puzzle, in public/handoff/og/<id>.jpg. In a group chat the picture is
 // most of what people see, so it carries the matchup.
 //
 // Run it after scripts/social/team_bonus.py adds or changes a team:
 //   node scripts/og/team-cards.mjs
-// It also sets "card" on each team in teams.json and bonus.json, which tells
-// api/challenge.js the picture exists. Without it the preview uses og.png.
+// scripts/team-pages.mjs uses it; a team without one falls back to og.png.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { chromium } = createRequire(import.meta.url)('playwright');
 const font = (f) => `data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, f)).toString('base64')}`;
 const FC = 'node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-';
-const files = ['teams.json', 'bonus.json'].map(f => path.join(ROOT, 'public/handoff', f));
-const teams = JSON.parse(fs.readFileSync(files[0], 'utf8'));
+const teams = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/handoff/teams.json'), 'utf8'));
 const out = path.join(ROOT, 'public/handoff/og');
 fs.mkdirSync(out, { recursive: true });
 
@@ -50,9 +48,4 @@ for (const [id, t] of Object.entries(teams)) {
   await page.screenshot({ path: path.join(out, `${id}.jpg`), type: 'jpeg', quality: 85 });
 }
 await browser.close();
-for (const f of files) {
-  const d = JSON.parse(fs.readFileSync(f, 'utf8'));
-  for (const id of Object.keys(teams)) if (d[id]) d[id].card = true;
-  fs.writeFileSync(f, JSON.stringify(d, null, 1).replace(/[\u0080-\uffff]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n');
-}
 console.log(`${Object.keys(teams).length} cards in public/handoff/og/`);

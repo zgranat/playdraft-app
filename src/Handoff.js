@@ -281,7 +281,8 @@ export default function Handoff({ onExit, dark = false }) {
   useEffect(() => {
     const onHash = () => { setGid(bonusId()); setFromCode(friendHash()); };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    window.addEventListener("popstate", onHash);   // back to a /t/ or /f/ address (see App.js)
+    return () => { window.removeEventListener("hashchange", onHash); window.removeEventListener("popstate", onHash); };
   }, []);
   useEffect(() => {
     if (!gid) { setBonus(null); return; }

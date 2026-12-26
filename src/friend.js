@@ -1,8 +1,8 @@
 /* Friend links for team Handoffs: playdraft.app/f/<their team>/<my team>-<plays>.
  *
  * After a team Handoff you can send a friend their own team's puzzle with your
- * score on it. vercel.json sends /f/... to api/challenge.js, which writes the
- * link preview and forwards to #/handoff?g=<their team>&f=<my team>-<plays>.
+ * score on it. /f/... serves that team's page (scripts/team-pages.mjs, with its
+ * own link preview) and src/App.js opens #/handoff?g=<their team>&f=<score>.
  * The score is the number of plays, plus "r" for a Rookie board ("6r"), or "x"
  * for a turnover on downs.
  *

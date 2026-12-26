@@ -400,9 +400,6 @@ def main():
         print(f"{tid}: {a} -> {b} via {', '.join(P[u]['n'] for u in alts)}")
     for tid, cfg in DRIVES.items():
         out[tid] = drive(tid, cfg, "--refresh" in sys.argv[1:])
-    for tid in out:   # link-preview picture, made by scripts/og/team-cards.mjs
-        if (ROOT / f"public/handoff/og/{tid}.jpg").exists():
-            out[tid]["card"] = True
     (ROOT / "public/handoff/teams.json").write_text(json.dumps(out, indent=1) + "\n")
 
 

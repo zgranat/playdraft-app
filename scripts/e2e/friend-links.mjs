@@ -90,13 +90,13 @@ const server = http.createServer(async (req, res) => {
     const m = u.pathname.match(new RegExp('^' + r.source.replace(/:(\w+)(\([^)]*\))?/g, (_, k, p) => `(?<${k}>${p ? p.slice(1, -1) : '[^/]+'})`) + '$'));
     if (m) { res.writeHead(307, { Location: r.destination.replace(/:(\w+)/g, (_, k) => m.groups[k]) }); return res.end(); }
   }
-  const friend = u.pathname.match(/^\/f\/([^/]+)\/([^/]+)$/); // the /f/:id/:score rewrite in vercel.json
-  const api = u.pathname.match(/^\/api\/([\w-]+)$/) || (friend && ['', 'challenge']);
+  const page = vercel.rewrites.filter(r => r.destination.startsWith('/team/')).map(r => u.pathname.match(new RegExp('^' + r.source.replace(/:(\w+)(\([^)]*\))?/g, (_, k, p) => `(?<${k}>${p ? p.slice(1, -1) : '[^/]+'})`) + '$'))).find(Boolean);
+  if (page) u.pathname = `/team/${page.groups.id}.html`; // /t/<team> and /f/<team>/<score>
+  const api = u.pathname.match(/^\/api\/([\w-]+)$/) || null;
   if (api && handlers[api[1]]) {
     let body = '';
     for await (const ch of req) body += ch;
     const query = Object.fromEntries(u.searchParams);
-    if (friend) { query.f = friend[1]; query.score = friend[2]; }
     const parsed = body ? JSON.parse(body) : undefined;
     if (api[1] === 'event' || api[1] === 'track') calls.push({ api: api[1], ...parsed });
     const shim = {
@@ -180,6 +180,7 @@ let link;
   await page.goto(`${BASE}/t/commanders`); await settle();
   const id = await idOf(page);
   expect(!(await has(page, 'A FRIEND SENT YOU THIS')), 'Reddit link: no friend banner');
+  expect(await page.evaluate(() => localStorage.getItem('pd_src')) === 'reddit/team-commanders', 'Reddit link still credited to the Reddit post');
   await play(page, 'commanders', { misses: 1 });
   await sendBtn(page).scrollIntoViewIfNeeded(); await shot(page, 'result');
   await sendBtn(page).click();
@@ -203,24 +204,36 @@ let link;
   await ctx.close();
 }
 
-// B. The link preview.
-{
-  const html = await (await realFetch(BASE + link)).text();
+// B. Link previews: the friend link, the Reddit link, and whatever address the
+// browser shows once the game is open (that's what people copy).
+const previewOf = async url => {
+  const r = await realFetch(url, { redirect: 'manual' });
+  const html = await r.text();
   const og = k => (html.match(new RegExp(`property="og:${k}" content="([^"]*)"`)) || [])[1];
-  console.log('      preview:', og('title'), '|', og('description'));
-expect(og('title') === 'Giants fans: Lawrence Taylor to Malik Nabers' && og('description').startsWith('Score to beat: 5 plays on the Commanders puzzle.'), 'Link preview shows the matchup and the score');
-  const img = og('image');
-  expect(img.endsWith('/handoff/og/giants.jpg') && teams.every(([t2, p]) => p.card && fs.existsSync(path.join(root, `public/handoff/og/${t2}.jpg`))), 'Preview uses the matchup picture, and every team has one');
-  const same = await (await realFetch(`${BASE}/f/commanders/commanders-5`)).text();
-  expect(same.includes('<title>Joe Theismann to Jayden Daniels. Beat 5 plays.</title>'), 'Same puzzle: the title carries the score to beat');
-  const bad = await (await realFetch(`${BASE}/f/${encodeURIComponent('"><script>')}/${encodeURIComponent('x"<b>-9')}`)).text();
-  expect(!/<b>|"><script>/.test(bad), 'Junk in the link is not echoed into the page');
+  return { status: r.status, title: og('title'), image: og('image') || '', url: og('url'), canonical: /rel="canonical"/.test(html), jumps: /http-equiv="refresh"|location\.replace\("/.test(html) };
+};
+for (const [url, id, who] of [[link, 'giants', 'Lawrence Taylor to Malik Nabers'], ['/t/commanders', 'commanders', 'Joe Theismann to Jayden Daniels']]) {
+  const ctx = await visitor(); const page = await ctx.newPage();
+  await page.goto(BASE + url); await settle();
+  const bar = page.url();
+  for (const [what, a] of [['as sent', BASE + url], ['copied from the browser', bar]]) {
+    const p = await previewOf(a.split('#')[0]);
+    expect(p.status === 200 && p.title === `Can you get from ${who}?` && p.image.endsWith(`/handoff/og/${id}.jpg`) && !p.url && !p.canonical && !p.jumps, `${a.replace(BASE, '')} (${what}): matchup preview, no redirect`);
+  }
+  // Whoever gets the copied address lands on the same puzzle, once more after a reload.
+  await page.goto('about:blank'); await page.goto(bar); await settle();
+  expect(await has(page, `ALL ${id.toUpperCase()}`), 'The copied address opens the same puzzle');
+  await page.getByRole('button', { name: 'START/SIT' }).first().click(); await page.waitForTimeout(500);
+  expect(new URL(page.url()).pathname === '/', `Going to another game drops the team address (${page.url().replace(BASE, '')})`);
+  await ctx.close();
 }
+expect((await previewOf(BASE + '/')).image.includes('og.png') && (await previewOf(BASE + '/')).canonical, 'Home page preview unchanged');
+expect(teams.every(([t2]) => fs.existsSync(path.join(root, `build/team/${t2}.html`)) && fs.existsSync(path.join(root, `public/handoff/og/${t2}.jpg`))), 'Every team has a page and a picture');
 
 // C. The friend opens it, beats the score, and sends one back.
 {
   const ctx = await visitor(); const page = await ctx.newPage();
-  await page.goto(BASE + link); await page.waitForURL(/#\/handoff\?g=giants&f=commanders-5/); await settle();
+  await page.goto(BASE + link); await page.waitForURL(/\/f\/giants\/commanders-5#\/handoff\?g=giants&f=commanders-5$/); await settle();
   const id = await idOf(page);
   expect(await page.evaluate(() => localStorage.getItem('pd_src')) === 'share/friend-giants', 'Friend is credited to a share, not to Reddit');
   expect(await has(page, 'They finished 1 over perfect on the Commanders puzzle.'), 'Friend sees the score to beat');
@@ -238,6 +251,7 @@ expect(og('title') === 'Giants fans: Lawrence Taylor to Malik Nabers' && og('des
   await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).click(); await page.waitForTimeout(400);
   expect((await page.evaluate(() => window.__shared))[1].startsWith('Lawrence Taylor to Malik Nabers in 3 plays. Who can match that?'), 'Perfect score, same puzzle: asks who can match it, not beat it');
   await page.getByRole('link', { name: /Now play today's Handoff/ }).click(); await settle();
+  expect(new URL(page.url()).pathname === '/', "Today's daily Handoff: team address dropped");
   expect(!(await has(page, 'A FRIEND SENT YOU THIS')) && !(await sendBtn(page).isVisible()), "Today's daily Handoff: no friend banner, no send button");
   await ctx.close();
 }

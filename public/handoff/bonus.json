@@ -197,8 +197,7 @@
   "label": "Ravens Handoff",
   "team": "Ravens",
   "from": "Ray Lewis",
-  "to": "Lamar Jackson",
-  "card": true
+  "to": "Lamar Jackson"
  },
  "bengals": {
   "a": "00-0021429",
@@ -216,8 +215,7 @@
   "label": "Bengals Handoff",
   "team": "Bengals",
   "from": "Carson Palmer",
-  "to": "Joe Burrow",
-  "card": true
+  "to": "Joe Burrow"
  },
  "bears": {
   "a": "00-0031040",
@@ -236,8 +234,7 @@
   "label": "Bears Handoff",
   "team": "Bears",
   "from": "Khalil Mack",
-  "to": "Caleb Williams",
-  "card": true
+  "to": "Caleb Williams"
  },
  "broncos": {
   "a": "00-0004884",
@@ -257,8 +254,7 @@
   "team": "Broncos",
   "pool": "broncos",
   "from": "John Elway",
-  "to": "Bo Nix",
-  "card": true
+  "to": "Bo Nix"
  },
  "niners": {
   "a": "00-0011493",
@@ -277,8 +273,7 @@
   "team": "49ers",
   "pool": "niners",
   "from": "Joe Montana",
-  "to": "Brock Purdy",
-  "card": true
+  "to": "Brock Purdy"
  },
  "steelers": {
   "a": "x-terry-bradshaw",
@@ -297,8 +292,7 @@
   "team": "Steelers",
   "pool": "steelers",
   "from": "Terry Bradshaw",
-  "to": "T.J. Watt",
-  "card": true
+  "to": "T.J. Watt"
  },
  "seahawks": {
   "a": "x-steve-largent",
@@ -318,8 +312,7 @@
   "team": "Seahawks",
   "pool": "seahawks",
   "from": "Steve Largent",
-  "to": "Sam Darnold",
-  "card": true
+  "to": "Sam Darnold"
  },
  "commanders": {
   "a": "x-joe-theismann",
@@ -339,8 +332,7 @@
   "team": "Commanders",
   "pool": "commanders",
   "from": "Joe Theismann",
-  "to": "Jayden Daniels",
-  "card": true
+  "to": "Jayden Daniels"
  },
  "eagles": {
   "a": "00-0003761",
@@ -359,8 +351,7 @@
   "team": "Eagles",
   "pool": "eagles",
   "from": "Randall Cunningham",
-  "to": "Jalen Hurts",
-  "card": true
+  "to": "Jalen Hurts"
  },
  "chiefs": {
   "a": "00-0012335",
@@ -379,8 +370,7 @@
   "team": "Chiefs",
   "pool": "chiefs",
   "from": "Christian Okoye",
-  "to": "Patrick Mahomes",
-  "card": true
+  "to": "Patrick Mahomes"
  },
  "raiders": {
   "a": "x-bo-jackson",
@@ -399,8 +389,7 @@
   "team": "Raiders",
   "pool": "raiders",
   "from": "Bo Jackson",
-  "to": "Maxx Crosby",
-  "card": true
+  "to": "Maxx Crosby"
  },
  "rams": {
   "a": "00-0004266",
@@ -420,8 +409,7 @@
   "team": "Rams",
   "pool": "rams",
   "from": "Eric Dickerson",
-  "to": "Matthew Stafford",
-  "card": true
+  "to": "Matthew Stafford"
  },
  "giants": {
   "a": "00-0016128",
@@ -440,8 +428,7 @@
   "team": "Giants",
   "pool": "giants",
   "from": "Lawrence Taylor",
-  "to": "Malik Nabers",
-  "card": true
+  "to": "Malik Nabers"
  },
  "patriots": {
   "a": "x-steve-grogan",
@@ -460,7 +447,6 @@
   "team": "Patriots",
   "pool": "patriots",
   "from": "Steve Grogan",
-  "to": "Drake Maye",
-  "card": true
+  "to": "Drake Maye"
  }
 }
