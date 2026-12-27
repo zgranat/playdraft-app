@@ -1,18 +1,4 @@
 {
- "2026-12-19": {
-  "kind": "teams",
-  "text": "Name a player who played for both the Broncos and the Jaguars. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
-  "answers": [
-   "Evan Engram",
-   "Marcedes Lewis",
-   "Blake Bortles",
-   "John Brown",
-   "Jamaal Charles"
-  ],
-  "used": [
-   "DEN-JAX"
-  ]
- },
  "2026-12-20": {
   "kind": "poll",
   "text": "Better career: Josh Allen or Dak Prescott? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -376,6 +362,19 @@
   ],
   "used": [
    "ARI-MIA"
+  ]
+ },
+ "2027-01-16": {
+  "kind": "poll",
+  "text": "Better career: Matthew Stafford or Philip Rivers? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Stafford",
+   "option_b": "Rivers"
+  },
+  "answers": [],
+  "used": [
+   "Matthew Stafford",
+   "Philip Rivers"
   ]
  }
 }
