@@ -45,8 +45,8 @@
       "schedule": "0 3 * * *"
     },
     {
-      "path": "/api/threads-post?kind=tiktok&what=carousel",
-      "schedule": "30 17 * * *"
+      "path": "/api/threads-post?kind=triviapm",
+      "schedule": "0 1 * * *"
     },
     {
       "path": "/api/threads-post?kind=tiktok",

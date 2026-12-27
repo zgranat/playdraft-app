@@ -1,18 +1,4 @@
 {
- "2026-12-19": {
-  "kind": "teams",
-  "text": "Name a player who played for both the Broncos and the Jaguars. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
-  "answers": [
-   "Evan Engram",
-   "Marcedes Lewis",
-   "Blake Bortles",
-   "John Brown",
-   "Jamaal Charles"
-  ],
-  "used": [
-   "DEN-JAX"
-  ]
- },
  "2026-12-20": {
   "kind": "poll",
   "text": "Better career: Josh Allen or Dak Prescott? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -119,6 +105,20 @@
    "Golden Tate"
   ]
  },
+ "2026-12-27pm": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Texans and the Rams. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
+  "answers": [
+   "Ryan Fitzpatrick",
+   "Brandin Cooks",
+   "Robert Woods",
+   "Danny Amendola",
+   "Case Keenum"
+  ],
+  "used": [
+   "HOU-LA"
+  ]
+ },
  "2026-12-28": {
   "kind": "teams",
   "text": "Name a player who played for both the Rams and the Commanders. \ud83c\udfc8\n\nGo. Replies are open.",
@@ -131,6 +131,19 @@
   ],
   "used": [
    "LA-WAS"
+  ]
+ },
+ "2026-12-28pm": {
+  "kind": "poll",
+  "text": "Better career: Jared Goff or Ben Roethlisberger? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Goff",
+   "option_b": "Roethlisberger"
+  },
+  "answers": [],
+  "used": [
+   "Jared Goff",
+   "Ben Roethlisberger"
   ]
  },
  "2026-12-29": {
@@ -146,6 +159,18 @@
    "LeSean McCoy"
   ]
  },
+ "2026-12-29pm": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Robert Quinn and Patrick Mahomes. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
+  "answers": [
+   "Sammy Watkins",
+   "Justin Fields"
+  ],
+  "used": [
+   "Robert Quinn",
+   "Patrick Mahomes"
+  ]
+ },
  "2026-12-30": {
   "kind": "both",
   "text": "Name a player who was teammates with both Le'Veon Bell and Saquon Barkley. \ud83c\udfc8\n\nDrop yours below. No googling.",
@@ -156,6 +181,22 @@
   "used": [
    "Le'Veon Bell",
    "Saquon Barkley"
+  ]
+ },
+ "2026-12-30pm": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Ravens and the Raiders. \ud83c\udfc8\n\nGo. Replies are open.",
+  "answers": [
+   "DeSean Jackson",
+   "Latavius Murray",
+   "Matt Schaub",
+   "Nelson Agholor",
+   "Michael Crabtree",
+   "Darren Waller",
+   "Kenyan Drake"
+  ],
+  "used": [
+   "BAL-LV"
   ]
  },
  "2026-12-31": {
@@ -173,6 +214,19 @@
    "CLE-HOU"
   ]
  },
+ "2026-12-31pm": {
+  "kind": "poll",
+  "text": "Better career: Cam Newton or Kirk Cousins? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Newton",
+   "option_b": "Cousins"
+  },
+  "answers": [],
+  "used": [
+   "Cam Newton",
+   "Kirk Cousins"
+  ]
+ },
  "2027-01-01": {
   "kind": "poll",
   "text": "Better career: DJ Moore or Adam Thielen? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -186,6 +240,19 @@
    "Adam Thielen"
   ]
  },
+ "2027-01-01pm": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Matthew Stafford and Andy Dalton. \ud83c\udfc8\n\nDrop yours below. No googling.",
+  "answers": [
+   "Marvin Jones",
+   "Allen Robinson",
+   "Mohamed Sanu"
+  ],
+  "used": [
+   "Matthew Stafford",
+   "Andy Dalton"
+  ]
+ },
  "2027-01-02": {
   "kind": "both",
   "text": "Name a player who was teammates with both Larry Fitzgerald and Cameron Jordan. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
@@ -197,6 +264,20 @@
   "used": [
    "Larry Fitzgerald",
    "Cameron Jordan"
+  ]
+ },
+ "2027-01-02pm": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Vikings and the Commanders. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
+  "answers": [
+   "Kirk Cousins",
+   "Adrian Peterson",
+   "Stefon Diggs",
+   "Carson Wentz",
+   "Case Keenum"
+  ],
+  "used": [
+   "MIN-WAS"
   ]
  },
  "2027-01-03": {
@@ -213,6 +294,19 @@
    "ATL-TEN"
   ]
  },
+ "2027-01-03pm": {
+  "kind": "poll",
+  "text": "Better career: Zach Ertz or Jason Witten? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Ertz",
+   "option_b": "Witten"
+  },
+  "answers": [],
+  "used": [
+   "Zach Ertz",
+   "Jason Witten"
+  ]
+ },
  "2027-01-04": {
   "kind": "poll",
   "text": "Better career: DeSean Jackson or Justin Jefferson? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -226,6 +320,19 @@
    "Justin Jefferson"
   ]
  },
+ "2027-01-04pm": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Frank Gore and J.J. Watt. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
+  "answers": [
+   "Kenny Stills",
+   "Carlos Hyde",
+   "Andre Johnson"
+  ],
+  "used": [
+   "Frank Gore",
+   "J.J. Watt"
+  ]
+ },
  "2027-01-05": {
   "kind": "both",
   "text": "Name a player who was teammates with both Tom Brady and Mark Ingram. \ud83c\udfc8\n\nGo. Replies are open.",
@@ -237,6 +344,23 @@
   "used": [
    "Tom Brady",
    "Mark Ingram"
+  ]
+ },
+ "2027-01-05pm": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Cardinals and the Ravens. \ud83c\udfc8\n\nDrop yours below. No googling.",
+  "answers": [
+   "Calais Campbell",
+   "DeAndre Hopkins",
+   "Jacoby Brissett",
+   "Michael Crabtree",
+   "Kenyan Drake",
+   "Marquise Brown",
+   "John Brown",
+   "Anquan Boldin"
+  ],
+  "used": [
+   "ARI-BAL"
   ]
  },
  "2027-01-06": {
@@ -255,6 +379,19 @@
    "LV-NE"
   ]
  },
+ "2027-01-06pm": {
+  "kind": "poll",
+  "text": "Better career: Joe Flacco or Philip Rivers? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Flacco",
+   "option_b": "Rivers"
+  },
+  "answers": [],
+  "used": [
+   "Joe Flacco",
+   "Philip Rivers"
+  ]
+ },
  "2027-01-07": {
   "kind": "poll",
   "text": "Better career: Julio Jones or Brandin Cooks? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -266,6 +403,19 @@
   "used": [
    "Julio Jones",
    "Brandin Cooks"
+  ]
+ },
+ "2027-01-07pm": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Jimmy Graham and Antonio Brown. \ud83c\udfc8\n\nGo. Replies are open.",
+  "answers": [
+   "Derek Carr",
+   "Jason Pierre-Paul",
+   "Benjamin Watson"
+  ],
+  "used": [
+   "Jimmy Graham",
+   "Antonio Brown"
   ]
  },
  "2027-01-08": {
@@ -280,6 +430,20 @@
   "used": [
    "Lavonte David",
    "Tyreek Hill"
+  ]
+ },
+ "2027-01-08pm": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Falcons and the Raiders. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
+  "answers": [
+   "Kirk Cousins",
+   "Marcus Mariota",
+   "Cordarrelle Patterson",
+   "Matt Schaub",
+   "Austin Hooper"
+  ],
+  "used": [
+   "ATL-LV"
   ]
  },
  "2027-01-09": {
@@ -298,6 +462,19 @@
    "BUF-HOU"
   ]
  },
+ "2027-01-09pm": {
+  "kind": "poll",
+  "text": "Better career: Aaron Rodgers or Justin Herbert? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Rodgers",
+   "option_b": "Herbert"
+  },
+  "answers": [],
+  "used": [
+   "Aaron Rodgers",
+   "Justin Herbert"
+  ]
+ },
  "2027-01-10": {
   "kind": "poll",
   "text": "Better career: A.J. Green or Keenan Allen? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -311,6 +488,18 @@
    "Keenan Allen"
   ]
  },
+ "2027-01-10pm": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Jonathan Taylor and Khalil Mack. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
+  "answers": [
+   "Keenan Allen",
+   "Nick Foles"
+  ],
+  "used": [
+   "Jonathan Taylor",
+   "Khalil Mack"
+  ]
+ },
  "2027-01-11": {
   "kind": "both",
   "text": "Name a player who was teammates with both DK Metcalf and Travis Kelce. \ud83c\udfc8\n\nDrop yours below. No googling.",
@@ -321,6 +510,20 @@
   "used": [
    "DK Metcalf",
    "Travis Kelce"
+  ]
+ },
+ "2027-01-11pm": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Ravens and the Eagles. \ud83c\udfc8\n\nGo. Replies are open.",
+  "answers": [
+   "Joe Flacco",
+   "DeSean Jackson",
+   "Nelson Agholor",
+   "Marquise Brown",
+   "Mike Wallace"
+  ],
+  "used": [
+   "BAL-PHI"
   ]
  },
  "2027-01-12": {
@@ -337,6 +540,19 @@
    "DEN-NO"
   ]
  },
+ "2027-01-12pm": {
+  "kind": "poll",
+  "text": "Better career: Eli Manning or Alex Smith? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Manning",
+   "option_b": "Smith"
+  },
+  "answers": [],
+  "used": [
+   "Eli Manning",
+   "Alex Smith"
+  ]
+ },
  "2027-01-13": {
   "kind": "poll",
   "text": "Better career: Drew Brees or Ryan Tannehill? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -348,6 +564,21 @@
   "used": [
    "Drew Brees",
    "Ryan Tannehill"
+  ]
+ },
+ "2027-01-13pm": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Terry McLaurin and DeAndre Hopkins. \ud83c\udfc8\n\nDrop yours below. No googling.",
+  "answers": [
+   "Ryan Fitzpatrick",
+   "Zach Ertz",
+   "Carson Wentz",
+   "Robbie Chosen",
+   "Case Keenum"
+  ],
+  "used": [
+   "Terry McLaurin",
+   "DeAndre Hopkins"
   ]
  },
  "2027-01-14": {
@@ -364,6 +595,21 @@
    "Chris Godwin Jr."
   ]
  },
+ "2027-01-14pm": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Dolphins and the Saints. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
+  "answers": [
+   "Jason Pierre-Paul",
+   "Jarvis Landry",
+   "Brandon Marshall",
+   "Kenny Stills",
+   "Ted Ginn",
+   "Teddy Bridgewater"
+  ],
+  "used": [
+   "MIA-NO"
+  ]
+ },
  "2027-01-15": {
   "kind": "teams",
   "text": "Name a player who played for both the Cardinals and the Dolphins. \ud83c\udfc8\n\nDrop yours below. No googling.",
@@ -376,6 +622,44 @@
   ],
   "used": [
    "ARI-MIA"
+  ]
+ },
+ "2027-01-15pm": {
+  "kind": "poll",
+  "text": "Better career: Amari Cooper or Stefon Diggs? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Cooper",
+   "option_b": "Diggs"
+  },
+  "answers": [],
+  "used": [
+   "Amari Cooper",
+   "Stefon Diggs"
+  ]
+ },
+ "2027-01-16": {
+  "kind": "poll",
+  "text": "Better career: Christian McCaffrey or Alvin Kamara? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "McCaffrey",
+   "option_b": "Kamara"
+  },
+  "answers": [],
+  "used": [
+   "Christian McCaffrey",
+   "Alvin Kamara"
+  ]
+ },
+ "2027-01-16pm": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Aaron Donald and Jalen Hurts. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
+  "answers": [
+   "DeSean Jackson",
+   "Carson Wentz"
+  ],
+  "used": [
+   "Aaron Donald",
+   "Jalen Hurts"
   ]
  }
 }
