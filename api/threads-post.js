@@ -18,7 +18,8 @@
 // ?kind=reel (noon ET cron) posts today's play-through clip as an Instagram Reel
 // only (Threads gets the same video in the teaser on Handoff days).
 // ?kind=gameclip (11:10am and 5:10pm ET) posts the game-day clip of a game
-// kicking off within 6.5h as an extra IG Reel and TikTok.
+// kicking off within 6.5h as an extra IG Reel and YouTube Short (TikTok only
+// with TIKTOK_GAMECLIPS=1).
 // ?kind=tiktok (6:30pm ET) posts today's clip to TikTok through Zernio;
 // ?kind=tiktok&what=carousel the photo carousel (cron removed Dec 27 2026: one TikTok a day).
 // ?kind=youtube (4pm ET) posts today's clip as a YouTube Short through Zernio;
@@ -386,7 +387,9 @@ export default async function handler(req, res) {
       if (IG_ACCESS_TOKEN && !(await redis('GET', igKey))) {
         out.ig = await postInstagram({ redis, key: igKey, today, post: c.ig, envToken: IG_ACCESS_TOKEN, deadline }).catch(async e => { await alert(e.message, 'Instagram', { media: c.ig.video, cid: e.cid }).catch(() => {}); return { error: e.message }; });
       }
-      if (process.env.ZERNIO_API_KEY && !(await redis('GET', ttKey))) {
+      // TikTok gets one clip a day (Zack, Dec 27 2026): game-day clips skip it
+      // unless TIKTOK_GAMECLIPS=1 is set in Vercel.
+      if (process.env.ZERNIO_API_KEY && process.env.TIKTOK_GAMECLIPS === '1' && !(await redis('GET', ttKey))) {
         out.tiktok = await postTikTok(c.tiktok).then(async r => { await redis('SET', ttKey, String(r.id || 'ok'), 'EX', 4 * 86400); return r; })
           .catch(async e => { await alert(e.message, 'TikTok').catch(() => {}); return { error: e.message }; });
       }
