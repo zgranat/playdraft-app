@@ -1,40 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_16_CIN_IND",
-   "kickoff": "2026-12-26T16:30:00-05:00",
-   "slot": "Saturday",
-   "away": "CIN",
-   "home": "IND",
-   "label": "CIN @ IND",
-   "qbA": {
-    "id": "00-0036442",
-    "n": "Joe Burrow"
-   },
-   "qbB": {
-    "id": "00-0039164",
-    "n": "Anthony Richardson"
-   },
-   "par": 2
-  },
-  {
-   "id": "2026_16_WAS_MIN",
-   "kickoff": "2026-12-26T20:00:00-05:00",
-   "slot": "Saturday",
-   "away": "WAS",
-   "home": "MIN",
-   "label": "WAS @ MIN",
-   "qbA": {
-    "id": "00-0039910",
-    "n": "Jayden Daniels"
-   },
-   "qbB": {
-    "id": "00-0029604",
-    "n": "Kirk Cousins"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_16_SF_KC",
    "kickoff": "2026-12-27T16:25:00-05:00",
    "slot": "Sunday",
@@ -167,6 +133,23 @@
    "qbB": {
     "id": "00-0038476",
     "n": "Tommy DeVito"
+   },
+   "par": 2
+  },
+  {
+   "id": "2026_17_HOU_GB",
+   "kickoff": "2027-01-04T20:15:00-05:00",
+   "slot": "MNF",
+   "away": "HOU",
+   "home": "GB",
+   "label": "HOU @ GB",
+   "qbA": {
+    "id": "00-0039163",
+    "n": "C.J. Stroud"
+   },
+   "qbB": {
+    "id": "00-0036264",
+    "n": "Jordan Love"
    },
    "par": 2
   }
