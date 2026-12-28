@@ -425,5 +425,82 @@
   "pool": "patriots",
   "from": "Steve Grogan",
   "to": "Drake Maye"
+ },
+ "cardinals": {
+  "a": "00-0017710",
+  "b": "00-0037744",
+  "par": 4,
+  "route": [
+   "00-0017710",
+   "00-0013042",
+   "00-0020505",
+   "00-0026190",
+   "00-0037744"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Cardinals Handoff",
+  "team": "Cardinals",
+  "pool": "cardinals",
+  "from": "Aeneas Williams",
+  "to": "Trey McBride"
+ },
+ "colts": {
+  "a": "00-0006808",
+  "b": "00-0036223",
+  "par": 4,
+  "route": [
+   "00-0006808",
+   "00-0007024",
+   "00-0020498",
+   "00-0029608",
+   "00-0036223"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Colts Handoff",
+  "team": "Colts",
+  "pool": "colts",
+  "from": "Jim Harbaugh",
+  "to": "Jonathan Taylor"
+ },
+ "jets": {
+  "a": "x-mark-gastineau",
+  "b": "00-0037740",
+  "par": 5,
+  "route": [
+   "x-mark-gastineau",
+   "00-0016552",
+   "00-0009886",
+   "00-0019545",
+   "00-0025565",
+   "00-0037740"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Jets Handoff",
+  "team": "Jets",
+  "pool": "jets",
+  "from": "Mark Gastineau",
+  "to": "Garrett Wilson"
+ },
+ "dolphins": {
+  "a": "00-0010379",
+  "b": "00-0039040",
+  "par": 4,
+  "route": [
+   "00-0010379",
+   "00-0016112",
+   "00-0023368",
+   "00-0033050",
+   "00-0039040"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Dolphins Handoff",
+  "team": "Dolphins",
+  "pool": "dolphins",
+  "from": "Dan Marino",
+  "to": "De'Von Achane"
  }
 }
