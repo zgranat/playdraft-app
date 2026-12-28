@@ -1,40 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_16_SF_KC",
-   "kickoff": "2026-12-27T16:25:00-05:00",
-   "slot": "Sunday",
-   "away": "SF",
-   "home": "KC",
-   "label": "SF @ KC",
-   "qbA": {
-    "id": "00-0037834",
-    "n": "Brock Purdy"
-   },
-   "qbB": {
-    "id": "00-0033873",
-    "n": "Patrick Mahomes"
-   },
-   "par": 2
-  },
-  {
-   "id": "2026_16_JAX_DAL",
-   "kickoff": "2026-12-27T20:20:00-05:00",
-   "slot": "SNF",
-   "away": "JAX",
-   "home": "DAL",
-   "label": "JAX @ DAL",
-   "qbA": {
-    "id": "00-0036971",
-    "n": "Trevor Lawrence"
-   },
-   "qbB": {
-    "id": "00-0033077",
-    "n": "Dak Prescott"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_16_NYG_DET",
    "kickoff": "2026-12-28T20:15:00-05:00",
    "slot": "MNF",
