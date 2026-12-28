@@ -23,6 +23,7 @@ import { upstash, liveDays, saveSnapshots, dashboardUrl, readFeedback, solveRetu
 import statsFeed from '../lib/statsFeed.js';
 import { CHANNELS, channelOf } from '../lib/channels.js';
 import { snapshotSocial, readSocial } from '../lib/social.js';
+import { readDeliveries, deliveryLine } from '../lib/deliveries.js';
 
 // The target Zack set on 2026-12-11. Every email leads with progress on it.
 const DAU_GOAL = 50;
@@ -375,6 +376,7 @@ export default async function handler(req, res) {
     // here once a day for the /stats Channels section).
     const social = await snapshotSocial(pipe, yesterday).catch(() => ({ errors: {} }));
     const socialLog = await readSocial(pipe).catch(() => ({}));
+    const postsLine = deliveryLine(await readDeliveries(pipe).catch(() => ({})), yesterday);
     const chan = {};
     const cb = (src, f, n) => { const c = channelOf(src); chan[c] = chan[c] || { new: 0, back: 0, fin: 0, n3: 0, b3: 0 }; chan[c][f] += n; };
     Object.entries(srcNew).forEach(([s, v]) => cb(s, 'new', v));
@@ -403,6 +405,7 @@ export default async function handler(req, res) {
         <tr><td style="${td}color:#888;">Channel</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Return visits</td><td style="${td}text-align:right;color:#888;">Finished</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td></tr>
         ${chanRows.map(c => { const v = chan[c.id]; return `<tr><td style="${td}">${c.name}</td><td style="${num}">${v.new}</td><td style="${num}">${v.back}</td><td style="${num}">${v.fin}</td><td style="${num}">${v.n3 ? `${v.b3}/${v.n3}` : 'n/a'}</td></tr>`; }).join('')}`)
         : `<p style="${F}color:#888;font-size:13px;">No channel data.</p>`}
+      ${postsLine ? `<p style="${F}color:#333;font-size:13px;margin:10px 0 4px;">${escapeHtml(postsLine)}</p>` : ''}
       ${folLine ? `<p style="${F}color:#555;font-size:13px;margin:10px 0 4px;">Social accounts · engagement = likes, replies/comments, reposts, quotes, shares, saves</p>${folLine}` : ''}
       ${socErr ? `<p style="${F}color:#888;font-size:11px;margin-top:4px;">Not read: ${socErr}</p>` : ''}`;
 
