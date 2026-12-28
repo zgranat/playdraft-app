@@ -13,13 +13,15 @@
 // cron cannot double-post. Any failure emails ALERT_EMAIL once per day.
 //
 // ?kind=vault (7pm ET cron) posts a vault card image instead of the teaser.
-// ?kind=trivia (1pm ET cron) posts today's no-link question from social/trivia.json.
+// ?kind=trivia (1pm ET cron) posts today's no-link question from social/trivia.json;
+// ?kind=triviapm (8pm ET) the day's second question. The 10am teaser has no link.
 // ?kind=reel (noon ET cron) posts today's play-through clip as an Instagram Reel
 // only (Threads gets the same video in the teaser on Handoff days).
 // ?kind=gameclip (11:10am and 5:10pm ET) posts the game-day clip of a game
-// kicking off within 6.5h as an extra IG Reel and TikTok.
+// kicking off within 6.5h as an extra IG Reel and YouTube Short (TikTok only
+// with TIKTOK_GAMECLIPS=1).
 // ?kind=tiktok (6:30pm ET) posts today's clip to TikTok through Zernio;
-// ?kind=tiktok&what=carousel (12:30pm ET) the photo carousel.
+// ?kind=tiktok&what=carousel the photo carousel (cron removed Dec 27 2026: one TikTok a day).
 // ?kind=youtube (4pm ET) posts today's clip as a YouTube Short through Zernio;
 // game-day clips go to YouTube too (in ?kind=gameclip).
 // ?dry=1 returns the post text without publishing.
@@ -108,6 +110,17 @@ export function buildHandoff(feed, today) {
 // Short link for a teaser whose link card Meta refused: /th/<game> redirects
 // (vercel.json) to the game with utm_source=threads&utm_content=linktext-<game>.
 export const textLink = (post) => `playdraft.app/th/${{ fourdowns: 'fd', startsit: 'ss', handoff: 'ho' }[post.game] || 'day'}`;
+
+// Morning teaser without a link (Zack, Dec 27 2026): Threads shows posts with
+// links to fewer people, so the teaser ends "link in bio" and carries no link
+// card. The trailing link line and the Discord line (it has a URL) are dropped.
+export function noLink(post) {
+  if (!post) return post;
+  const text = post.text
+    .replace(`\n\n${DISCORD_LINE}`, '')
+    .replace(/\n\n(playdraft\.app\/[a-z]\/\d+|Play free:|Free, no signup:)$/, '\n\nFree, link in bio.');
+  return { ...post, text, link: undefined };
+}
 
 export function buildPost(feed, today) {
   const fdDay = daysBetween(feed.fdLaunch, today);
@@ -280,7 +293,7 @@ export default async function handler(req, res) {
     || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
   const dry = String((req.query || {}).dry || '') === '1';
   const kq = String((req.query || {}).kind || '');
-  const kind = ['vault', 'reel', 'trivia', 'tiktok', 'youtube', 'gameclip'].includes(kq) ? kq : 'teaser';
+  const kind = ['vault', 'reel', 'trivia', 'triviapm', 'tiktok', 'youtube', 'gameclip'].includes(kq) ? kq : 'teaser';
   const today = etToday();
 
   let feed;
@@ -292,11 +305,12 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: `feed: ${e.message}` });
   }
   let post;
-  if (kind === 'trivia') {
+  if (kind === 'trivia' || kind === 'triviapm') {
     // No-link question post (scripts/social/trivia.py): something to answer in the replies.
+    // triviapm (8pm ET) posts the day's second question, keyed "<date>pm".
     try {
       const r = await fetch(`${SITE}/social/trivia.json`, { cache: 'no-store' });
-      const t = r.ok ? (await r.json())[today] : null;
+      const t = r.ok ? (await r.json())[kind === 'triviapm' ? `${today}pm` : today] : null;
       post = t ? { game: 'trivia', topic: 'NFL', text: t.text, poll: t.poll } : null;
     } catch { post = null; }
   } else if (kind === 'gameclip') {
@@ -318,7 +332,7 @@ export default async function handler(req, res) {
     } catch { post = null; }
   } else if (kind === 'youtube') post = buildYouTube(feed, today);
   else if (kind === 'tiktok') post = buildTikTok(feed, today, String((req.query || {}).what || '') === 'carousel' ? 'carousel' : 'video');
-  else post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : buildPost(feed, today);
+  else post = kind === 'vault' ? buildVault(feed, today) : kind === 'reel' ? buildReel(feed, today) : noLink(buildPost(feed, today));
   if (!post) return res.status(200).json({ skipped: 'nothing to post', kind, today });
   if (dry) return res.status(200).json({ today, ...post, chars: post.text.length });
 
@@ -373,7 +387,9 @@ export default async function handler(req, res) {
       if (IG_ACCESS_TOKEN && !(await redis('GET', igKey))) {
         out.ig = await postInstagram({ redis, key: igKey, today, post: c.ig, envToken: IG_ACCESS_TOKEN, deadline }).catch(async e => { await alert(e.message, 'Instagram', { media: c.ig.video, cid: e.cid }).catch(() => {}); return { error: e.message }; });
       }
-      if (process.env.ZERNIO_API_KEY && !(await redis('GET', ttKey))) {
+      // TikTok gets one clip a day (Zack, Dec 27 2026): game-day clips skip it
+      // unless TIKTOK_GAMECLIPS=1 is set in Vercel.
+      if (process.env.ZERNIO_API_KEY && process.env.TIKTOK_GAMECLIPS === '1' && !(await redis('GET', ttKey))) {
         out.tiktok = await postTikTok(c.tiktok).then(async r => { await redis('SET', ttKey, String(r.id || 'ok'), 'EX', 4 * 86400); return r; })
           .catch(async e => { await alert(e.message, 'TikTok').catch(() => {}); return { error: e.message }; });
       }

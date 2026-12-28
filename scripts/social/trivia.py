@@ -5,9 +5,10 @@ Daily no-link Threads question: posts people answer in the replies.
     python3 scripts/social/trivia.py            # keep 21 days ahead
     python3 scripts/social/trivia.py --days 30
 
-Writes public/social/trivia.json, {date: {kind, text, poll?, answers}}. Days
+Writes public/social/trivia.json, {date or date+'pm': {kind, text, poll?, answers}}. Days
 already written never change, so a post is never rewritten after preview.
-api/threads-post.js?kind=trivia posts today's entry around 1pm ET.
+api/threads-post.js?kind=trivia posts today's entry around 1pm ET, ?kind=triviapm
+the "<date>pm" entry around 8pm ET.
 
 Why: every other post we make is a puzzle plus a link, which reads as an ad
 and gives nobody a reason to reply. These are plain questions a fan can
@@ -78,14 +79,16 @@ def main():
                     pair_count[(a, b)] += 1
                     pair_players[(a, b)].append(i)
 
-    for k in range(args.days):
-        d = today + dt.timedelta(days=k)
-        key = d.isoformat()
+    # Two questions a day (Zack, Dec 27 2026): "<date>" at 1pm ET and
+    # "<date>pm" at 8pm ET, a different kind and closer from the 1pm one.
+    slots = [(today + dt.timedelta(days=k), pm) for k in range(args.days) for pm in (0, 1)]
+    for d, pm in slots:
+        key = d.isoformat() + ("pm" if pm else "")
         if key in out:
             continue
         rng = random.Random(f"trivia-{key}")
-        kind = ["both", "teams", "poll"][d.toordinal() % 3]
-        closer = CLOSERS[d.toordinal() % len(CLOSERS)]
+        kind = ["both", "teams", "poll"][(d.toordinal() + pm) % 3]
+        closer = CLOSERS[(d.toordinal() + 2 * pm) % len(CLOSERS)]
         entry = None
         for _ in range(4000):
             if kind == "both":
