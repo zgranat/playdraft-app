@@ -625,6 +625,20 @@ async function igClient({ redis, envToken }) {
 // key, value {cid, date, key, at}. A container is publishable for 24 hours.
 const PARKED = 'ig:parked';
 
+// Music (Zack, Dec 28 2026): the clip keeps its own game sounds (taps, key
+// clicks, chime) and a currently trending licensed track plays under them,
+// on Instagram Reels and TikTok videos. The track rotates daily among the
+// top 10 of each app's trending list for third-party use. If no list or
+// track works, the clip posts with its own sound only. CLIP_MUSIC=0 in
+// Vercel turns music off.
+const musicOn = () => process.env.CLIP_MUSIC !== '0';
+const MUSIC_VOL = 40, CLIP_VOL = 100;
+function pickByDay(list, today, n = 10) {
+  if (!list || !list.length) return null;
+  const h = [...String(today)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return list[h % Math.min(n, list.length)];
+}
+
 async function postInstagram({ redis, key, today, post, envToken, deadline }) {
   if (await redis('GET', key)) return { skipped: 'already posted today' };
   const { call, me, tok, publish } = await igClient({ redis, envToken });
@@ -635,11 +649,27 @@ async function postInstagram({ redis, key, today, post, envToken, deadline }) {
       ? `media_type=REELS&video_url=${encodeURIComponent(post.video)}&share_to_feed=true&thumb_offset=1000`
       : `image_url=${encodeURIComponent(post.image)}`;
     const caption = post.hashtags ? igCaption(post.text).replace(/#fantasyfootball #nfl$/, post.hashtags) : igCaption(post.text);
-    const c = await call(`/${me}/media?${media}&caption=${encodeURIComponent(caption)}&access_token=${tok}`, 'POST');
+    // Trending track under the Reel's own sound (Audio API: Facebook-login
+    // tokens only, so not for IG... tokens).
+    let audio = '', track = null;
+    if (post.video && musicOn() && !/^IG/.test(envToken)) {
+      try {
+        const a = await call(`/ig_audio?audio_type=music&user_id=${me}&access_token=${tok}`);
+        track = pickByDay(a.audio, today);
+        if (track) audio = `&audio_configuration=${encodeURIComponent(JSON.stringify({ audio_id: String(track.audio_id), audio_volume: MUSIC_VOL, video_volume: CLIP_VOL }))}`;
+      } catch (e) { console.log('ig_audio', e.message); }
+    }
+    const create = extra => call(`/${me}/media?${media}${extra}&caption=${encodeURIComponent(caption)}&access_token=${tok}`, 'POST');
+    let c;
+    try { c = await create(audio); } catch (e) {
+      if (!audio) throw e;
+      console.log('ig reel with audio failed, posting with its own sound', e.message);
+      audio = ''; track = null; c = await create('');
+    }
     cid = c.id;
     const pub = await publish(cid, deadline);
     await redis('SET', key, String(pub.id), 'EX', 3 * 86400);
-    return { ok: true, id: pub.id };
+    return { ok: true, id: pub.id, ...(track ? { music: `${track.title || ''} - ${track.display_artist || ''}` } : {}) };
   } catch (e) {
     if (cid && e instanceof StillProcessing) {
       // Not a failure: Meta is still processing. Keep the once-a-day key
@@ -745,6 +775,19 @@ function tiktokMusic() {
   const id = (process.env.ZERNIO_TIKTOK_MUSIC_ID || '').trim();
   return id ? { musicSoundInfo: { musicSoundId: id } } : { autoAddMusic: true, auto_add_music: true };
 }
+// A trending Commercial Music Library track for a video post, laid under the
+// clip's own sound. Null when music is off or the chart can't be read
+// (Zernio needs the account connected through TikTok for Business).
+async function tiktokVideoMusic(accountId, today) {
+  if (!musicOn()) return null;
+  try {
+    const r = await zernio(`/accounts/${accountId}/tiktok/commercial-music?countryCode=US`);
+    const tracks = (r.tracks || []).slice().sort((a, b) => (a.rank || 99) - (b.rank || 99));
+    const t = pickByDay(tracks, today);
+    const id = t && ((t.clip && t.clip.id) || t.id);
+    return id ? { name: `${t.name || ''} - ${t.artist || ''}`, settings: { musicSoundInfo: { musicSoundId: String(id), musicSoundVolume: MUSIC_VOL }, videoOriginalSoundVolume: CLIP_VOL } } : null;
+  } catch (e) { console.log('tiktok music', e.message); return null; }
+}
 export async function postTikTok(post) {
   const accountId = await zernioAccount('tiktok', process.env.ZERNIO_TIKTOK_ACCOUNT_ID);
   const common = { privacy_level: 'PUBLIC_TO_EVERYONE', allow_comment: true, content_preview_confirmed: true, express_consent_given: true };
@@ -767,7 +810,16 @@ export async function postTikTok(post) {
       tiktokSettings: { ...common, allow_duet: true, allow_stitch: true },
       publishNow: true,
     };
-  const res = await zernio('/posts', body);
+  const music = post.what === 'carousel' ? null : await tiktokVideoMusic(accountId, new Date().toISOString().slice(0, 10));
+  if (music) Object.assign(body.tiktokSettings, music.settings);
+  let res, musicNote = music ? music.name : null;
+  try { res = await zernio('/posts', body); } catch (e) {
+    if (!music) throw e;
+    // The track was refused: post with the clip's own sound instead.
+    delete body.tiktokSettings.musicSoundInfo; delete body.tiktokSettings.videoOriginalSoundVolume;
+    musicNote = `refused, posted without: ${e.message.slice(0, 160)}`;
+    res = await zernio('/posts', body);
+  }
   const p = res.post || res;
-  return { id: p._id || p.id, status: p.status, what: post.what, n: post.n };
+  return { id: p._id || p.id, status: p.status, what: post.what, n: post.n, music: musicNote };
 }
