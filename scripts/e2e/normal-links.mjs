@@ -199,7 +199,7 @@ expect((await (await realFetch(`${BASE}/t/12`)).text()) === fs.readFileSync(path
   const ctx = await visitor(); const page = await ctx.newPage();
   await page.goto(`${BASE}/`); await settle();
   await page.goto(`${BASE}/t/commanders`); await settle();
-  await page.evaluate(() => { window.location.hash = '#/handoff'; }); await settle(); // what "Now play today's Handoff" does
+  await page.evaluate(() => { window.location.hash = '#/handoff'; }); await settle(); // what today's Handoff on a team result does
   expect(DAILY.test(await text(page)) && new URL(page.url()).pathname === '/', "Team puzzle -> today's Handoff: daily opens at the normal address");
   await page.reload(); await settle();
   expect(DAILY.test(await text(page)), 'Refresh there: still the daily');

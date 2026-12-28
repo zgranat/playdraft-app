@@ -37,7 +37,9 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   'discord_add', 'discord_line',
   // Friend links on team Handoffs (src/friend.js): opened the team list, sent
   // a friend their team's puzzle, arrived from one, and finished it.
-  'friend_tap', 'friend_send', 'friend_open', 'friend_finish']);
+  'friend_tap', 'friend_send', 'friend_open', 'friend_finish',
+  // Tapped today's daily Handoff on a team board's result.
+  'bonus_next']);
 const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES]);
 // Finishing a game, per game. Credited to the player's first-touch source so
 // an ad variant can be judged on finished games, not clicks.
