@@ -24,9 +24,12 @@
 // ?kind=tiktok&what=carousel the photo carousel (cron removed Dec 27 2026: one TikTok a day).
 // ?kind=youtube (4pm ET) posts today's clip as a YouTube Short through Zernio;
 // game-day clips go to YouTube too (in ?kind=gameclip).
+// ?kind=check (9:30pm ET) confirms today's posts went out and re-runs the missing
+// ones (lib/deliveries.js); with &dry=1 it only reports.
 // ?dry=1 returns the post text without publishing.
 
 import { waitFinished, publishWhenReady, threadsPublish, alertHtml, StillProcessing } from '../lib/publish.js';
+import { expectedPosts, runCheck } from '../lib/deliveries.js';
 
 const GRAPH = 'https://graph.threads.net';
 // Time this run may spend waiting on Meta (vercel.json gives the function
@@ -309,7 +312,7 @@ export default async function handler(req, res) {
     || (/^TH[A-Za-z0-9_-]{40,}$/.test(String(THREADS_ACCESS_SECRET || '').trim()) ? String(THREADS_ACCESS_SECRET).trim() : '');
   const dry = String((req.query || {}).dry || '') === '1';
   const kq = String((req.query || {}).kind || '');
-  const kind = ['vault', 'reel', 'trivia', 'triviapm', 'tiktok', 'youtube', 'gameclip'].includes(kq) ? kq : 'teaser';
+  const kind = ['vault', 'reel', 'trivia', 'triviapm', 'tiktok', 'youtube', 'gameclip', 'check'].includes(kq) ? kq : 'teaser';
   const today = etToday();
 
   let feed;
@@ -320,6 +323,7 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(500).json({ error: `feed: ${e.message}` });
   }
+  if (kind === 'check') return check({ res, feed, today, dry, deadline, hasThreads: !!THREADS_ACCESS_TOKEN });
   let post;
   if (kind === 'trivia' || kind === 'triviapm') {
     // No-link question post (scripts/social/trivia.py): something to answer in the replies.
@@ -538,6 +542,40 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, today, id, game: post.game, ig });
   } catch (e) {
     await alert(e.message, 'Threads', { cid: threadsCid, media: post.video || post.image }).catch(() => {});
+    return res.status(500).json({ error: e.message, today });
+  }
+}
+
+// ?kind=check: see lib/deliveries.js.
+async function check({ res, feed, today, dry, deadline, hasThreads }) {
+  const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, RESEND_API_KEY, ALERT_EMAIL, IG_ACCESS_TOKEN, ZERNIO_API_KEY } = process.env;
+  if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN) return res.status(500).json({ error: 'Missing Upstash env' });
+  const redis = async (...cmd) => {
+    const r = await fetch(UPSTASH_REDIS_REST_URL.replace(/\/+$/, ''), { method: 'POST', headers: { Authorization: `Bearer ${UPSTASH_REDIS_REST_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
+    if (!r.ok) throw new Error(`upstash ${r.status}`);
+    return (await r.json()).result;
+  };
+  const email = async (subject, html) => {
+    if (!RESEND_API_KEY || !ALERT_EMAIL) return;
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'PlayDraft Stats <onboarding@resend.dev>', to: ALERT_EMAIL, subject, html }),
+    });
+  };
+  try {
+    const t = await fetch(`${SITE}/social/trivia.json`, { cache: 'no-store' });
+    const trivia = t.ok ? await t.json().catch(() => null) : null;
+    const reel = buildReel(feed, today);
+    const tiktok = buildTikTok(feed, today, 'video');
+    const expected = expectedPosts({
+      today, trivia, reel, tiktok,
+      tiktokSkipped: !!reel && !tiktok,   // Start/Sit days stay off TikTok on purpose
+      youtube: buildYouTube(feed, today), vault: buildVault(feed, today),
+      has: { threads: hasThreads, instagram: !!IG_ACCESS_TOKEN, zernio: !!ZERNIO_API_KEY },
+    });
+    return res.status(200).json(await runCheck({ expected, redis, site: SITE, today, deadline, dry, email }));
+  } catch (e) {
     return res.status(500).json({ error: e.message, today });
   }
 }
