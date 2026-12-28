@@ -183,6 +183,12 @@ let link;
   expect(await page.evaluate(() => localStorage.getItem('pd_src')) === 'reddit/team-commanders', 'Reddit link still credited to the Reddit post');
   await play(page, 'commanders', { misses: 1 });
   await sendBtn(page).scrollIntoViewIfNeeded(); await shot(page, 'result');
+  await page.getByRole('button', { name: 'SHARE', exact: true }).click(); await page.waitForTimeout(300);
+  const plain = (await page.evaluate(() => window.__shared.splice(0)))[0] || '';
+  expect(plain.endsWith('playdraft.app/t/commanders?via=share') && evs(id).includes('bonus_share'), 'SHARE button: link marked as a share');
+  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
+  await page.getByRole('button', { name: /Copy for Reddit/ }).click(); await page.waitForTimeout(300);
+  expect((await page.evaluate(() => window.__copied)).endsWith('https://playdraft.app/t/commanders'), 'Copy for Reddit: plain link, still counted as Reddit');
   await sendBtn(page).click();
   expect(evs(id).includes('friend_tap') && !evs(id).includes('friend_send'), 'Opening the team list sends friend_tap only');
   expect(await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).isVisible(), 'The same puzzle is offered first');
@@ -194,7 +200,7 @@ let link;
   const text = (await page.evaluate(() => window.__shared))[0] || '';
   console.log('      text:', JSON.stringify(text));
   expect(text === "I scored in 5 plays on the Commanders puzzle. Giants fans, your turn: Lawrence Taylor to Malik Nabers.\nhttps://playdraft.app/f/giants/commanders-5", 'Text names the friend\'s matchup and the real score');
-  expect(evs(id).includes('friend_send') && !evs(id).includes('bonus_share') && await has(page, 'Giants puzzle sent.'), 'Sent: friend_send counted, apart from normal shares');
+  expect(evs(id).includes('friend_send') && await has(page, 'Giants puzzle sent.'), 'Sent: friend_send counted, apart from normal shares');
   expect(await noOverflow(page), 'Phone: nothing runs off the side');
   await sendBtn(page).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, 250)); await shot(page, 'team-list');
   link = text.split('playdraft.app').pop();
@@ -212,7 +218,7 @@ const previewOf = async url => {
   const og = k => (html.match(new RegExp(`property="og:${k}" content="([^"]*)"`)) || [])[1];
   return { status: r.status, title: og('title'), image: og('image') || '', url: og('url'), canonical: /rel="canonical"/.test(html), jumps: /http-equiv="refresh"|location\.replace\("/.test(html) };
 };
-for (const [url, id, who] of [[link, 'giants', 'Lawrence Taylor to Malik Nabers'], ['/t/commanders', 'commanders', 'Joe Theismann to Jayden Daniels']]) {
+for (const [url, id, who] of [[link, 'giants', 'Lawrence Taylor to Malik Nabers'], ['/t/commanders', 'commanders', 'Joe Theismann to Jayden Daniels'], ['/t/commanders?via=share', 'commanders', 'Joe Theismann to Jayden Daniels']]) {
   const ctx = await visitor(); const page = await ctx.newPage();
   await page.goto(BASE + url); await settle();
   const bar = page.url();

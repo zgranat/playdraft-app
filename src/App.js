@@ -1932,9 +1932,11 @@ const teamPath = () => {
     return { hash: `#/handoff?g=${m[2]}${score}`, source: m[1] === 'f' ? 'share' : 'reddit', content: `${m[1] === 'f' ? 'friend' : 'team'}-${m[2]}` };
   } catch { return null; }
 };
+// /t/<team>?via=share is the SHARE button's link: same page, but the visit
+// counts as a friend's share (share/team-<team>) instead of the Reddit post.
 const arrivalParams = () => {
   const params = new URLSearchParams(window.location.search), t = teamPath();
-  if (t && !params.get('utm_source')) { params.set('utm_source', t.source); params.set('utm_content', t.content); }
+  if (t && !params.get('utm_source')) { params.set('utm_source', params.get('via') === 'share' ? 'share' : t.source); params.set('utm_content', t.content); }
   return params;
 };
 const BONUS_HASH = /^#\/handoff\?g=[A-Za-z0-9_]+(&f=[a-z]+-(\d{1,2}r?|x))?$/;

@@ -553,7 +553,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
     const link = puzzle.team ? `playdraft.app/t/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK;
     return { head, pair: `${A.n} ➜ ${B.n}`, grid, line, link };
   };
-  const shareText = () => { const t = shareParts(); return `${t.head}\n${t.pair}\n${t.grid}\n${t.line}\n${t.link}`; };
+  // ?via=share: a team link sent by a player counts as a share, not as the
+  // Reddit post (src/App.js arrivalParams). Copy for Reddit leaves it off.
+  const shareText = () => { const t = shareParts(); return `${t.head}\n${t.pair}\n${t.grid}\n${t.line}\n${t.link}${puzzle.team ? "?via=share" : ""}`; };
   // Reddit joins single line breaks, so every line is its own paragraph. The
   // route goes in Reddit's spoiler tags, and the link needs https to be tappable.
   const redditText = () => {
