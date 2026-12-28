@@ -18,8 +18,8 @@
 // ?kind=reel (noon ET cron) posts today's play-through clip as an Instagram Reel
 // only (Threads gets the same video in the teaser on Handoff days).
 // ?kind=gameclip (11:10am and 5:10pm ET) posts the game-day clip of a game
-// kicking off within 6.5h as an extra IG Reel and YouTube Short (TikTok only
-// with TIKTOK_GAMECLIPS=1).
+// kicking off within 6.5h as a YouTube Short (an IG Reel only with
+// IG_GAMECLIPS=1, TikTok only with TIKTOK_GAMECLIPS=1).
 // ?kind=tiktok (6:30pm ET) posts today's clip to TikTok through Zernio;
 // ?kind=tiktok&what=carousel the photo carousel (cron removed Dec 27 2026: one TikTok a day).
 // ?kind=youtube (4pm ET) posts today's clip as a YouTube Short through Zernio;
@@ -404,7 +404,10 @@ export default async function handler(req, res) {
     for (const c of post.clips) {
       const igKey = `ig:posted:gameclip:${c.id}`, ttKey = `tiktok:posted:gameclip:${c.id}`, ytKey = `youtube:posted:gameclip:${c.id}`;
       const out = { id: c.id };
-      if (IG_ACCESS_TOKEN && !(await redis('GET', igKey))) {
+      // Instagram gets one Reel a day, at noon (Dec 28 2026: game-day Reels
+      // drew 1-11 views and split the account's reach). IG_GAMECLIPS=1 in
+      // Vercel turns them back on.
+      if (IG_ACCESS_TOKEN && process.env.IG_GAMECLIPS === '1' && !(await redis('GET', igKey))) {
         out.ig = await postInstagram({ redis, key: igKey, today, post: c.ig, envToken: IG_ACCESS_TOKEN, deadline }).catch(async e => { await alert(e.message, 'Instagram', { media: c.ig.video, cid: e.cid }).catch(() => {}); return { error: e.message }; });
       }
       // TikTok gets one clip a day (Zack, Dec 27 2026): game-day clips skip it
@@ -629,7 +632,7 @@ async function postInstagram({ redis, key, today, post, envToken, deadline }) {
   let cid = null;
   try {
     const media = post.video
-      ? `media_type=REELS&video_url=${encodeURIComponent(post.video)}&share_to_feed=true`
+      ? `media_type=REELS&video_url=${encodeURIComponent(post.video)}&share_to_feed=true&thumb_offset=1000`
       : `image_url=${encodeURIComponent(post.image)}`;
     const caption = post.hashtags ? igCaption(post.text).replace(/#fantasyfootball #nfl$/, post.hashtags) : igCaption(post.text);
     const c = await call(`/${me}/media?${media}&caption=${encodeURIComponent(caption)}&access_token=${tok}`, 'POST');
