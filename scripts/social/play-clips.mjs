@@ -47,11 +47,11 @@ const force = process.argv.includes("--force");
 // 12-16s): pauses x0.6, no shuffles/stalls/extra think-alouds, one wrong
 // guess. --long renders the old pacing.
 const QUICK = !process.argv.includes("--long");
-// Sound: "none" (silent track, the default until Zack picks one), "game"
-// (soft taps, key clicks, a chime on a hit and a thud on a miss, all made
-// here, nothing licensed) or "game+beat" (the same plus a quiet drum loop
+// Sound: "game" (the default, Zack's pick on Dec 28 2026: soft taps, key
+// clicks, a chime on a hit and a thud on a miss, all made here, nothing
+// licensed), "none" (silent track) or "game+beat" (the same plus a quiet drum loop
 // made here). Set with --sound or PDX_SOUND.
-const SOUND = (process.argv.includes("--sound") ? process.argv[process.argv.indexOf("--sound") + 1] : process.env.PDX_SOUND) || "none";
+const SOUND = (process.argv.includes("--sound") ? process.argv[process.argv.indexOf("--sound") + 1] : process.env.PDX_SOUND) || "game";
 const SITE = arg("--site", "https://www.playdraft.app").replace(/\/$/, "");
 const puzzles = JSON.parse(fs.readFileSync(path.join(root, "public/handoff/puzzles.json"), "utf8"));
 const data = JSON.parse(fs.readFileSync(path.join(root, "public/handoff/players.json"), "utf8"));
