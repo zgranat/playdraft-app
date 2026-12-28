@@ -611,7 +611,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, friend,
       <Face t={face(p)} size={44} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "21px", lineHeight: 1.05, textTransform: "uppercase" }}>{p.n}</div>
-        <div style={{ fontSize: "13px", color: C.muted }}>{p.p}{who(p) ? ` · ${who(p)}` : ""}{p.c.length ? ` · ${data.colleges[p.c[p.c.length - 1]]}` : ""}</div>
+        <div style={{ fontSize: "13px", color: C.muted }}>{p.p}{who(p) ? ` · ${who(p)}` : ""}{p.c.length ? ` · ${data.colleges[p.c[0]]}` : ""}</div>
       </div>
       {tag && <span style={{ ...label, color: "#fff", background: tag === "START" ? "#0B1530" : ACCENT, padding: "3px 8px", borderRadius: "4px" }}>{tag}</span>}
     </div>

@@ -502,5 +502,65 @@
   "pool": "dolphins",
   "from": "Dan Marino",
   "to": "De'Von Achane"
+ },
+ "buccaneers": {
+  "a": "x-lee-roy-selmon",
+  "b": "00-0034855",
+  "par": 5,
+  "route": [
+   "x-lee-roy-selmon",
+   "x-james-wilder",
+   "00-0006508",
+   "00-0000741",
+   "00-0029562",
+   "00-0034855"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Buccaneers Handoff",
+  "team": "Buccaneers",
+  "pool": "buccaneers",
+  "from": "Lee Roy Selmon",
+  "to": "Baker Mayfield"
+ },
+ "titans": {
+  "a": "00-0011524",
+  "b": "00-0040676",
+  "par": 5,
+  "route": [
+   "00-0011524",
+   "00-0010550",
+   "00-0019648",
+   "00-0025825",
+   "00-0035643",
+   "00-0040676"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Titans Handoff",
+  "team": "Titans",
+  "pool": "titans",
+  "from": "Warren Moon",
+  "to": "Cam Ward"
+ },
+ "chargers": {
+  "a": "x-dan-fouts",
+  "b": "00-0036355",
+  "par": 5,
+  "route": [
+   "x-dan-fouts",
+   "00-0012274",
+   "00-0014619",
+   "00-0021381",
+   "00-0029249",
+   "00-0036355"
+  ],
+  "alts": [],
+  "wild": false,
+  "label": "Chargers Handoff",
+  "team": "Chargers",
+  "pool": "chargers",
+  "from": "Dan Fouts",
+  "to": "Justin Herbert"
  }
 }
