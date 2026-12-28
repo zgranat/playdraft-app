@@ -172,6 +172,8 @@ const cases = [
   ['/?utm_source=reddit&utm_content=team-broncos#/handoff?g=broncos', /ALL BRONCOS/, 'reddit/team-broncos', '/'],
   // An ad or tagged team link keeps its own tag.
   ['/t/broncos?utm_source=x&utm_content=test', /ALL BRONCOS/, 'x/test', '/t/broncos'],
+  // The SHARE button's link on a team board: a share, not the Reddit post.
+  ['/t/commanders?via=share', /ALL COMMANDERS/, 'share/team-commanders', '/t/commanders'],
   ...teamIds.map(id => [`/t/${id}`, new RegExp(`ALL ${bonus[id].team}`, 'i'), `reddit/team-${id}`, `/t/${id}`]),
 ];
 const run = async ([url, want, src, at]) => {
