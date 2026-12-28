@@ -42,6 +42,16 @@ for (const d of [HO_DIR, SO_DIR, CA_DIR]) fs.mkdirSync(d, { recursive: true });
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > -1 ? process.argv[i + 1] : d; };
 const force = process.argv.includes("--force");
+// Short clips (Dec 28 2026): Reels averaged 1-7s of watch time on 25-30s
+// clips, so clips now open on a big question card and move faster (about
+// 12-16s): pauses x0.6, no shuffles/stalls/extra think-alouds, one wrong
+// guess. --long renders the old pacing.
+const QUICK = !process.argv.includes("--long");
+// Sound: "game" (the default, Zack's pick on Dec 28 2026: soft taps, key
+// clicks, a chime on a hit and a thud on a miss, all made here, nothing
+// licensed), "none" (silent track) or "game+beat" (the same plus a quiet drum loop
+// made here). Set with --sound or PDX_SOUND.
+const SOUND = (process.argv.includes("--sound") ? process.argv[process.argv.indexOf("--sound") + 1] : process.env.PDX_SOUND) || "game";
 const SITE = arg("--site", "https://www.playdraft.app").replace(/\/$/, "");
 const puzzles = JSON.parse(fs.readFileSync(path.join(root, "public/handoff/puzzles.json"), "utf8"));
 const data = JSON.parse(fs.readFileSync(path.join(root, "public/handoff/players.json"), "utf8"));
@@ -208,14 +218,15 @@ const PHONE_JS = () => {
   });
 };
 
-const captionHtml = (lines, top, cta) => `<!doctype html><html><head><meta charset="utf-8"><style>
+const captionHtml = (lines, top, cta, big) => `<!doctype html><html><head><meta charset="utf-8"><style>
 *{margin:0;padding:0}html,body{background:transparent}
 body{width:1080px;height:1920px;position:relative;font-family:'Inter','Helvetica Neue',Arial,sans-serif}
 .c{position:absolute;left:0;right:0;top:${top}px;display:flex;flex-direction:column;align-items:center}
 .cta{background:#16A34A;color:#fff;font-weight:800;font-size:66px;line-height:1.1;padding:14px 34px;border-radius:18px;text-align:center}
 .cta small{display:block;font-weight:700;font-size:40px;opacity:.95;margin-top:4px}
 .l{background:#fff;color:#000;font-weight:700;font-size:54px;line-height:1.18;padding:6px 22px;border-radius:14px;margin-top:-6px;max-width:960px;text-align:center}
-</style></head><body><div class="c">${cta ? `<div class="cta">▶ PLAY FREE TODAY<small>${cta === true ? "DM us PLAY for the link" : cta}</small></div>` : ""}${lines.map(l => `<div class="l">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("")}</div></body></html>`;
+.big .l{font-size:84px;font-weight:800;padding:10px 30px;border-radius:20px;max-width:1000px}
+</style></head><body${big ? ' class="big"' : ""}><div class="c">${cta ? `<div class="cta">▶ PLAY FREE TODAY<small>${cta === true ? "DM us PLAY for the link" : cta}</small></div>` : ""}${lines.map(l => `<div class="l">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("")}</div></body></html>`;
 
 // Phone status bar drawn over the top of the frame (1080 wide, 66 tall).
 const statusHtml = (clock, bg) => `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -230,6 +241,41 @@ display:flex;align-items:center;justify-content:space-between;padding:0 54px 0 7
 <div class="bat"><i style="width:${Math.round(40 + rnd() * 50)}%"></i></div></div></body></html>`;
 
 // ---------------------------------------------------------------- recorder
+// The sound track, made from scratch (no samples, nothing to license):
+// phone-like taps and key clicks at the recorded moments, a two-note chime on
+// a hit, a low thud on a miss, and with `beat` a quiet 88 bpm kick/hat loop.
+// Returns a 16-bit stereo WAV.
+function soundTrack(cues, secs, beat) {
+  const SR = 44100, n = Math.ceil((secs + .5) * SR), L = new Float32Array(n);
+  let rs = 12345; const R = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
+  const add = (t0, len, f) => { const a = Math.floor(t0 * SR); for (let i = 0; i < len * SR && a + i < n; i++) if (a + i >= 0) L[a + i] += f(i / SR); };
+  const tap = (t, g) => { let p = 0; add(t, .05, x => { p = p * .55 + (R() * 2 - 1) * .45; return g * p * Math.exp(-x * 140) + g * .6 * Math.sin(2 * Math.PI * 180 * x) * Math.exp(-x * 90); }); };
+  const tone = (t, f, len, g) => add(t, len, x => g * Math.sin(2 * Math.PI * f * x) * Math.min(1, x * 200) * Math.exp(-x * 5));
+  for (const c of cues) {
+    if (c.k === "tap") tap(c.t, .35);
+    else if (c.k === "key") tap(c.t, .12 + R() * .05);
+    else if (c.k === "ok") { tone(c.t + .05, 784, .6, .16); tone(c.t + .17, 1175, .9, .14); }
+    else if (c.k === "miss") add(c.t, .25, x => .3 * Math.sin(2 * Math.PI * (110 - 60 * x) * x) * Math.exp(-x * 14));
+  }
+  if (beat) {
+    const step = 60 / 88 / 2;   // eighth notes
+    for (let i = 0, t = .1; t < secs - .3; i++, t += step) {
+      const fade = Math.min(1, t / 1.2, (secs - t) / 1.2) * .5;
+      if (i % 8 === 0 || i % 8 === 5) add(t, .3, x => fade * .55 * Math.sin(2 * Math.PI * (55 + 90 * Math.exp(-x * 30)) * x) * Math.exp(-x * 9));
+      if (i % 8 === 4) { let p = 0; add(t, .18, x => { p = p * .3 + (R() * 2 - 1); return fade * .22 * p * Math.exp(-x * 22); }); }
+      let q = 0; add(t + (i % 2 ? .02 : 0), .04, x => { const w = R() * 2 - 1; const hp = w - q; q = w; return fade * (i % 2 ? .05 : .08) * hp * Math.exp(-x * 90); });
+    }
+  }
+  let peak = 0; for (const v of L) peak = Math.max(peak, Math.abs(v));
+  const g = peak > .9 ? .9 / peak : 1;
+  const buf = Buffer.alloc(44 + n * 4);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22); buf.writeUInt32LE(SR, 24); buf.writeUInt32LE(SR * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34);
+  buf.write("data", 36); buf.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) { const v = Math.round(Math.max(-1, Math.min(1, L[i] * g)) * 32767); buf.writeInt16LE(v, 44 + i * 4); buf.writeInt16LE(v, 46 + i * 4); }
+  return buf;
+}
+
 // Records one session. `play(pg, h)` drives the page; h.say() queues a caption
 // at the current moment; returns the mp4 path.
 async function recordClip(browser, { date, hash, play, out }) {
@@ -259,6 +305,12 @@ async function recordClip(browser, { date, hash, play, out }) {
   await pg.clock.setSystemTime(new Date(`${date}T17:00:00Z`));
   await pg.goto(`${SITE}/${hash}`, { waitUntil: "networkidle" });
   await pg.waitForTimeout(900);
+  // The Four Downs how-to popup is closed before filming starts, so the
+  // clip (and its cover frame) opens on the board, not on the rules.
+  if (hash.startsWith("#/four-downs")) {
+    const howTo = pg.getByRole("button", { name: /^(GOT IT.*|PLAY)$/ }).first();
+    if (await howTo.isVisible().catch(() => false)) { await howTo.click(); await pg.waitForTimeout(700); }
+  }
   // Status bar color: the site header's background.
   const bg = await pg.evaluate(() => {
     let el = document.elementFromPoint(200, 10);
@@ -269,16 +321,19 @@ async function recordClip(browser, { date, hash, play, out }) {
   await pg.waitForTimeout(400);
   const wall0 = Date.now() / 1000;   // CDP timestamps are wall-clock seconds
   const caps = [];
+  const sfx = [];   // { t, k }: sound cues, used when SOUND isn't "none"
   const now = () => Date.now() / 1000 - wall0;
   let emojiLeft = rnd() < .5 ? 1 : 2;
   const h = {
-    pause: (a, b = a) => pg.waitForTimeout(Math.round(a + rnd() * (b - a))),
+    pause: (a, b = a) => pg.waitForTimeout(Math.round((a + rnd() * (b - a)) * (QUICK ? 0.6 : 1))),
     // Caption from now for `dur` seconds (or until the next caption at that spot).
     say: (lines, { at = "low", dur = 2.2 } = {}) => {
       const has = lines.some(l => plain(l) !== l);
       if (has && emojiLeft > 0 && rnd() < .6) emojiLeft--; else lines = lines.map(plain).filter(Boolean);
-      caps.push({ lines, top: at === "top" ? 150 : at === "mid" ? 820 : 1290, from: now(), to: now() + dur }); },
-    async tap(loc) { await loc.scrollIntoViewIfNeeded().catch(() => {}); await loc.tap(); },
+      // "hook": the opening question, big, over the middle of the board.
+      caps.push({ lines, top: at === "top" ? 150 : at === "hook" ? 640 : at === "mid" ? 820 : 1290, big: at === "hook", from: now(), to: now() + dur }); },
+    async tap(loc) { await loc.scrollIntoViewIfNeeded().catch(() => {}); sfx.push({ t: now(), k: "tap" }); await loc.tap(); },
+    sfx: k => sfx.push({ t: now(), k }),
     // Types like a thumb: uneven gaps, a pause between words, maybe one typo fixed.
     async type(text, { typo = false } = {}) {
       const at = typo ? 2 + Math.floor(rnd() * Math.max(1, text.length - 4)) : -1;
@@ -290,15 +345,17 @@ async function recordClip(browser, { date, hash, play, out }) {
           await pg.keyboard.press("Backspace"); await h.pause(110, 170);
           await pg.keyboard.press("Backspace"); await h.pause(140, 220);
         }
+        sfx.push({ t: now(), k: "key" });
         await pg.keyboard.type(ch);
         await h.pause(ch === " " ? 160 : 75, ch === " " ? 320 : 190);
       }
     },
     // Deletes the last n characters, a bit faster than typing (holding backspace).
-    async erase(n) { for (let i = 0; i < n; i++) { await pg.keyboard.press("Backspace"); await h.pause(60, 110); } },
+    async erase(n) { for (let i = 0; i < n; i++) { sfx.push({ t: now(), k: "key" }); await pg.keyboard.press("Backspace"); await h.pause(60, 110); } },
     // Stops to think: a long pause, sometimes a small scroll down and back
     // (re-reading the clue), the way people stare at a puzzle.
     async think(a = 1800, b = 2800) {
+      if (QUICK) return h.pause(a * .6, b * .6);
       if (rnd() < .5) { await h.scroll(70 + rnd() * 60); await h.pause(700, 1000); await h.scroll(-(70 + rnd() * 60)); }
       await h.pause(a, b);
     },
@@ -313,9 +370,10 @@ async function recordClip(browser, { date, hash, play, out }) {
   const tEnd = now() + 0.1;
   // End: the question, then a plain "where to play" line in the same caption
   // style (no ad-style button).
-  caps.push({ lines: (info.end || []).map(plain), top: 1290, from: tEnd, to: tEnd + 2.8 });
-  caps.push({ lines: [pick([`it's free. playdraft.app`, `playdraft.app if you wanna try`, `free on playdraft.app, no app needed`, `it's on playdraft.app (free)`])], top: 150, from: tEnd + 0.6, to: tEnd + 2.8 });
-  await pg.waitForTimeout(2900);
+  const tail = QUICK ? 2.4 : 2.8;
+  caps.push({ lines: (info.end || []).map(plain), top: 1290, from: tEnd, to: tEnd + tail });
+  caps.push({ lines: [pick([`it's free. playdraft.app`, `playdraft.app if you wanna try`, `free on playdraft.app, no app needed`, `it's on playdraft.app (free)`])], top: 150, from: tEnd + 0.4, to: tEnd + tail });
+  await pg.waitForTimeout(tail * 1000 + 100);
   const tStop = now();
   await cdp.send("Page.stopScreencast");
   await ctx.close();
@@ -336,7 +394,7 @@ async function recordClip(browser, { date, hash, play, out }) {
   const cap = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
   const inputs = [];
   for (const [i, c] of caps.entries()) {
-    await cap.setContent(captionHtml(c.lines, c.top, c.cta));
+    await cap.setContent(captionHtml(c.lines, c.top, c.cta, c.big));
     const f = path.join(tmp, `cap${i}.png`);
     await cap.screenshot({ path: f, omitBackground: true });
     inputs.push(f);
@@ -352,10 +410,13 @@ async function recordClip(browser, { date, hash, play, out }) {
   caps.forEach((c, i) => filter.push(`[v${i}][${i + 2}:v]overlay=0:0:enable='between(t,${c.from.toFixed(2)},${c.to.toFixed(2)})'[v${i + 1}]`));
   const args = ["-y", "-loglevel", "error", "-framerate", "30", "-i", path.join(seqDir, "f%05d.jpg"), "-i", sb];
   for (const f of inputs) args.push("-i", f);
-  args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-    "-filter_complex", filter.join(";"), "-map", `[v${caps.length}]`, "-map", `${inputs.length + 2}:a`, "-shortest",
+  const wav = path.join(tmp, "sound.wav");
+  if (SOUND !== "none") fs.writeFileSync(wav, soundTrack(sfx, k / 30, SOUND.includes("beat")));
+  if (SOUND !== "none") args.push("-i", wav);
+  else args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100");
+  args.push("-filter_complex", filter.join(";"), "-map", `[v${caps.length}]`, "-map", `${inputs.length + 2}:a`, "-shortest",
     "-r", "30", "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", "21", "-g", "30",
-    "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out);
+    "-c:a", "aac", "-b:a", SOUND === "none" ? "64k" : "128k", "-movflags", "+faststart", out);
   execFileSync("ffmpeg", args);
   fs.rmSync(tmp, { recursive: true, force: true });
   return { secs: k / 30, caps, ...info };
@@ -394,29 +455,37 @@ function handoffPlay(pz, { hook, end } = {}) {
   let pool = data.players.filter(p => ok(p) && [...teamsHO(p)].some(t => teamsHO(A).has(t)));
   if (!pool.length) pool = data.players.filter(p => ok(p) && [...yrs(p)].some(y => yrs(A).has(y)) && !teamsHO(p).has(mainTeam(B)));
   pool.sort((x, y) => x.r - y.r);
-  const fumbles = pool.slice(0, mids.length >= 3 ? 1 : rnd() < .5 ? 1 : 2);
+  const fumbles = pool.slice(0, QUICK || mids.length >= 3 ? 1 : rnd() < .5 ? 1 : 2);
   if (!fumbles.length) throw new Error("handoff: no fumble candidate");
   const sharedTeam = p => [...teamsHO(p)].find(t => teamsHO(A).has(t));
   return async (pg, h) => {
-    h.say(hook || pick([
+    if (QUICK) {
+      // Opening card: the question, big, from the first frame.
+      h.say(hook || pick([
+        [`${A.n} to ${B.n}`, `can you connect them?`],
+        [`${A.n} to ${B.n}`, `teammates only. go`],
+        [`connect ${A.n}`, `to ${B.n}`],
+      ]), { at: "hook", dur: 2.2 });
+      await h.pause(1900, 2200);
+    } else h.say(hook || pick([
       [`${A.n} to ${B.n}`, `in ${pz.par} links. let's see`],
       [`today's handoff:`, `${A.n} to ${B.n}`, `this can't be that hard`],
       [`how do i get from ${A.n}`, `to ${B.n}`],
       [`ok ${A.n} to ${B.n}`, `only teammates count. easy`],
       [`connect ${A.n}`, `to ${B.n}?? 🤔`],
     ]), { at: "top", dur: 3.4 });
-    await h.pause(1700, 2300);
+    if (!QUICK) await h.pause(1700, 2300);
     const input = pg.getByLabel("Name the next player");
     // Thinking out loud: what they know about the two players (both are on
     // screen, so this gives nothing away).
-    h.say(pick([
+    if (!QUICK) h.say(pick([
       [`ok ${A.n}. mostly the ${nick(mainTeam(A))}...`, `who else was there`],
       [`${A.n}. ${nick(mainTeam(A))} mostly`, `hmm`],
       [`who played with ${A.n}...`],
     ]), { at: "mid", dur: 3.2 });
-    await h.think(1600, 2400);
+    if (!QUICK) await h.think(1600, 2400);
     // One nostalgia line when an older (retired) player is on the board.
-    const old = [A, B].find(retired);
+    const old = QUICK ? null : [A, B].find(retired);
     if (old) {
       h.say([pick(old.r < 200
         ? [`man, ${old.n} was great`, `prime ${old.n} 🥹`, `forgot how good ${old.n} was`]
@@ -436,12 +505,13 @@ function handoffPlay(pz, { hook, end } = {}) {
       }
       await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(f.n)}\\b`) }).first());
       await pg.getByText(/Incomplete\./).first().waitFor({ timeout: 3000 });
+      h.sfx("miss");
       h.say(i === 0 ? pick([[`nope 💀`], [`wait they were never`, `there at the same time??`], [`incomplete lol`], [`i was so sure`], [`how was that not right 😭`]]) : [pick([`not him either 😭`, `ok i'm cooked`, `bro`, `come on`])], { dur: 1.9 });
       await h.pause(1900, 2400);
       await h.tap(input);
       await h.pause(400, 700);
     }
-    await h.think(1200, 2000);
+    if (!QUICK) await h.think(1200, 2000);
     // The real links, typed under a blur.
     await h.blurInput(true);
     await h.blur([...mids.map(p => ({ text: p.n, up: 2 })), { re: "^Teammates ·|^🃏 Wild card ·", up: 0 }, { text: "THE 1ST-DOWN TOUCHDOWN", up: 1 }]);
@@ -465,6 +535,7 @@ function handoffPlay(pz, { hook, end } = {}) {
       window.scrollBy({ top: Math.max(tdBottom, Math.min(top, tdBottom + 400)), behavior: "smooth" });
     });
     const down = ["1st", "2nd", "3rd", "4th"][fumbles.length];
+    h.sfx("ok");
     h.say(pick([[`TOUCHDOWN 😤`, `${down} down tho`], [`finally`, `${down} down but it counts`], [`got it on ${down} down`], [`TD. took me long enough`]]), { dur: 2.6 });
     await h.pause(2600, 3000);
     return { game: "handoff", end: end || [pick([`can you do it on 1st down?`, `you get it in fewer?`, `send this to the group chat`, `how fast did you get it`, `there's a shorter way i bet`])] };
@@ -475,7 +546,7 @@ function handoffPlay(pz, { hook, end } = {}) {
 // just wrong), clear, then solve the gimme group under a blur.
 function fourDownsPlay() {
   return async (pg, h) => {
-    await h.pause(1200, 1600);
+    if (!QUICK) await h.pause(1200, 1600);   // quick clips open on the hook
     const gotIt = pg.getByRole("button", { name: /^(GOT IT.*|PLAY)$/ }).first();   // the how-to-play popup
     if (await gotIt.isVisible().catch(() => false)) { await h.tap(gotIt); await h.pause(700, 1000); }
     const names = (await pg.locator("button").allInnerTexts()).map(s => s.replace(/\s+/g, " ").trim().toUpperCase());
@@ -487,16 +558,16 @@ function fourDownsPlay() {
     const trap = groups[2 + Math.floor(rnd() * 2)];
     const decoy = pick(groups[1].players);
     const wrong = [...trap.players.slice(0, 3), decoy];
-    h.say(pick([
+    h.say(QUICK ? pick([[`16 NFL players`, `find the 4 groups`], [`four downs #${round}`, `find all 4 groups?`]]) : pick([
       [`four downs #${round}`, `16 names. 4 groups. no help`],
       [`everyone says the first`, `group is easy...`],
       [`find the 4 groups`, `how hard can it be 🏈`],
       [`four downs before work`, `let's go`],
       [`ok today's four downs`, `i already see one group`],
-    ]), { at: "top", dur: 3.2 });
+    ]), { at: QUICK ? "hook" : "top", dur: QUICK ? 2.2 : 3.2 });
     const tile = n => pg.getByRole("button", { name: n, exact: true }).first();
     await h.pause(1500, 2200);
-    if (rnd() < .6) {
+    if (!QUICK && rnd() < .6) {
       h.say([pick([`hmm`, `ok let me shuffle`, `i need to see these differently`])], { at: "mid", dur: 1.8 });
       await h.tap(pg.getByText("SHUFFLE", { exact: true }));
       await h.think(1400, 2000);
@@ -508,10 +579,10 @@ function fourDownsPlay() {
     await h.pause(600, 1000);
     await h.tap(pg.getByText("SUBMIT", { exact: true }));
     await h.pause(300, 400);
+    h.sfx("miss");
     h.say([pick([`ONE AWAY?? 😭`, `one away. which one`, `nooo one away`, `one away again`, `i hate this game`])], { dur: 2.2 });
     await h.pause(2200, 2600);
-    h.say([pick([`ok which one doesn't fit`, `one of these is lying to me`, `hmm`])], { at: "mid", dur: 2 });
-    await h.think(1200, 1800);
+    if (!QUICK) { h.say([pick([`ok which one doesn't fit`, `one of these is lying to me`, `hmm`])], { at: "mid", dur: 2 }); await h.think(1200, 1800); }
     await h.tap(pg.getByText("CLEAR", { exact: true }));
     await h.pause(1100, 1600);
     // The gimme, blurred tile by tile as it's tapped.
@@ -524,6 +595,7 @@ function fourDownsPlay() {
     await h.pause(500, 800);
     await h.tap(pg.getByText("SUBMIT", { exact: true }));
     await h.pause(900, 1200);
+    h.sfx("ok");
     h.say(pick([[`1 down, 3 to go`, `already lost a down 💀`], [`one group. three left`, `and one down gone`], [`ok one. this is gonna take a while`]]), { dur: 2.4 });
     await h.pause(2300, 2600);
     return { game: "fourdowns", round, end: [pick([`how many downs did you need?`, `bet you can't get all 4`, `send this to your league chat`, `the last group is evil today`])] };
@@ -534,24 +606,24 @@ function fourDownsPlay() {
 // lock it, results blurred.
 function startSitPlay() {
   return async (pg, h) => {
-    await h.pause(400, 600);
+    if (!QUICK) await h.pause(400, 600);   // quick clips open on the hook
     const head = (await pg.locator("body").innerText()).replace(/\s+/g, " ");
     const season = (head.match(/THE SEASON (\d{4})/i) || [])[1] || "";
     const week = (head.match(/WEEK (\d+)/i) || [])[1] || "";
     const cards = () => pg.locator('button:has-text("PTS/G")');
     const qbs = (await cards().allInnerTexts()).map(s => s.split("\n")[1]).filter(Boolean);
     const last = n => (n || "").split(" ").slice(-1)[0].toLowerCase();
-    h.say(pick([
+    h.say(QUICK ? pick([[`week ${week}, ${season}`, `${last(qbs[0])} or ${last(qbs[1])}?`], [`it's ${season}. week ${week}`, `who are you starting?`]]) : pick([
       [`it's week ${week}, ${season}`, `${last(qbs[0])} or ${last(qbs[1])}? 🤔`],
       [`start/sit but it's ${season}`, `you only get what you knew at kickoff`],
       [`week ${week}, ${season}.`, `who you starting at QB`],
       [`taking it back to ${season}`, `week ${week}. who you starting?`],
       [`${season} start/sit 🥹`, `week ${week}. throwback`],
-    ]), { at: "top", dur: 3.4 });
+    ]), { at: QUICK ? "hook" : "top", dur: QUICK ? 2.2 : 3.4 });
     await h.pause(2200, 2800);
-    const stallAt = 2 + Math.floor(rnd() * 4);   // not call 1: the hook already names those QBs
+    const stallAt = QUICK ? -1 : 2 + Math.floor(rnd() * 4);   // not call 1: the hook already names those QBs
     // Two other calls get a nostalgia line about the player being started.
-    const nostAt = [1, 2, 3, 4, 5].filter(x => x !== stallAt).sort(() => rnd() - .5).slice(0, 2);
+    const nostAt = [1, 2, 3, 4, 5].filter(x => x !== stallAt).sort(() => rnd() - .5).slice(0, QUICK ? 1 : 2);
     // A card's text: name, "RB · NYJ @ BAL", season-to-date PTS/G (shown on
     // the card, so a line about it gives nothing away).
     const GOOD = { QB: 20, RB: 15, WR: 14, TE: 11 };
@@ -587,6 +659,7 @@ function startSitPlay() {
       await h.pause(300, 500);
     }
     await h.pause(1200, 1700);
+    h.sfx("ok");
     h.say([pick([`locking it in 🔒`, `ok locked. pray for me`, `locked. no regrets`])], { dur: 1.8 });
     await h.pause(500, 900);
     await h.tap(pg.getByText(/LOCK LINEUP/).first());
