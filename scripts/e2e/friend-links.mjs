@@ -250,7 +250,8 @@ expect(teams.every(([t2]) => fs.existsSync(path.join(root, `build/team/${t2}.htm
   expect((await page.evaluate(() => window.__shared))[0].endsWith('/f/commanders/giants-3'), 'Friend can send one back');
   await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).click(); await page.waitForTimeout(400);
   expect((await page.evaluate(() => window.__shared))[1].startsWith('Lawrence Taylor to Malik Nabers in 3 plays. Who can match that?'), 'Perfect score, same puzzle: asks who can match it, not beat it');
-  await page.getByRole('link', { name: /Now play today's Handoff/ }).click(); await settle();
+  await page.getByRole('link', { name: /TODAY'S HANDOFF/ }).click(); await settle();
+  expect(evs(id).includes('bonus_next'), "Tapping today's Handoff sends bonus_next");
   expect(new URL(page.url()).pathname === '/', "Today's daily Handoff: team address dropped");
   expect(!(await has(page, 'A FRIEND SENT YOU THIS')) && !(await sendBtn(page).isVisible()), "Today's daily Handoff: no friend banner, no send button");
   await ctx.close();

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } from "./startSitUi";
 import NextUp, { UpNext, askShowing } from "./NextUp";
 import { threadsIntentUrl } from "./threadsIntent";
-import { saveLine } from "./daily";
+import { saveLine, etDay } from "./daily";
 import { teamList, parseFriend, friendIntro, friendResult, friendText } from "./friend";
 
 /* ------------------------------------------------------------------ *
@@ -327,6 +327,16 @@ export default function Handoff({ onExit, dark = false }) {
     return { ...puzzles[key], key, number: keys.indexOf(key) + 1 };
   }, [puzzles, day, bonus, gid]);
 
+  // For team boards: the daily pair that's waiting, or tomorrow's once today's is done.
+  const nextDaily = useMemo(() => {
+    if (!puzzle || !puzzle.team || !puzzles || !daily) return null;
+    const pairOn = k => {
+      const p = puzzles[k], n = id => (daily.players.find(x => x.id === id) || {}).n;
+      return p && n(p.a) && n(p.b) ? [n(p.a), n(p.b)] : null;
+    };
+    return { today: pairOn(day), tomorrow: pairOn(etDay(1)) };
+  }, [puzzle, puzzles, daily, day]);
+
   // The friend whose link this is, if any. Opening your own sent link doesn't count.
   const friend = useMemo(() => (puzzle && puzzle.team ? parseFriend(fromCode, puzzle.teams) : null), [puzzle, fromCode]);
   const friendLink = friend ? `${gid}/${fromCode}` : "";
@@ -336,7 +346,7 @@ export default function Handoff({ onExit, dark = false }) {
   if (!data || !puzzle || !linker) return <Shell C={C}><div style={{ minHeight: "60vh" }} /></Shell>;
   const A = byId.get(puzzle.a), B = byId.get(puzzle.b);
   if (!A || !B) return <Shell C={C}><p style={{ color: C.muted }}>Today's Handoff is being rebuilt. Check back soon.</p></Shell>;
-  return <Board key={puzzle.key} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} onExit={onExit}
+  return <Board key={puzzle.key} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} onExit={onExit} nextDaily={nextDaily}
     friend={friend} ownLink={!!friendLink && sentLinks().includes(friendLink)} />;
 }
 
@@ -348,7 +358,7 @@ function Shell({ C, children }) {
   );
 }
 
-function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, friend, ownLink }) {
+function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDaily, friend, ownLink }) {
   const SK = puzzle.bonus ? BONUS_STORE : STORE;
   const saved = load(SK);
   // A saved board only belongs to this exact pair: if a day's puzzle is ever
@@ -828,6 +838,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, friend,
               )}
             </div>
           )}
+          {puzzle.team && <DailyRow C={C} pairs={nextDaily} />}
           {!puzzle.bonus && <UpNext current="handoff" dark={dark} won={done === "won"} />}
           <div style={{ marginTop: "16px", textAlign: "left" }}>
             <div style={label}>{drive ? "ONE OF THE SHORTEST DRIVES" : "THE 1ST-DOWN TOUCHDOWN"}</div>
@@ -849,7 +860,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, friend,
               <div key={k}><div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "26px" }}>{n}</div><div style={label}>{k}</div></div>
             ))}
           </div>}
-          {puzzle.bonus
+          {puzzle.team ? null : puzzle.bonus
             ? <a href="#/handoff" style={{ display: "block", marginTop: "12px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "18px", color: ACCENT, textDecoration: "none" }}>Now play today's Handoff →</a>
             : <div style={{ fontSize: "13px", color: C.dim, marginTop: "12px" }}>A new pair drops at midnight ET.</div>}
           {!puzzle.bonus && <NextUp current="handoff" dark={dark} />}
@@ -868,6 +879,38 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, friend,
   );
 }
 
+
+/* A team board is one-off, so its result points at the daily: today's pair, or
+   tomorrow's if today's is already done. Sits under the group chat button. */
+function DailyRow({ C, pairs }) {
+  const daily = load();
+  const played = !!daily.done && daily.day === todayKey();
+  const pair = pairs && (played ? pairs.tomorrow : pairs.today);
+  const kicker = { display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: "13px", letterSpacing: "1.2px", color: C.dim };
+  const names = { display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: "20px", lineHeight: 1.1, color: C.fg };
+  const box = { display: "flex", alignItems: "center", gap: "10px", marginTop: "16px", padding: "10px 12px", borderRadius: "10px", textAlign: "left", textDecoration: "none" };
+  if (played) {
+    return (
+      <div style={{ ...box, border: `1px solid ${C.line}` }}>
+        <span>
+          <span style={kicker}>TOMORROW'S HANDOFF</span>
+          {pair && <span style={names}>{pair[0]} ➜ {pair[1]}</span>}
+          <span style={{ display: "block", fontSize: "13px", color: C.muted, marginTop: "2px" }}>You've played today's. Next one's up at midnight ET.</span>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <a href="#/handoff" onClick={() => evRaw("bonus_next")} style={{ ...box, border: `2px solid ${ACCENT}` }}>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={kicker}>TODAY'S HANDOFF</span>
+        <span style={names}>{pair ? `${pair[0]} ➜ ${pair[1]}` : "Two new players"}</span>
+        <span style={{ display: "block", fontSize: "13px", color: C.muted, marginTop: "2px" }}>Any team counts. New pair every night at midnight ET.</span>
+      </span>
+      <span style={{ flex: "none", fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "16px", color: "#fff", background: ACCENT, padding: "5px 12px", clipPath: "polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)" }}>PLAY</span>
+    </a>
+  );
+}
 
 /* Daily reminder signup, shared with the other games (/api/subscribe and the
    draft_sub flag), so one signup covers all three. */
