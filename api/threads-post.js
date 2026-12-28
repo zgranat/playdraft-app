@@ -156,7 +156,13 @@ export function buildPost(feed, today) {
 const dayPick = (key, arr) => { let x = 2166136261; for (const c of String(key)) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return arr[(x >>> 7) % arr.length]; };
 const clipCta = (key, where) => where === 'ig'
   ? dayPick(key + 'c', ['free, no app. dm us PLAY and we send the link', 'link in bio (free). or dm us PLAY', 'dm PLAY for the link, it\'s free'])
-  : dayPick(key + 'c', ['free at playdraft.app', 'playdraft.app, free, no app', 'it\'s at playdraft.app (link in bio)']);
+  : where === 'tiktok'
+    // TikTok reads fantasy football, matchups and "free at <site>" as
+    // gambling-like (Dec 19 clip restricted under Regulated Goods): TikTok
+    // captions are plain trivia, no site address, no "free".
+    ? dayPick(key + 'c', ['new football trivia puzzle every day', 'how would you solve it?', 'daily football puzzle, link in bio'])
+    : dayPick(key + 'c', ['free at playdraft.app', 'playdraft.app, free, no app', 'it\'s at playdraft.app (link in bio)']);
+const TIKTOK_TAGS = '#nfl #nfltrivia #footballtrivia';
 const CLIP_TAGS_IG = '#nfl #fantasyfootball #nfltrivia';
 const handoffClipText = (h, where, key) => {
   const a = h.a, b = h.b;
@@ -201,7 +207,10 @@ export function buildGameClip(feed, today, r, where = 'ig') {
   const ssDay = daysBetween(feed.ssLaunch, today);
   const b = feed.startSit[ssDay % feed.startSit.length];
   const qb = b.qbs && b.qbs.length >= 2 ? ` ${b.qbs[0]} or ${b.qbs[1]}?` : '';
-  const line = dayPick(today, [
+  const line = where === 'tiktok' ? dayPick(today, [
+    `football history trivia: week ${b.week}, ${b.season}.${qb} who would you have started?`,
+    `a ${b.season} football memory test. pick the best players from that week`,
+  ]) : dayPick(today, [
     `start/sit, week ${b.week} ${b.season}.${qb.toLowerCase().replace(/^ /, ' ')} you only know what you knew at kickoff`,
     `set a week ${b.week} ${b.season} lineup and see if you beat the house. i did not`,
     `week ${b.week}, ${b.season}.${qb} no looking it up`,
@@ -224,7 +233,8 @@ export function buildGameDayClip(g, video) {
     id: g.id,
     text: head,
     ig: { game: 'gameclip', hashtags: CLIP_TAGS_IG, text: `${head}\n\n${clipCta(g.id, 'ig')}${tags ? `\n\n${tags}` : ''}`, video },
-    tiktok: { game: 'tiktok', what: 'video', text: `${head}\n\n${clipCta(g.id, 'tiktok')}\n\n#nfl #fantasyfootball #${String(g.away).toLowerCase()} #${String(g.home).toLowerCase()}`, video },
+    // TikTok: no matchup, kickoff time or team tags (they read like a betting preview there).
+    tiktok: { game: 'tiktok', what: 'video', text: `teammate puzzle: connect ${g.qbA.n} to ${g.qbB.n} through players who played with both\n\n${clipCta(g.id, 'tiktok')}\n\n${TIKTOK_TAGS}`, video },
     youtube: youtubePost(head, video, g.id, 'gameday', [String(g.away).toLowerCase(), String(g.home).toLowerCase()]),
   };
 }
@@ -241,7 +251,7 @@ function youtubePost(line, video, key, campaign, extraTags = []) {
   return { game: 'youtube', title, text, video, tags: ['nfl', 'fantasy football', 'nfl trivia', 'football puzzle', ...extraTags] };
 }
 export function buildYouTube(feed, today) {
-  const t = buildTikTok(feed, today, 'video');
+  const t = clipBase(feed, today, 'youtube');   // YouTube keeps the regular captions
   if (!t) return null;
   const r = (feed.reels || []).find(x => x.date === today);
   return { ...youtubePost(t.text, t.video, today, r ? r.game : 'handoff'), n: t.n };
@@ -249,15 +259,21 @@ export function buildYouTube(feed, today) {
 
 // TikTok (posted through Zernio, see postTikTok): ?kind=tiktok posts today's
 // clip, ?kind=tiktok&what=carousel today's photo carousel (stills of the clip).
-export function buildTikTok(feed, today, what) {
-  const hashtags = '#nfl #fantasyfootball #nfltrivia';
-  let base = null;
+// Today's clip and its caption for `where` (tiktok or youtube).
+function clipBase(feed, today, where) {
   const r = (feed.reels || []).find(x => x.date === today);
-  if (r) base = buildGameClip(feed, today, r, 'tiktok');
-  else {
-    const h = (feed.handoff || []).find(x => x.date === today);
-    if (h && h.reel) base = { n: h.n, video: `${SITE}/handoff/reels/${h.date}.mp4`, text: handoffClipText(h, 'tiktok', today) };
-  }
+  if (r) return buildGameClip(feed, today, r, where);
+  const h = (feed.handoff || []).find(x => x.date === today);
+  if (h && h.reel) return { n: h.n, video: `${SITE}/handoff/reels/${h.date}.mp4`, text: handoffClipText(h, where, today) };
+  return null;
+}
+export function buildTikTok(feed, today, what) {
+  const hashtags = TIKTOK_TAGS;
+  const r = (feed.reels || []).find(x => x.date === today);
+  // Start/Sit clips show fantasy points, matchups and "beat the House", which
+  // TikTok treats as gambling-like: skip them there unless TIKTOK_STARTSIT=1.
+  if (r && r.game === 'startsit' && process.env.TIKTOK_STARTSIT !== '1') return null;
+  const base = clipBase(feed, today, 'tiktok');
   if (!base) return null;
   const text = `${base.text}\n\n${hashtags}`;
   if (what === 'carousel') {
