@@ -25,7 +25,7 @@
 // ?kind=youtube (4pm ET) posts today's clip as a YouTube Short through Zernio;
 // game-day clips go to YouTube too (in ?kind=gameclip).
 // ?kind=check (9:30pm ET) confirms today's posts went out and re-runs the missing
-// ones (lib/deliveries.js); with &dry=1 it only reports.
+// ones (lib/deliveries.js); with &dry=1, or before 9pm ET, it only reports.
 // ?dry=1 returns the post text without publishing.
 
 import { waitFinished, publishWhenReady, threadsPublish, alertHtml, StillProcessing } from '../lib/publish.js';
@@ -433,6 +433,10 @@ export default async function handler(req, res) {
       await redis('SET', key, String(out.id || 'ok'), 'EX', 3 * 86400);
       return res.status(200).json({ ok: true, today, ...out });
     } catch (e) {
+      if (alreadySent(e)) {
+        await redis('SET', key, 'duplicate', 'EX', 3 * 86400);
+        return res.status(200).json({ skipped: 'already posted today', today });
+      }
       await alert(e.message, 'YouTube').catch(() => {});
       return res.status(500).json({ error: e.message, today });
     }
@@ -446,6 +450,10 @@ export default async function handler(req, res) {
       await redis('SET', key, String(out.id || 'ok'), 'EX', 3 * 86400);
       return res.status(200).json({ ok: true, today, ...out });
     } catch (e) {
+      if (alreadySent(e)) {
+        await redis('SET', key, 'duplicate', 'EX', 3 * 86400);
+        return res.status(200).json({ skipped: 'already posted today', today, what: post.what });
+      }
       await alert(e.message, 'TikTok').catch(() => {});
       return res.status(500).json({ error: e.message, today });
     }
@@ -750,6 +758,9 @@ async function zernio(pathAndQuery, body) {
   }
   return j;
 }
+// Zernio's 409: this exact post is already up or on its way (an overlapping run
+// sent it), so it is not a failure.
+const alreadySent = (e) => /\/posts 409: .*exact content is already/.test(e.message);
 async function zernioAccount(platform, envId) {
   if (envId) return envId;
   const a = await zernio(`/accounts?platform=${platform}`);
