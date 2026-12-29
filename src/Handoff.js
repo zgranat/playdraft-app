@@ -633,7 +633,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
       <div style={{ width: "3px", alignSelf: "stretch", minHeight: "26px", borderRadius: "2px",
         background: pending ? C.line : l.kind === "team" ? (CLUB[l.team] || ACCENT) : "#EAB308" }} />
       <div style={{ fontSize: "13px", fontWeight: 600, color: pending ? C.dim : C.muted }}>
-        {pending ? "…" : l.kind === "team" ? `Teammates · ${l.label}` : `🃏 Wild card · ${l.label}`}
+        {pending ? "…" : l.kind === "team" ? `Years together: ${l.label}` : `🃏 Wild card · ${l.label}`}
       </div>
     </div>
   );
@@ -849,7 +849,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
             </div>
             {answer.slice(1).map((p, i) => {
               const l = linker(answer[i], p);
-              return l ? <div key={p.id} style={{ fontSize: "13px", color: C.muted, marginTop: "2px" }}>{answer[i].n} ➜ {p.n}: {l.kind === "team" ? l.label : `🃏 ${l.label}`}</div> : null;
+              return l ? <div key={p.id} style={{ fontSize: "13px", color: C.muted, marginTop: "2px" }}>{answer[i].n} ➜ {p.n}: {l.kind === "team" ? `together in ${l.label}` : `🃏 ${l.label}`}</div> : null;
             })}
             {alsoPar.length > 0 && (
               <div style={{ fontSize: "13px", color: C.muted, marginTop: "8px" }}>

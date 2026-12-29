@@ -514,7 +514,7 @@ function handoffPlay(pz, { hook, end } = {}) {
     if (!QUICK) await h.think(1200, 2000);
     // The real links, typed under a blur.
     await h.blurInput(true);
-    await h.blur([...mids.map(p => ({ text: p.n, up: 2 })), { re: "^Teammates ·|^🃏 Wild card ·", up: 0 }, { text: "THE 1ST-DOWN TOUCHDOWN", up: 1 }]);
+    await h.blur([...mids.map(p => ({ text: p.n, up: 2 })), { re: "^(Years together:|Teammates ·)|^🃏 Wild card ·", up: 0 }, { text: "THE 1ST-DOWN TOUCHDOWN", up: 1 }]);
     h.say(pick([[`ok wait i got it`], [`OH wait`], [`hold on...`]]).concat(pick([[`(blurring it so i don't spoil it)`], [`(not showing the answer)`], [`(no spoilers 🤫)`], []])), { dur: 2.6 });
     for (const [i, p] of mids.entries()) {
       if (i > 0) { await h.pause(700, 1100); await h.tap(input); }
