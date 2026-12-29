@@ -25,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from mine_handoff import FIRST, REL, Graph, connectors, get, on_team, KNOWN_OFF  # noqa: E402
+from handoff_photos import mark  # noqa: E402
 
 # id: (team label, start player, end player, preferred route player)
 PAIRS = {
@@ -564,6 +565,7 @@ def build_pool(cfg):
     missing = set(fame) - {name_key(p["n"]) for p in players}
     assert not missing, f"not on a {cfg['team']} roster: {missing}"
     players.sort(key=lambda p: (p["r"], p["n"]))
+    mark(players)   # free photos for players whose NFL photo is a blank helmet
     return {"since": cfg["since"], "only": cfg["team"], "colleges": list(schools), "coaches": {}, "players": players}
 
 

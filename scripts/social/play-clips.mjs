@@ -289,6 +289,9 @@ async function recordClip(browser, { date, hash, play, out }) {
   });
   await ctx.addInitScript(PHONE_JS);
   await ctx.route(/\/api\//, r => r.fulfill({ status: 204, body: "" }));
+  // Our Wikimedia photos need a credit, and a clip has no room for one, so
+  // clips show the NFL picture instead (scripts/handoff_photos.py).
+  await ctx.route(/\/handoff\/faces\//, r => r.abort());
   for (const f of ["puzzles.json", "players.json", "bonus.json"]) {
     await ctx.route(new RegExp(`/handoff/${f.replace(".", "\\.")}`), r =>
       r.fulfill({ status: 200, contentType: "application/json", body: fs.readFileSync(path.join(root, "public/handoff", f)) }));

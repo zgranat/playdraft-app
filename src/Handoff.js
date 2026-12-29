@@ -256,7 +256,7 @@ const posName = p => POS_NAME[p] || p;
 const initials = n => n.split(/\s+/).filter(w => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).map(w => w[0].toUpperCase() + ".").join(" ");
 
 const lastTeam = p => (p && p.s.length ? splitStint(p.s[p.s.length - 1])[0] : "");
-const face = p => ({ name: p.n, team: lastTeam(p), shot: p.h || "" });
+const face = p => ({ name: p.n, team: lastTeam(p), shot: p.h || "", own: p.ph ? `/handoff/faces/${p.id}.jpg` : "" });
 
 const ORD = ["1st", "2nd", "3rd", "4th"];
 function verdict(downs, best, won, rookie, drive) {
@@ -919,6 +919,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
           {toast.msg}
         </div>
       )}
+      <div style={{ marginTop: "22px", textAlign: "center", fontSize: "12px" }}>
+        <a href="/photo-credits.html" style={{ color: C.dim }}>Photo credits</a>
+      </div>
     </Shell>
   );
 }

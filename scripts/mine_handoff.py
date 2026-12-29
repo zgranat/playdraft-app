@@ -39,6 +39,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from handoff_photos import mark
+
 REL = "https://github.com/nflverse/nflverse-data/releases/download/"
 FIRST, CACHE = 2002, Path(".cache/handoff")
 OUT = Path("public/handoff")
@@ -183,6 +185,7 @@ def build(roster, coach, off, deff, people, keep=frozenset()):
                         "c": [cidx[c] for c in schools(row.college_name)], "s": st, "h": shot, "f": 1 if p in famous else 0,
                         "r": rank.get(p, 9999)})
     teams = {f"{t}{s % 100:02d}": sorted(c) for (s, t), c in coach.items()}
+    mark(players)   # free photos for players whose NFL photo is a blank helmet
     return {"since": FIRST, "colleges": colleges, "coaches": teams, "players": players}, index
 
 
