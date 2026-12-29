@@ -270,6 +270,66 @@ expect(teams.every(([t2]) => fs.existsSync(path.join(root, `build/team/${t2}.htm
   expect((db.get(`evt:friend_open:${etNow}`) || new Set()).size === n0 + 3, 'Group chat: each person who opens the link is counted');
 }
 
+// C3. Run it back: replays never touch the first-run numbers.
+for (const id2 of ['commanders', 'bears']) {
+  const ctx = await visitor(); const page = await ctx.newPage();
+  await page.goto(`${BASE}/t/${id2}`); await settle();
+  const id = await idOf(page), r = names(id2);
+  const over = page.getByRole('button', { name: /Start over/ }), back = page.getByRole('button', { name: 'RUN IT BACK' });
+  const copied = async () => { await page.evaluate(() => { window.__shared.length = 0; }); await page.getByRole('button', { name: 'SHARE', exact: true }).click(); await page.waitForTimeout(300); return page.evaluate(() => window.__shared[0]); };
+  expect(!(await over.isVisible()), `${id2}: no Start over on an empty board`);
+  // Mid-game: one tap only asks.
+  await guess(page, r.at(-1));
+  await over.scrollIntoViewIfNeeded(); if (id2 === 'commanders') await shot(page, 'start-over');
+  expect(await noOverflow(page), `${id2}: mid-game row fits the phone`);
+  await over.click(); await page.waitForTimeout(300);
+  expect(!evs(id).includes('replay_midgame'), `${id2}: first tap asks, clears nothing`);
+  await page.getByRole('button', { name: 'Clear the board?' }).click(); await page.waitForTimeout(500);
+  expect(evs(id).includes('replay_midgame') && !(await over.isVisible()), `${id2}: second tap clears the board`);
+  // First finish is a loss, and counts once.
+  await play(page, id2, { misses: 4 });
+  expect(evs(id).filter(x => x === 'bonus_loss').length === 1 && !evs(id).includes('replay_finish'), `${id2}: first finish counts, even after starting over`);
+  await copied();
+  expect(evs(id).filter(x => x === 'bonus_share').length === 1, `${id2}: share after the first finish counts`);
+  await back.scrollIntoViewIfNeeded(); if (id2 === 'commanders') await shot(page, 'run-it-back');
+  const before = evs(id).length;
+  await back.click(); await settle();
+  expect(!(await has(page, 'TURNOVER ON DOWNS')) && await page.getByLabel('Name the next player').isVisible(), `${id2}: clean board`);
+  await page.reload(); await settle();
+  await play(page, id2);
+  expect(await has(page, 'TOUCHDOWN') && await back.isVisible(), `${id2}: replay can be won, and run back again`);
+  const text = await copied();
+  expect(text.includes('RUN IT BACK') && !text.includes('perfect score'), `${id2}: replay share is marked: ${JSON.stringify(text)}`);
+  await sendBtn(page).click(); await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).click(); await page.waitForTimeout(300);
+  expect((await page.evaluate(() => window.__shared.at(-1))).endsWith(`/f/${id2}/${id2}-x`), `${id2}: group chat gets the first score`);
+  const later = evs(id).slice(before).filter(x => !['bonus_open', 'handoff_open'].includes(x));
+  expect(later.sort().join() === 'replay_finish,replay_share,replay_share,replay_tap', `${id2}: replay sends only ${later.join(', ')}`);
+  // Another team puzzle and back: still a replay.
+  await page.goto(`${BASE}/t/eagles`); await settle(); await guess(page, names('eagles').at(-1));
+  await page.goto(`${BASE}/t/${id2}`); await settle(); await play(page, id2);
+  expect(!evs(id).includes('bonus_win') && evs(id).filter(x => x === 'replay_finish').length === 2, `${id2}: coming back later is still a replay`);
+  await ctx.close();
+}
+// A board finished before this shipped, and the daily.
+{
+  const ctx = await visitor(); const page = await ctx.newPage();
+  await page.goto(`${BASE}/t/commanders`); await settle(); await play(page, 'commanders');
+  await page.evaluate(() => { const k = 'pd_handoff_bonus_v1', s = JSON.parse(localStorage.getItem(k)); delete s.firsts; delete s.replay; delete s.again; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload(); await settle();
+  const id = await idOf(page);
+  await page.getByRole('button', { name: 'RUN IT BACK' }).click(); await settle(); await play(page, 'commanders', { misses: 1 });
+  expect(evs(id).filter(x => x === 'bonus_win').length === 1 && evs(id).includes('replay_finish'), 'Board finished before the update: running it back is a replay');
+  await page.goto('about:blank'); await page.goto(`${BASE}/#/handoff`); await settle();
+  for (let i = 0; i < 4; i++) {
+    const pz = read('puzzles.json')[etNow];
+    if (i === 1) expect(!(await page.getByRole('button', { name: /Start over/ }).isVisible()), 'Daily: no Start over');
+    await guess(page, read('players.json').players.find(p => p.id === pz.b).n);
+  }
+  await settle();
+  expect(evs(id).includes('handoff_loss') && !(await page.getByRole('button', { name: 'RUN IT BACK' }).isVisible()), 'Daily: still one try');
+  await ctx.close();
+}
+
 // D. Desktop: copies instead. A lost board, sent as the same puzzle.
 {
   const ctx = await visitor({ desktop: true }); const page = await ctx.newPage();
@@ -313,6 +373,7 @@ await Promise.all([
   await handlers['daily-stats']({ method: 'GET', query: {}, headers: {} }, { setHeader() {}, status() { return this; }, json() { return this; }, send() { return this; } });
   const html = emails.length ? emails.at(-1).html : '';
   expect(/Friend's team puzzles sent/.test(html) && /Friends who opened one/.test(html), 'Stats email has both friend rows');
+  expect(/Team puzzles run back/.test(html), 'Stats email has the replay row');
   const { createHash } = await import('node:crypto');
   const key = createHash('sha256').update('playdraft-stats:test').digest('hex').slice(0, 24);
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 1200 } }); const page = await ctx.newPage();

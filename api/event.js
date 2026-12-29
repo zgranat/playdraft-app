@@ -38,6 +38,9 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // Friend links on team Handoffs (src/friend.js): opened the team list, sent
   // a friend their team's puzzle, arrived from one, and finished it.
   'friend_tap', 'friend_send', 'friend_open', 'friend_finish',
+  // Replays of a team Handoff ("Run it back"), kept out of bonus_*: cleared the
+  // board mid-game, tapped it on a result, finished a replay, shared from one.
+  'replay_midgame', 'replay_tap', 'replay_finish', 'replay_share',
   // Tapped today's daily Handoff on a team board's result.
   'bonus_next']);
 const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES]);

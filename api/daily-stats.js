@@ -81,7 +81,8 @@ export default async function handler(req, res) {
       'discord_add', 'discord_line',
       'rem_shown_fd', 'rem_shown_ss', 'rem_shown_ho', 'rem_cal_fd', 'rem_cal_ss', 'rem_cal_ho',
       'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_x', 'fd_subscribe', 'handoff_subscribe',
-      'friend_tap', 'friend_send', 'friend_open', 'friend_finish'];
+      'friend_tap', 'friend_send', 'friend_open', 'friend_finish',
+      'replay_midgame', 'replay_tap', 'replay_finish', 'replay_share'];
     const cmds = [];
     for (const d of week) {
       cmds.push(['SCARD', `visitors:${d}`], ['SCARD', `visitors:new:${d}`], ['SCARD', `visitors:returning:${d}`]);
@@ -291,6 +292,7 @@ export default async function handler(req, res) {
         ${tr2('Handoff results copied for Reddit', wk.ev.handoff_reddit, 'not counted as shares')}
         ${tr2("Friend's team puzzles sent", wk.ev.friend_send, `${show(pct(wk.ev.friend_send, gw.ho.bonus), '%')} of ${gw.ho.bonus} bonus and team Handoff finishes · ${wk.ev.friend_tap} opened the team list`)}
         ${tr2('Friends who opened one', wk.ev.friend_open, `${wk.ev.friend_finish} finished it`)}
+        ${tr2('Team puzzles run back', wk.ev.replay_tap, `${wk.ev.replay_finish} finished again · ${wk.ev.replay_share} shared · ${wk.ev.replay_midgame} started over mid-game · not in the finishes or shares above`)}
         ${tr2('Visits from shared links', wk.ev.share_open, 'player-days, new and returning')}
         ${tr2('New players from shares', fromShareNew, `${fromShareFin} finished a game`)}`)}
       <div style="height:8px"></div>
