@@ -65,14 +65,16 @@ export function statLine(s) {
 
 export function Face({ t, size = 44 }) {
   const [step, setStep] = useState(0);
-  const src = !t.shot ? null
-    : step === 0 ? `${IMG}${t.shot.replace(/^(upload|private)\//, "$1/c_fill,g_face,w_120,h_120,")}` : `${IMG}${t.shot}`;
+  // t.own is our own copy of a free photo (scripts/handoff_photos.py), for
+  // players whose NFL photo is a blank helmet.
+  const srcs = [t.own, t.shot && `${IMG}${t.shot.replace(/^(upload|private)\//, "$1/c_fill,g_face,w_120,h_120,")}`, t.shot && `${IMG}${t.shot}`].filter(Boolean);
+  const src = srcs[step];
   return (
     <span style={{ width: size, height: size, borderRadius: size / 2, flex: "none", position: "relative", overflow: "hidden",
       background: CLUB[t.team] || "#6B7280", display: "flex", alignItems: "center", justifyContent: "center",
       boxShadow: "inset 0 0 0 1px rgba(255,255,255,.18), 0 0 0 1px rgba(127,127,127,.25)" }}>
       <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: size * 0.38, color: "#fff" }}>{initials(t.name)}</span>
-      {src && step < 2 && (
+      {src && (
         <img alt="" decoding="async" referrerPolicy="no-referrer" src={src} onError={() => setStep(step + 1)}
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover",
             objectPosition: "top center", background: CLUB[t.team] || "#6B7280" }} />
