@@ -791,7 +791,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
             </div>
           )}
           </>)}
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: "6px", fontSize: "13px", color: C.dim }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", justifyContent: "space-between", marginTop: "6px", fontSize: "13px", color: C.dim, whiteSpace: "nowrap" }}>
             <span>{drive ? `Play ${downsUsed + 1}` : `${DOWN_NAMES[Math.min(downsUsed, DOWNS - 1)]} down of ${DOWNS}${downsUsed ? "" : ` · Perfect: TD on ${ORD[best - 1]}`}`}</span>
             <span style={{ display: "flex", gap: "14px" }}>
               {mode !== "rookie" && (!tipNow || tip.level < 2) && <button onClick={askTip} style={{ background: "none", border: "none", color: "#A16207", fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>💡 {tipNow ? "More help" : "Coach's tip"}</button>}
