@@ -1,17 +1,4 @@
 {
- "2026-12-21": {
-  "kind": "both",
-  "text": "Name a player who was teammates with both Adrian Peterson and Lamar Jackson. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
-  "answers": [
-   "Derrick Henry",
-   "Mark Ingram",
-   "John Brown"
-  ],
-  "used": [
-   "Adrian Peterson",
-   "Lamar Jackson"
-  ]
- },
  "2026-12-22": {
   "kind": "teams",
   "text": "Name a player who played for both the Ravens and the Chiefs. \ud83c\udfc8\n\nDrop yours below. No googling.",
@@ -651,6 +638,36 @@
   ],
   "used": [
    "GB-LV"
+  ]
+ },
+ "2027-01-18": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Cardinals and the Ravens. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
+  "answers": [
+   "Calais Campbell",
+   "DeAndre Hopkins",
+   "Jacoby Brissett",
+   "Michael Crabtree",
+   "Kenyan Drake",
+   "Marquise Brown",
+   "John Brown",
+   "Anquan Boldin"
+  ],
+  "used": [
+   "ARI-BAL"
+  ]
+ },
+ "2027-01-18pm": {
+  "kind": "poll",
+  "text": "Better career: Frank Gore or Austin Ekeler? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Gore",
+   "option_b": "Ekeler"
+  },
+  "answers": [],
+  "used": [
+   "Frank Gore",
+   "Austin Ekeler"
   ]
  }
 }

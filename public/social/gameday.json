@@ -1,23 +1,6 @@
 {
  "games": [
   {
-   "id": "2026_16_NYG_DET",
-   "kickoff": "2026-12-28T20:15:00-05:00",
-   "slot": "MNF",
-   "away": "NYG",
-   "home": "DET",
-   "label": "NYG @ DET",
-   "qbA": {
-    "id": "00-0039923",
-    "n": "J.J. McCarthy"
-   },
-   "qbB": {
-    "id": "00-0033106",
-    "n": "Jared Goff"
-   },
-   "par": 2
-  },
-  {
    "id": "2026_17_BAL_CIN",
    "kickoff": "2026-12-31T20:15:00-05:00",
    "slot": "TNF",
