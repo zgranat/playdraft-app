@@ -2,23 +2,13 @@
   "note": "Written by the Social Grower agent. api/threads-repost.js posts these as Threads replies (4pm and 10pm ET runs): max 12 a day, never twice to one post, no links, 500 characters max. Take post ids from https://www.playdraft.app/api/threads-repost?inbox=1",
   "replies": [
     {
-      "to": "18114650789220784",
-      "text": "London Fletcher is a great pull. Greatest Show on Turf linebacker, then years in Washington, and somehow never missed a game. Underrated career.",
+      "to": "18120499073038171",
+      "text": "That's a clinic. Deacon Jones finishing his career in Washington is the best deep cut on there, and Trent Green and Bobby Wagner are great pulls too.",
       "why": "reply_to_us"
     },
     {
-      "to": "17943989937122010",
-      "text": "He did, 2021 with the Rams after his Washington years. Short stint so most people forget it. Deep cut for sure.",
-      "why": "reply_to_us"
-    },
-    {
-      "to": "18140739889708668",
-      "text": "Vernon was Washington for sure, but never a Ram. 49ers and Broncos before that. Close though, got another?",
-      "why": "reply_to_us"
-    },
-    {
-      "to": "18667183756001705",
-      "text": "Von counts. Rams for the 2021 ring, then a late stop in Washington. Not a path anyone saw coming in his Denver days.",
+      "to": "18094821116705311",
+      "text": "Iron Man is right. Something like 250 straight games at linebacker. Nobody is supposed to stay healthy that long at that position.",
       "why": "reply_to_us"
     }
   ]
