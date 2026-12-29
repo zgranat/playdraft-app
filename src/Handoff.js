@@ -30,6 +30,11 @@ import { teamList, parseFriend, friendIntro, friendResult, friendText } from "./
  * teammates link, there is no wild card, and a completion is a first down:
  * four straight incompletions end it, and the score is the number of plays.
  *
+ * Team puzzles can be run back (the daily is one try). A player's first
+ * finish on a puzzle is the one that counts: every run after it is a replay,
+ * marked RUN IT BACK on the share, and sends only the replay_* events, so the
+ * start, finish and share numbers keep meaning first runs.
+ *
  * Data is built by scripts/mine_handoff.py into public/handoff/ and fetched
  * at runtime, so a puzzle refill is a data commit and never a code change.
  * ------------------------------------------------------------------ */
@@ -276,6 +281,7 @@ export default function Handoff({ onExit, dark = false }) {
   const [bonus, setBonus] = useState(null);
   const [gid, setGid] = useState(bonusId);
   const [fromCode, setFromCode] = useState(friendHash);
+  const [run, setRun] = useState(0);   // bumped by "Run it back", so the board starts clean
   const day = todayKey();
 
   useEffect(() => {
@@ -346,7 +352,7 @@ export default function Handoff({ onExit, dark = false }) {
   if (!data || !puzzle || !linker) return <Shell C={C}><div style={{ minHeight: "60vh" }} /></Shell>;
   const A = byId.get(puzzle.a), B = byId.get(puzzle.b);
   if (!A || !B) return <Shell C={C}><p style={{ color: C.muted }}>Today's Handoff is being rebuilt. Check back soon.</p></Shell>;
-  return <Board key={puzzle.key} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} onExit={onExit} nextDaily={nextDaily}
+  return <Board key={`${puzzle.key}|${run}`} onRestart={() => setRun(run + 1)} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} onExit={onExit} nextDaily={nextDaily}
     friend={friend} ownLink={!!friendLink && sentLinks().includes(friendLink)} />;
 }
 
@@ -358,7 +364,7 @@ function Shell({ C, children }) {
   );
 }
 
-function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDaily, friend, ownLink }) {
+function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDaily, friend, ownLink, onRestart }) {
   const SK = puzzle.bonus ? BONUS_STORE : STORE;
   const saved = load(SK);
   // A saved board only belongs to this exact pair: if a day's puzzle is ever
@@ -370,6 +376,11 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   const linked = ids => ids.every((id, i) => byId.has(id) && (i === 0 || linker(byId.get(ids[i - 1]), byId.get(id))));
   const fresh = saved.day === puzzle.key && saved.pid === bid
     && linked([A.id, ...saved.chain, ...(saved.done === "won" ? [B.id] : [])]) ? saved : null;
+  // Team puzzles remember the first finish, by pair. replay: that finish came
+  // before this run. again: the board was cleared at least once, finished or not.
+  const first = (puzzle.team && (saved.firsts || {})[bid]) || null;
+  const [replay] = useState(fresh ? !!fresh.replay : !!first);
+  const [again] = useState(fresh ? !!fresh.again : !!first);
   // chain: ids from A (exclusive) onward; plays: what each guess did, for the share grid
   const [chain, setChain] = useState(fresh ? fresh.chain : []);
   const [plays, setPlays] = useState(fresh ? fresh.plays : []);
@@ -418,9 +429,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   useEffect(() => {
     const s = load(SK);
     const stats = s.stats || { played: 0, won: 0, par: 0, streak: 0, best: 0, last: null };
-    save({ ...s, seen: true, day: puzzle.key, pid: bid, chain, plays, tips, done, stats, mode, rookie }, SK);
+    save({ ...s, seen: true, day: puzzle.key, pid: bid, chain, plays, tips, done, stats, mode, rookie, replay, again }, SK);
     if (puzzle.bonus) { const d = load(); if (!d.seen) save({ ...d, seen: true }); }
-  }, [chain, plays, tips, done, mode, rookie, puzzle.key, bid, SK, puzzle.bonus]);
+  }, [chain, plays, tips, done, mode, rookie, replay, again, puzzle.key, bid, SK, puzzle.bonus]);
 
   // Teammate distances to the end player, for tips (built once per puzzle).
   const net = useMemo(() => teamDistances(data.players, B), [data, B]);
@@ -432,7 +443,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
     if (level === tip.level && tip.at === chain.length) return;
     setTip({ level, at: chain.length });
     setTips(tips + 1);
-    ev("hint", { level, link: chain.length + 1 });
+    if (!replay) ev("hint", { level, link: chain.length + 1 });
   };
 
   const choices = useMemo(() => (mode === "rookie" && !done
@@ -444,10 +455,30 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
 
   const flash = (msg, bad) => { setToast({ msg, bad }); setTimeout(() => setToast(null), 2600); };
 
+  // Clear the board for another route. Mid-game it asks for a second tap.
+  const [sure, setSure] = useState(false);
+  const restart = () => {
+    const s = load(SK), firsts = { ...s.firsts };
+    if (done && !firsts[bid]) firsts[bid] = { won: done === "won", plays: downsUsed, rookie };   // finished before replays existed
+    save({ ...s, chain: [], plays: [], tips: 0, done: null, rookie: false, replay: !!firsts[bid], again: true, firsts }, SK);
+    evRaw(done ? "replay_tap" : "replay_midgame");
+    window.scrollTo(0, 0);
+    onRestart();
+  };
+  const startOver = () => {
+    if (sure) { restart(); return; }
+    setSure(true); setTimeout(() => setSure(false), 3000);
+  };
+
   const finish = (result, nDowns, isRookie = rookie) => {
     setDone(result);
     setHowOpen(false); setPrimer(false);
     if (puzzle.bonus) {
+      if (replay) { evRaw("replay_finish"); return; }
+      if (puzzle.team) {
+        const s = load(SK);
+        save({ ...s, firsts: { ...s.firsts, [bid]: { won: result === "won", plays: nDowns, rookie: isRookie } } }, SK);
+      }
       // Bonus plays count toward Handoff's finishes in the stats email.
       evRaw(result === "won" ? "bonus_win" : "bonus_loss");
       if (friend && !ownLink) evRaw("friend_finish");
@@ -489,7 +520,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   const pick = (p, fromChoices = false) => {
     if (done) return;
     setQ("");
-    if (!plays.length) { ev("start"); if (puzzle.bonus) evRaw("bonus_start"); }
+    if (!plays.length && !replay) { ev("start"); if (puzzle.bonus) evRaw("bonus_start"); }
     const isRookie = rookie || fromChoices;
     if (fromChoices && !rookie) { setRookie(true); if (!puzzle.bonus) ev("rookie"); }
     const last = players[players.length - 1];
@@ -547,9 +578,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   const jm = puzzle.theme === "journeyman";
   const shareParts = () => {
     const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
-    const head = (puzzle.team ? `${puzzle.number.toUpperCase()} 🏈` : puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "");
+    const head = (puzzle.team ? `${puzzle.number.toUpperCase()} 🏈` : puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "") + (again ? " · RUN IT BACK" : "");
     const tipTxt = tips ? ` · 💡${tips > 1 ? `×${tips}` : ""}` : "";
-    const line = (done === "won" ? (drive ? `Touchdown in ${downsUsed} plays` : `Touchdown on ${ORD[downsUsed - 1]} down`) + (downsUsed <= best && !rookie ? " (perfect score)" : "") : "Turnover on downs") + tipTxt;
+    const line = (done === "won" ? (drive ? `Touchdown in ${downsUsed} plays` : `Touchdown on ${ORD[downsUsed - 1]} down`) + (downsUsed <= best && !rookie && !again ? " (perfect score)" : "") : "Turnover on downs") + tipTxt;
     const link = puzzle.team ? `playdraft.app/t/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK;
     return { head, pair: `${A.n} ➜ ${B.n}`, grid, line, link };
   };
@@ -564,7 +595,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
     const route = done === "won" ? `My route: >!${names}!<` : chain.length ? `Got this far: >!${names}!<` : "";
     return [t.head, t.pair, `${t.grid} ${t.line}`, route, `https://${t.link}`].filter(Boolean).join("\n\n");
   };
-  const shareEv = () => (puzzle.bonus ? evRaw("bonus_share") : ev("share"));
+  const shareEv = () => (replay ? evRaw("replay_share") : puzzle.bonus ? evRaw("bonus_share") : ev("share"));
   // Posting the result on Threads tags @playdraftgame, so the account sees it
   // (and api/threads-repost.js can repost it).
   const shareThreads = () => {
@@ -582,7 +613,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   // opened the team list; friend_send = the share sheet finished or the text
   // was copied, so a cancelled sheet isn't counted.
   const me = puzzle.team ? puzzle.teams.find(t => t.id === puzzle.id) : null;
-  const mine = { won: done === "won", plays: downsUsed, rookie };
+  // After a replay it's still the first score that goes out: the answer was on
+  // screen by then.
+  const mine = replay && first ? first : { won: done === "won", plays: downsUsed, rookie };
   const [pickTeam, setPickTeam] = useState(false);
   const [sent, setSent] = useState(null);   // { id, how: "sent" | "copied" | "no" }
   const chipBg = t => (sent && sent.id === t.id && sent.how !== "no" ? (dark ? "#14532D" : "#DCFCE7") : C.panelHi);
@@ -595,14 +628,14 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
       try { await navigator.share({ text }); how = "sent"; } catch (e) { if (e && e.name === "AbortError") return; }
     }
     if (!how) how = (await copyText(text)) ? "copied" : "no";
-    if (how !== "no") evRaw("friend_send");
+    if (how !== "no") evRaw(replay ? "replay_share" : "friend_send");
     setSent({ id: t.id, how });
   };
 
   // Counted apart from shares (handoff_reddit), daily and bonus boards alike,
   // so it's clear whether it adds to the share button or replaces it.
   const copyReddit = () => {
-    evRaw("handoff_reddit");
+    evRaw(replay ? "replay_share" : "handoff_reddit");
     copyText(redditText()).then(ok => {
       setCopiedR(ok ? "ok" : "no");
       setTimeout(() => setCopiedR(""), 2500);
@@ -651,7 +684,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
         </button>
       </div>
 
-      {friend && !done && (() => {
+      {friend && !done && !replay && (() => {
         const t = friendIntro(friend, me);
         return (
           <div style={{ ...card, borderLeft: `4px solid ${ACCENT}`, padding: "10px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
@@ -763,6 +796,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
             <span style={{ display: "flex", gap: "14px" }}>
               {mode !== "rookie" && (!tipNow || tip.level < 2) && <button onClick={askTip} style={{ background: "none", border: "none", color: "#A16207", fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>💡 {tipNow ? "More help" : "Coach's tip"}</button>}
               {chain.length > 0 && <button onClick={stepBack} style={{ background: "none", border: "none", color: C.accent, fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>↩ Step back</button>}
+              {puzzle.team && plays.length > 0 && <button onClick={startOver} style={{ background: "none", border: "none", color: sure ? C.loss : C.accent, fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>{sure ? "Clear the board?" : "↺ Start over"}</button>}
             </span>
           </div>
           {tipNow && mode !== "rookie" && (
@@ -789,7 +823,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "34px", color: done === "won" ? ACCENT : C.loss }}>{v.title}</div>
           <div style={{ color: C.muted, fontSize: "15px", marginTop: "2px" }}>{v.sub}</div>
           <div style={{ fontSize: "26px", letterSpacing: "2px", margin: "10px 0" }}>{plays.filter(x => x !== "B").map(x => SQ[x]).join("")}</div>
-          {friend && (() => {
+          {friend && !replay && (() => {
             const r = friendResult(friend, me, mine);
             return (
               <div style={{ margin: "0 0 14px", padding: "10px 12px", background: C.panelHi, border: `1px solid ${C.line}`, borderRadius: "10px", fontSize: "14px", color: C.muted, lineHeight: 1.4 }}>
@@ -811,7 +845,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
           </div>
           {me && (
             <div style={{ marginTop: "4px" }}>
-              <button onClick={() => { if (!pickTeam) evRaw("friend_tap"); setPickTeam(!pickTeam); }} aria-expanded={pickTeam}
+              <button onClick={() => { if (!pickTeam && !replay) evRaw("friend_tap"); setPickTeam(!pickTeam); }} aria-expanded={pickTeam}
                 style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${ACCENT}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
                 CHALLENGE YOUR GROUP CHAT
               </button>
@@ -833,11 +867,19 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
                     ))}
                   </div>
                   <div role="status" style={{ fontSize: "14px", color: C.muted, marginTop: "8px", lineHeight: 1.4 }}>
-                    {!sent ? "Your score goes with it." : sent.how === "copied" ? "Copied. Paste it in a text or group chat."
+                    {!sent ? (replay ? "Your first score goes with it." : "Your score goes with it.") : sent.how === "copied" ? "Copied. Paste it in a text or group chat."
                       : sent.how === "sent" ? `${(puzzle.teams.find(t => t.id === sent.id) || me).team} puzzle sent.` : "Couldn't copy on this browser."}
                   </div>
                 </div>
               )}
+            </div>
+          )}
+          {puzzle.team && (
+            <div style={{ marginTop: "10px" }}>
+              <button onClick={restart} style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
+                RUN IT BACK
+              </button>
+              <div style={{ fontSize: "13px", color: C.dim, marginTop: "4px" }}>Same puzzle, clean board. Try another route.</div>
             </div>
           )}
           {puzzle.team && <DailyRow C={C} pairs={nextDaily} />}
