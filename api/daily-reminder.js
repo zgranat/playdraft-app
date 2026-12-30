@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN,
     RESEND_API_KEY,
-    REMINDER_FROM, // e.g. "DRAFT <daily@playdraft.app>" — needs a verified domain
+    REMINDER_FROM, // e.g. "PlayDraft <daily@playdraft.app>" — needs a verified domain
   } = process.env;
 
   if (!UPSTASH_REDIS_REST_URL || !UPSTASH_REDIS_REST_TOKEN || !RESEND_API_KEY) {
@@ -49,7 +49,9 @@ export default async function handler(req, res) {
 
     if (!subs.length) return res.status(200).json({ ok: true, sent: 0, note: 'no subscribers' });
 
-    const from = REMINDER_FROM || 'DRAFT <onboarding@resend.dev>';
+    // Only the address comes from REMINDER_FROM; the name players see is always PlayDraft.
+    const addr = (String(REMINDER_FROM || '').match(/[^\s<>]+@[^\s<>]+/) || ['onboarding@resend.dev'])[0];
+    const from = `PlayDraft <${addr}>`;
 
     // One email, all three games (Handoff first, as on the home page), one
     // link each. Separate sends to the same small list
@@ -57,7 +59,7 @@ export default async function handler(req, res) {
     // actually drives.
     const body = (token) => `
       <div style="font-family:system-ui,sans-serif;max-width:460px;color:#1a1a2e">
-        <div style="font-size:13px;letter-spacing:4px;color:#C8A96E">DRAFT</div>
+        <div style="font-size:13px;letter-spacing:4px;color:#C8A96E">PLAYDRAFT</div>
         <h1 style="font-size:22px;margin:10px 0 6px">Today's puzzles are live.</h1>
 
         <div style="border-left:3px solid #16A34A;padding:2px 0 2px 14px;margin:22px 0 18px">
