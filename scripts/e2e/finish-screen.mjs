@@ -223,7 +223,7 @@ const ids = {};
   expect(!(await emailBox(page).isVisible()), 'Handoff result: email box lower down is hidden while the ask is up');
   expect(evs(id).includes('rem_shown_ho'), 'Handoff result: rem_shown_ho sent');
   await shot(page, 'handoff-result', card(page));
-  if (shotDir) { await page.getByRole('button', { name: 'SHARE', exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -80)); await shot(page, 'handoff-screen'); }
+  if (shotDir) { await page.getByRole('button', { name: /^SHARE( SCORE)?$/ }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -80)); await shot(page, 'handoff-screen'); }
   await upNext(page).click(); await page.waitForURL(/#\/start-sit/); await page.waitForTimeout(800);
   expect(evs(id).includes('go_ho_ss'), 'Handoff -> Start/Sit tap sends go_ho_ss');
   await playStartSit(page, true);
