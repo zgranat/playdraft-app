@@ -2,8 +2,8 @@ import { useState } from "react";
 import { isMe, ident } from "./startSitUi";
 
 /* ------------------------------------------------------------------ *
- * In-game feedback box, on every result screen (inside NextUp) and
- * behind the FEEDBACK link on the home screen.
+ * Feedback box, behind the FEEDBACK link on the home page. (It was on every
+ * result screen too until Dec 29, 2026.)
  *
  * One tap is enough (Loved it / It's OK / Not for me); the text box is
  * optional. Answers go to /api/event as type "feedback" and land in the

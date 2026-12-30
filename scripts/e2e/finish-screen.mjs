@@ -8,10 +8,10 @@
 //   - the Today checklist (all three games, ticked or not) and the Up next
 //     button, which follows Handoff -> Start/Sit, Start/Sit -> Handoff, Four
 //     Downs -> Handoff, and never leads with Four Downs while another is left;
-//   - the reminder ask under Up next: shown after a win, one tap to set,
-//     dismissible, never on a second result screen the same day, and the email
-//     box lower on that screen stays hidden while it asks;
-//   - the events behind the readout (go_<from>_<to>, rem_*, first game).
+//   - under it, only the streak and tomorrow's game: no reminder ask, home
+//     screen, Discord, rating or stats lines (moved Dec 29, 2026);
+//   - the home page has the reminder and those links;
+//   - the events behind the readout (go_<from>_<to>, rem_*_home, first game).
 // Then it brings one visitor back the next day and runs the real daily
 // readout, checking the new tables: game to game by pair, reminder signups by
 // placement, and 3-day return by first game.
@@ -208,6 +208,11 @@ const upNextName = async page => ((await upNext(page).first().getAttribute('aria
 const checklist = async page => (await page.getByText(/^TODAY · \d OF 3 DONE$/).first().textContent().catch(() => null));
 const ask = page => page.getByRole('button', { name: 'REMIND ME AT 9AM' });
 const emailBox = page => page.getByRole('button', { name: 'REMIND ME', exact: true });
+const bare = async page => {
+  const t = await page.locator('#root').innerText(), n = await page.locator('[data-next-up]').innerText().catch(() => '');
+  return !(await ask(page).isVisible()) && !(await emailBox(page).isVisible()) && await page.getByPlaceholder('you@email.com').count() === 0
+    && !/home screen|Discord|HOW WAS|Loved it|SHARE YOUR DAY|TODAY'S THREE/i.test(t) && /^TOMORROW/.test(n) && /\d+-DAY STREAK/.test(n);
+};
 const card = page => page.getByText(/^TODAY · \d OF 3 DONE$/).first().locator('xpath=ancestor::div[3]');
 
 const ids = {};
@@ -219,9 +224,10 @@ const ids = {};
   const id = ids.ho = await idOf(page);
   expect(await checklist(page) === 'TODAY · 1 OF 3 DONE', `Handoff result: checklist reads "${await checklist(page)}"`);
   expect(await upNextName(page) === 'Start/Sit', `Handoff result: Up next is ${await upNextName(page)} (want Start/Sit)`);
-  expect(await ask(page).isVisible(), 'Handoff result: reminder ask shown under Up next after the win');
-  expect(!(await emailBox(page).isVisible()), 'Handoff result: email box lower down is hidden while the ask is up');
-  expect(evs(id).includes('rem_shown_ho'), 'Handoff result: rem_shown_ho sent');
+  expect(await bare(page), 'Handoff result: only streak and tomorrow under Up next');
+  expect(!/ALSO SCORES/.test(await page.locator('#root').innerText()) && !/PLAYED/.test(await page.locator('#root').innerText()), 'Handoff result: other answers folded, no stats row');
+  const more = page.getByRole('button', { name: 'See other 1st-down answers' });
+  if (await more.isVisible()) { await more.click(); expect(await page.getByText('ALSO SCORES ON 1ST DOWN').isVisible(), 'Handoff result: other answers open on a tap'); }
   await shot(page, 'handoff-result', card(page));
   if (shotDir) { await page.getByRole('button', { name: 'SHARE', exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -80)); await shot(page, 'handoff-screen'); }
   await upNext(page).click(); await page.waitForURL(/#\/start-sit/); await page.waitForTimeout(800);
@@ -229,21 +235,24 @@ const ids = {};
   await playStartSit(page, true);
   expect(await checklist(page) === 'TODAY · 2 OF 3 DONE', `Start/Sit result (2nd game): checklist reads "${await checklist(page)}"`);
   expect(await upNextName(page) === 'Four Downs', `Start/Sit result (2nd game): Up next is ${await upNextName(page)} (only Four Downs left)`);
-  expect(!(await ask(page).isVisible()), 'Start/Sit result (2nd game): no second reminder ask the same day');
+  expect(await bare(page) && /TOMORROW'S START\/SIT\s+/.test(await page.locator('[data-next-up]').innerText()), "Start/Sit result: only streak and tomorrow's week under Up next");
   await shot(page, 'startsit-result-second-game', card(page));
   await upNext(page).click(); await page.waitForURL(/#\/four-downs/); await page.waitForTimeout(800);
   expect(evs(id).includes('go_ss_fd'), 'Start/Sit -> Four Downs tap sends go_ss_fd');
   await playFourDowns(page);
   expect(await checklist(page) === 'TODAY · 3 OF 3 DONE', `Four Downs result (3rd game): checklist reads "${await checklist(page)}"`);
   expect(await page.getByText('Clean sweep. All three reset at midnight ET.').first().isVisible(), 'Four Downs result (3rd game): clean sweep, no Up next button');
-  expect(!(await ask(page).isVisible()), 'Four Downs result (3rd game): no reminder ask');
+  expect(await bare(page), 'Four Downs result: only streak and tomorrow under Up next');
   await shot(page, 'fourdowns-result-clean-sweep', card(page));
-  await page.reload(); await settle();
-  expect(!(await ask(page).isVisible()), 'Reload of any result screen: the ask stays gone for the day');
+  await page.goto(`${BASE}/#/`); await settle();
+  expect(await page.getByRole('button', { name: /^SHARE YOUR DAY/ }).isVisible() && await page.getByRole('link', { name: /^DISCORD BOT/ }).isVisible() && await page.getByRole('button', { name: /^FEEDBACK/ }).isVisible(), 'Home page: share your day, Discord and feedback links');
+  await page.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; window.dispatchEvent(e); }); await page.waitForTimeout(200);
+  await page.getByRole('button', { name: /^ADD TO HOME SCREEN/ }).click(); await page.waitForTimeout(300);
+  expect(evs(id).includes('a2hs_tap'), 'Home page: add to home screen');
   await ctx.close();
 }
 
-// B. New visitor: Four Downs first. Up next must be Handoff; one tap sets the reminder.
+// B. New visitor: Four Downs first. Up next must be Handoff. The home page sets the reminder.
 {
   const ctx = await visitor(); const page = await ctx.newPage();
   // Google Calendar itself isn't reachable from the test; answer for it.
@@ -251,61 +260,38 @@ const ids = {};
   await playFourDowns(page);
   const id = ids.fd = await idOf(page);
   expect(await upNextName(page) === 'Handoff', `Four Downs result: Up next is ${await upNextName(page)} (want Handoff)`);
-  expect(await ask(page).isVisible(), 'Four Downs result: reminder ask shown after the win');
-  expect(!(await emailBox(page).isVisible()), 'Four Downs result: email box lower down is hidden while the ask is up');
   await shot(page, 'fourdowns-result', card(page));
+  await page.goto(`${BASE}/#/`); await settle();
+  await page.getByRole('button', { name: /^DAILY REMINDER/ }).click(); await page.waitForTimeout(300);
+  await shot(page, 'home-reminder');
   const [popup] = await Promise.all([ctx.waitForEvent('page'), ask(page).click()]);
   await popup.waitForLoadState().catch(() => {});
-  expect(/calendar\.google\.com/.test(popup.url()), `One tap opens the daily Google Calendar reminder (${popup.url().slice(0, 45)}...)`);
+  expect(/calendar\.google\.com/.test(popup.url()), `Home page: one tap opens the daily Google Calendar reminder (${popup.url().slice(0, 45)}...)`);
   await popup.close();
   await page.waitForTimeout(800);
-  expect(await page.getByText('Reminder set. See you tomorrow.').isVisible(), 'Four Downs result: ask turns into "Reminder set"');
-  expect(evs(id).includes('rem_cal_fd') && evs(id).includes('cal_add'), 'Four Downs result: rem_cal_fd and cal_add sent');
-  await shot(page, 'fourdowns-reminder-set', card(page));
+  expect(await page.getByText('Reminder set. See you tomorrow.').isVisible() && evs(id).includes('rem_cal_home') && evs(id).includes('cal_add'), 'Home page: reminder set, rem_cal_home and cal_add sent');
+  await page.goto(`${BASE}/#/four-downs`); await settle(); await settle();
   await upNext(page).click(); await page.waitForURL(/#\/handoff/); await page.waitForTimeout(800);
   expect(evs(id).includes('go_fd_ho'), 'Four Downs -> Handoff tap sends go_fd_ho');
   await playHandoff(page, true);
   expect(await upNextName(page) === 'Start/Sit', `Handoff result (2nd game): Up next is ${await upNextName(page)} (want Start/Sit)`);
-  expect(!(await ask(page).isVisible()), 'Handoff result (2nd game): no ask once a reminder is set');
   await ctx.close();
 }
 
-// C. New visitor: Start/Sit first. Up next must be Handoff; dismissing the ask sticks.
+// C. New visitor: Start/Sit first. Up next must be Handoff.
 {
   const ctx = await visitor(); const page = await ctx.newPage();
   await playStartSit(page);
   const id = ids.ss = await idOf(page);
-  const won = await page.getByText(/beat the House by/).first().isVisible().catch(() => false);
   expect(await upNextName(page) === 'Handoff', `Start/Sit result: Up next is ${await upNextName(page)} (want Handoff)`);
-  expect((await ask(page).isVisible()) === won, `Start/Sit result: ask ${won ? 'shown after a win' : 'not shown after a loss with no streak'}`);
   await shot(page, 'startsit-result', card(page));
-  if (won) {
-    await page.getByRole('button', { name: 'No thanks' }).click();
-    await page.waitForTimeout(300);
-    expect(!(await ask(page).isVisible()) && evs(id).includes('rem_x'), 'Start/Sit result: × dismisses the ask and sends rem_x');
-    await page.reload(); await settle();
-    expect(!(await ask(page).isVisible()), 'Start/Sit result after reload: dismissed ask stays gone');
-    expect(!(await emailBox(page).isVisible()), 'Start/Sit result after reload: email box stays hidden too (one ask per screen)');
-  }
   await ctx.close();
 }
 
-// D. New visitor: Handoff (a win), then dismiss the ask. It must stay gone,
-// and the email box lower on that screen must not take its place.
+// D. A second Handoff-first visitor, for the return table below.
 {
   const ctx = await visitor(); const page = await ctx.newPage();
   await playHandoff(page);
-  const id = await idOf(page);
-  expect(await ask(page).isVisible(), 'Handoff result (visitor D): ask shown');
-  await page.getByRole('button', { name: 'No thanks' }).click();
-  await page.waitForTimeout(300);
-  expect(!(await ask(page).isVisible()) && evs(id).includes('rem_x'), 'Handoff result: × dismisses the ask and sends rem_x');
-  await page.reload(); await settle();
-  expect(!(await ask(page).isVisible()), 'Handoff result after reload: dismissed ask stays gone');
-  expect(!(await emailBox(page).isVisible()), 'Handoff result after reload: email box stays hidden too (one ask per screen per day)');
-  await upNext(page).click(); await page.waitForURL(/#\/start-sit/); await page.waitForTimeout(800);
-  await playStartSit(page, true);
-  expect(!(await ask(page).isVisible()) && await emailBox(page).isVisible(), 'Start/Sit result the same day: no ask; its own email box shows as usual');
   await ctx.close();
 }
 
@@ -340,7 +326,7 @@ expect(fg && fg.ho.n === 2 && fg.ho.b === 1 && fg.fd.n === 1 && fg.fd.b === 0 &&
 expect(html.includes('3-day return by first game') && html.includes('Opened no game'), 'email: "3-day return by first game" table printed');
 // The week in the readout ends yesterday, so these are the shifted plays.
 const rows = (out && out.reminders && out.reminders.byPlacement) || {};
-expect(rows['Finish ask: calendar'] && rows['Finish ask: calendar'].fd === 1, `email: reminder signups by placement ${JSON.stringify(rows)}`);
+expect(/1 from the home page/.test(html), 'email: reminder signup counted for the home page');
 console.log('      game to game rows:', JSON.stringify(cells('From Handoff')), JSON.stringify(cells('From Start/Sit')), JSON.stringify(cells('From Four Downs')));
 
 // The live dashboard (/stats) draws the same numbers from the feed.
@@ -352,7 +338,7 @@ console.log('      game to game rows:', JSON.stringify(cells('From Handoff')), J
   await page.goto(`${BASE}/stats.html#key=${key}`); await page.waitForTimeout(2500);
   const rem = await page.locator('#remTable').innerText().catch(() => '');
   const fgT = await page.locator('#fgTable').innerText().catch(() => '');
-  expect(!errs.length && /Finish ask: calendar/.test(rem) && /Handoff\s+2\s+1 \(50%\)\s+1 \(50%\)/.test(fgT), `/stats: reminder and first-game tables drawn${errs.length ? ` (errors: ${errs.join('; ')})` : ''}`);
+  expect(!errs.length && /Home page[^\n]*\s1\b/.test(rem) && /Handoff\s+2\s+1 \(50%\)\s+1 \(50%\)/.test(fgT), `/stats: reminder and first-game tables drawn${errs.length ? ` (errors: ${errs.join('; ')})` : ''} ${JSON.stringify([rem.split('\n').slice(-2), fgT.split('\n').slice(1, 3)])}`);
   if (shotDir) { await page.locator('#goTable').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shotDir, 'stats-tables.png'), clip: await page.evaluate(() => { const a = document.querySelector('#goTable').closest('.scroll').previousElementSibling.previousElementSibling.getBoundingClientRect(), b = document.querySelector('#fgTable').getBoundingClientRect(); return { x: 0, y: a.top + window.scrollY, width: 900, height: b.bottom - a.top + 10 }; }) , fullPage: true }); }
   await ctx.close();
 }

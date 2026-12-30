@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { playedLineupToday, loadLineupStats, lineupRecord, lineupLast7, getLineupNumber } from "./lineupMeta";
-import NextUp, { UpNext, askShowing } from "./NextUp";
+import NextUp, { UpNext, HomeLinks } from "./NextUp";
 import FeedbackBox from "./Feedback";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine } from "./daily";
@@ -2005,6 +2005,8 @@ const teamPath = () => {
     const card = window.location.pathname.match(NFL);
     if (card) return { hash: `#/handoff?g=${card[1].toLowerCase()}`, source: 'screenshot', content: card[1].toLowerCase() };
     if (/^\/handoff\/?$/i.test(window.location.pathname)) return { hash: '#/handoff', source: 'screenshot', content: 'daily' };
+    // SHARE's link on the daily (/ho/<puzzle number>), a page with that pair's preview.
+    if (/^\/ho\/\d{1,4}\/?$/.test(window.location.pathname)) return { hash: '#/handoff', source: 'share', content: '' };
     const m = window.location.pathname.match(/^\/(t|f)\/([a-z]+)(?:\/([^/]*))?\/?$/);
     if (!m) return null;
     const score = m[1] === 'f' && /^[a-z]+-(\d{1,2}r?|x)$/.test(m[3] || '') ? `&f=${m[3]}` : '';
@@ -2015,7 +2017,7 @@ const teamPath = () => {
 // counts as a friend's share (share/team-<team>) instead of the Reddit post.
 const arrivalParams = () => {
   const params = new URLSearchParams(window.location.search), t = teamPath();
-  if (t && !params.get('utm_source')) { params.set('utm_source', params.get('via') === 'share' ? 'share' : t.source); params.set('utm_content', t.content); }
+  if (t && !params.get('utm_source')) { params.set('utm_source', params.get('via') === 'share' ? 'share' : t.source); if (t.content) params.set('utm_content', t.content); }
   return params;
 };
 const BONUS_HASH = /^#\/handoff\?g=[A-Za-z0-9_]+(&f=[a-z]+-(\d{1,2}r?|x))?$/;
@@ -2526,59 +2528,6 @@ function Timer({running,onTick,dark,initial=0}) {
 }
 
 // ============================================================
-// REMINDER SIGNUP — opt-in, shown after a daily win
-// ============================================================
-function ReminderSignup({dark,won}) {
-  const [email,setEmail]=useState("");
-  const [state,setState]=useState(()=>{try{return localStorage.getItem("draft_sub")?"done":"idle";}catch{return "idle";}});
-  const [err,setErr]=useState("");
-  const fg=dark?"#E5E7EB":"#111827", border=dark?"#2a2a2a":"#E5E7EB";
-
-  if(state==="done") return (
-    <div style={{marginTop:"16px",textAlign:"center",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.7px",color:"#2E6B3E"}}>
-      ✅ DAILY REMINDER IS ON
-    </div>
-  );
-  // The finish ask under Up next already asked on this screen (src/NextUp.js).
-  if(state==="hidden"||askShowing("fourdowns")) return null;
-
-  const submit=()=>{
-    const v=email.trim();
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){setErr("Enter a valid email");return;}
-    setErr(""); setState("sending");
-    fetch("/api/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:v,hello:1})})
-      .then(r=>r.json())
-      .then(d=>{
-        if(d&&d.ok){ try{localStorage.setItem("draft_sub","1");}catch{} setState("done"); trackEvent("fd_subscribe"); }
-        else { setErr("Couldn't sign up — try again later."); setState("idle"); }
-      })
-      .catch(()=>{setErr("Couldn't sign up — try again later.");setState("idle");});
-  };
-
-  return (
-    <div style={{marginTop:"18px",paddingTop:"16px",borderTop:`1px solid ${dark?"#1B2433":"#E5E7EB"}`}}>
-      <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"11px",letterSpacing:"0.7px",color:fg,textAlign:"center"}}>{won?"🔥 DON'T LOSE THE STREAK":"🏈 GET THE NEXT ONE"}</div>
-      <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",fontStyle:"normal",color:dark?"#777":"#888",textAlign:"center",margin:"4px 0 10px",lineHeight:1.4}}>
-        One email a day when the new puzzle drops, plus one hello from Zack. Unsubscribe anytime.
-      </div>
-      <div style={{display:"flex",gap:"6px"}}>
-        <input
-          type="email" inputMode="email" autoComplete="email" placeholder="you@email.com"
-          value={email} onChange={e=>setEmail(e.target.value)}
-          onKeyDown={e=>{if(e.key==="Enter")submit();}}
-          style={{flex:2,fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",padding:"12px",borderRadius:"8px",border:`1px solid ${border}`,background:dark?"#0f0f0f":"#fff",color:fg,minWidth:0}}
-        />
-        <button onClick={submit} disabled={state==="sending"} style={{flex:1,fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"13px",letterSpacing:"0.7px",padding:"12px",background:"#B45309",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer"}}>
-          {state==="sending"?"...":"REMIND ME"}
-        </button>
-      </div>
-      {err&&<div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"12px",color:"#B0475A",textAlign:"center",marginTop:"6px"}}>{err}</div>}
-      <button onClick={()=>setState("hidden")} style={{display:"block",margin:"8px auto 0",background:"none",border:"none",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"10px",letterSpacing:"0.7px",color:dark?"#555":"#aaa",cursor:"pointer"}}>NO THANKS</button>
-    </div>
-  );
-}
-
-// ============================================================
 // RESULT PANEL — inline, shown below the revealed board
 // ============================================================
 function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mode}) {
@@ -2640,7 +2589,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
               {copied?"✓ COPIED":"COPY"}
             </button>
           </div>
-          {mode==="daily"&&<UpNext current="fourdowns" dark={dark} won={won}/>}
+          {mode==="daily"&&<><UpNext current="fourdowns" dark={dark}/><NextUp current="fourdowns" dark={dark}/></>}
         </div>
 
         {/* Category reveals */}
@@ -2677,8 +2626,6 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
           {mode==="daily"?"ALL GAMES":"NEXT PUZZLE"}
         </button>
 
-        {mode==="daily"&&<NextUp current="fourdowns" dark={dark}/>}
-        {mode!=="practice"&&<ReminderSignup dark={dark} won={won}/>}
 
         {/* Feedback link */}
         <div style={{marginTop:"16px",textAlign:"center"}}>
@@ -3103,7 +3050,7 @@ function Landing({onPlay,onPlayLineup,onPlayHandoff,onPractice,dark,mode}) {
   const link=(label,onClick,href)=>{
     const st={background:"none",border:"none",padding:"8px 6px",cursor:"pointer",fontFamily:F,fontWeight:700,fontSize:"14px",
       letterSpacing:"0.4px",color:dark?"#A3ACBA":"#4B5563",textDecoration:"none"};
-    return href?<a href={href} target="_blank" rel="noopener noreferrer" style={st}>{label}</a>:<button onClick={onClick} style={st}>{label}</button>;
+    return href?<a href={href} onClick={onClick} target="_blank" rel="noopener noreferrer" style={st}>{label}</a>:<button onClick={onClick} style={st}>{label}</button>;
   };
 
   return (
@@ -3130,9 +3077,10 @@ function Landing({onPlay,onPlayLineup,onPlayHandoff,onPractice,dark,mode}) {
           lsDone?"RESULT":"PLAY","#2563EB")}
       </>)}
 
-      <div style={{marginTop:"8px",display:"flex",gap:"6px",alignItems:"center",flexWrap:"wrap",justifyContent:"center"}}>
+      <div style={{width:"100%",maxWidth:"440px",marginTop:"8px",display:"flex",gap:"0 6px",alignItems:"center",flexWrap:"wrap",justifyContent:"center"}}>
         {!isPractice&&onPractice&&hasPracticeArchive()&&link("FOUR DOWNS ARCHIVE →",onPractice)}
         {link("FEEDBACK →",()=>setShowFeedback(v=>!v))}
+        {!isPractice&&<HomeLinks dark={dark} link={link}/>}
       </div>
       {showFeedback&&<div style={{width:"100%",maxWidth:"440px",background:dark?"#131A26":"#fff",border:`1px solid ${dark?"#263042":"#E5E7EB"}`,borderRadius:"14px",padding:"12px 14px",marginTop:"6px"}}>
         <FeedbackBox game="home" dark={dark} always bare title="WHAT DO YOU THINK OF PLAYDRAFT?"/>

@@ -91,6 +91,10 @@
       "destination": "/team/:id.html"
     },
     {
+      "source": "/ho/:n(\\d{1,4})",
+      "destination": "/daily-handoff/:n.html"
+    },
+    {
       "source": "/f/:id/:score",
       "destination": "/team/:id.html"
     },

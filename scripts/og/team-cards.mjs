@@ -4,6 +4,9 @@
 //
 // Run it after scripts/social/team_bonus.py adds or changes a team:
 //   node scripts/og/team-cards.mjs
+// With --daily it makes the daily Handoffs' cards instead (/ho/<number>):
+// public/handoff/og/daily/<date>.jpg, today onward, only the missing ones. The
+// weekly refill (.github/workflows/handoff-puzzles.yml) runs that.
 // scripts/team-pages.mjs uses it; a team without one falls back to og.png.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,8 +17,16 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { chromium } = createRequire(import.meta.url)('playwright');
 const font = (f) => `data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, f)).toString('base64')}`;
 const FC = 'node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-';
-const teams = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/handoff/teams.json'), 'utf8'));
-const out = path.join(ROOT, 'public/handoff/og');
+const read = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'public/handoff', f), 'utf8'));
+const daily = process.argv.includes('--daily');
+const out = path.join(ROOT, 'public/handoff/og', daily ? 'daily' : '');
+const dailies = () => {
+  const days = read('puzzles.json'), by = new Map(read('players.json').players.map(p => [p.id, p.n]));
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  return Object.fromEntries(Object.keys(days).sort().map((d, i) => [d, { team: `Daily \u00B7 #${i + 1}`, from: by.get(days[d].a), to: by.get(days[d].b) }])
+    .filter(([d]) => d >= today && !fs.existsSync(path.join(out, `${d}.jpg`))));
+};
+const teams = daily ? dailies() : read('teams.json');
 fs.mkdirSync(out, { recursive: true });
 
 const html = t => `<!doctype html><meta charset="utf-8"><style>
@@ -48,4 +59,4 @@ for (const [id, t] of Object.entries(teams)) {
   await page.screenshot({ path: path.join(out, `${id}.jpg`), type: 'jpeg', quality: 85 });
 }
 await browser.close();
-console.log(`${Object.keys(teams).length} cards in public/handoff/og/`);
+console.log(`${Object.keys(teams).length} cards in public/handoff/og/${daily ? 'daily/' : ''}`);

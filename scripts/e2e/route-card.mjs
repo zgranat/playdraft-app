@@ -88,6 +88,7 @@ const server = http.createServer(async (req, res) => {
     if (m) { res.writeHead(307, { Location: r.destination.replace(/:(\w+)/g, (_, k) => m.groups[k]) }); return res.end(); }
   }
   const page = vercel.rewrites.filter(r => r.destination.startsWith('/team/')).map(r => u.pathname.match(new RegExp('^' + r.source.replace(/:(\w+)(\([^)]*\))?/g, (_, k, p) => `(?<${k}>${p ? p.slice(1, -1) : '[^/]+'})`) + '$'))).find(Boolean);
+  const ho = u.pathname.match(/^\/ho\/(\d{1,4})$/); if (ho) u.pathname = `/daily-handoff/${ho[1]}.html`; // vercel.json
   if (page) u.pathname = `/team/${page.groups.id}.html`; // /t/<team> and /f/<team>/<score>
   const api = u.pathname.match(/^\/api\/([\w-]+)$/) || null;
   if (api && handlers[api[1]]) {
@@ -169,6 +170,7 @@ async function play(page, id, { misses = 0 } = {}) {
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const body2 = page => page.locator('#root').innerText();
 const saveBtn = page => page.getByRole('button', { name: 'SHARE', exact: true });
+const routeBtn = page => page.getByRole('button', { name: 'Send a picture of your route' });
 const cardText = async page => (await page.locator('[data-route-card]').innerText()).replace(/\s+/g, ' ');
 // Where the card ends, against the part of the screen the browser leaves visible.
 const fits = page => page.evaluate(() => { const r = document.querySelector('[data-route-card]').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), screen: innerHeight, scroll: scrollY }; });
@@ -189,7 +191,8 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   expect(f.scroll === 0 && f.top >= 99 && f.bottom <= f.screen, `${phone}, ${id2}: card fits one screen (${f.top}-${f.bottom} of ${f.screen})`);
   expect(await noOverflow(page), `${phone}, ${id2}: nothing runs off the side`);
   const one = await saveBtn(page).boundingBox();
-  expect(one.width > width * .75 && await page.getByRole('button', { name: /share|threads|reddit|challenge/i }).count() === 1, `${phone}, ${id2}: one wide share button`);
+  const icon = await routeBtn(page).boundingBox();
+  expect(one.width > width * .75 && await page.getByRole('button', { name: /share|threads|reddit|challenge/i }).count() === 1 && icon.width >= 40 && icon.height >= 44, `${phone}, ${id2}: one wide share button, and a small icon on the card`);
   await shot(page, `${phone.replace(/ /g, '-')}-${id2}`.toLowerCase());
   const t = await cardText(page);
   expect(/PLAYDRAFT/.test(t) && /HANDOFF/.test(t) && /TOUCHDOWN/.test(t) && t.includes(id2 === 'daily' ? 'playdraft.app/handoff' : `playdraft.app/${id2}`) && await whole(page), `${phone}, ${id2}: ${t.slice(0, 90)}`);
@@ -197,25 +200,25 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   await ctx.close();
 }
 
-// SHARE: the share sheet with a picture; a cancelled sheet isn't counted.
+// The icon: the share sheet with a picture; a cancelled sheet isn't counted.
 {
   const ctx = await visitor(); const page = await ctx.newPage(); await page.addInitScript(withFiles);
   await page.goto(`${BASE}/t/commanders`); await settle(); const id = await idOf(page);
   await play(page, 'commanders'); await page.waitForTimeout(6000);
-  await page.evaluate(() => { window.__cancel = true; }); await saveBtn(page).click(); await page.waitForTimeout(400);
+  await page.evaluate(() => { window.__cancel = true; }); await routeBtn(page).click(); await page.waitForTimeout(400);
   expect(!evs(id).includes('route_save'), 'Cancelled sheet: not counted as sent');
-  await page.evaluate(() => { window.__cancel = false; }); await saveBtn(page).click(); await page.waitForTimeout(600);
+  await page.evaluate(() => { window.__cancel = false; }); await routeBtn(page).click(); await page.waitForTimeout(600);
   const p = await page.evaluate(() => window.__pic);
   expect(p && p.type === 'image/png' && p.name === 'handoff-commanders.png', `Picture goes to the share sheet (${p && p.name})`);
-  expect(evs(id).filter(x => x === 'route_save').length === 1 && evs(id).includes('bonus_share'), 'Counted once as sent');
+  expect(evs(id).filter(x => x === 'route_save').length === 1 && !evs(id).includes('bonus_share') && p.text === '', 'Only the picture, counted once as sent and not as a share');
   keep('picture-commanders', p.b64);
   const same = await page.evaluate(async b64 => { const i = new Image(); i.src = `data:image/png;base64,${b64}`; await i.decode(); const r = document.querySelector('[data-route-card]').getBoundingClientRect(); return [i.width / 3, i.height / 3, r.width, r.height]; }, p.b64);
-  expect(Math.abs(same[1] - same[3]) <= 3, `Picture is the same height as the card (${same.map(Math.round)})`);
+  expect(Math.abs(same[1] - 44 - same[3]) <= 3, `Picture is the card plus 22px of space on every side (${same.map(Math.round)})`);
   // Run it back: only replay_share.
   await page.getByRole('button', { name: 'RUN IT BACK' }).click(); await settle(); await play(page, 'commanders', { misses: 2 }); await page.waitForTimeout(3000);
   expect(/Run it back/.test(await cardText(page)) && !/perfect/i.test(await cardText(page)), 'Replay: marked on the card, never called perfect');
-  await saveBtn(page).click(); await page.waitForTimeout(600);
-  expect(evs(id).filter(x => x === 'route_save').length === 1 && evs(id).includes('replay_share'), 'Replay: counts as replay_share only');
+  await routeBtn(page).click(); await page.waitForTimeout(600);
+  expect(evs(id).filter(x => x === 'route_save').length === 1 && !evs(id).includes('replay_share'), 'Replay: picture sent, not counted again');
   keep('picture-replay', await page.evaluate(() => window.__pic.b64));
   await ctx.close();
 }
@@ -223,18 +226,18 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
 {
   const ctx = await visitor(); const page = await ctx.newPage();
   await page.goto(`${BASE}/t/commanders`); await settle(); const id = await idOf(page);
-  await play(page, 'commanders'); await saveBtn(page).click();
+  await play(page, 'commanders'); await routeBtn(page).click();
   await page.getByText('Press and hold the picture to share it').waitFor({ timeout: 9000 });
   expect(evs(id).includes('route_save'), 'No share sheet: the picture opens to press and hold');
   await page.waitForTimeout(300); await shot(page, 'press-and-hold');
   await page.getByRole('button', { name: 'CLOSE' }).click();
   await ctx.close();
 }
-// Desktop downloads it.
+// Desktop copies it.
 {
   const ctx = await visitor({ desktop: true }); const page = await ctx.newPage();
   await page.goto(`${BASE}/t/commanders`); await settle(); await play(page, 'commanders');
-  await page.waitForTimeout(3000); await saveBtn(page).click(); await page.waitForTimeout(600);
+  await page.waitForTimeout(3000); await routeBtn(page).click(); await page.waitForTimeout(600);
   expect((await page.evaluate(async () => [...(await navigator.clipboard.read())[0].types])).includes('image/png'), 'Desktop: copies the picture');
   await shot(page, 'desktop'); await ctx.close();
 }
@@ -245,7 +248,7 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   const r = names('commanders'); await guess(page, r[1]); for (let i = 0; i < 4; i++) await guess(page, r[0] === r.at(-1) ? r[2] : r.at(-1));
   await settle();
   expect(/TURNOVER ON DOWNS/.test(await cardText(page)) && await saveBtn(page).isVisible(), 'Loss with a route: can be saved');
-  await page.waitForTimeout(3000); await saveBtn(page).click(); await page.waitForTimeout(500); await shot(page, 'loss'); keep('picture-loss', await page.evaluate(() => window.__pic.b64));
+  await page.waitForTimeout(3000); await routeBtn(page).click(); await page.waitForTimeout(500); await shot(page, 'loss'); keep('picture-loss', await page.evaluate(() => window.__pic.b64));
   await page.goto(`${BASE}/t/eagles`); await settle(); await play(page, 'eagles', { misses: 4 });
   expect(await saveBtn(page).isVisible() && /Here's a way through/.test(await body2(page)), 'Loss with no route: still one share button, and the answer');
   await ctx.close();
@@ -271,7 +274,7 @@ for (const n of [8, 12]) for (const dark of [false, true]) {
   const f = await fits(page);
   expect(f.bottom <= f.screen && await noOverflow(page), `${n}-player route${dark ? ', dark' : ''}: fits (${f.bottom} of ${f.screen})`);
   await shot(page, `long-${n}${dark ? '-dark' : ''}`);
-  await page.waitForTimeout(4000); await saveBtn(page).click(); await page.waitForTimeout(600);
+  await page.waitForTimeout(4000); await routeBtn(page).click(); await page.waitForTimeout(600);
   keep(`picture-long-${n}${dark ? '-dark' : ''}`, await page.evaluate(() => window.__pic.b64));
   await ctx.close();
 }
@@ -285,6 +288,19 @@ for (const [url, src, at, want] of [['/commanders', 'screenshot/commanders', '/c
 }
 const titles = await Promise.all(['/commanders', '/t/commanders'].map(async u => ((await (await realFetch(BASE + u)).text()).match(/property="og:(title|image)" content="[^"]*"/g) || []).join()));
 expect(titles[0] && titles[0] === titles[1] && /Theismann/.test(titles[0]), '/commanders has the same link preview as /t/commanders');
+{
+  // The daily: the text's link, and that link's preview.
+  const ctx = await visitor(); const page = await ctx.newPage();
+  await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async d => { window.__d = { ...d, n: Object.keys(d).join() }; }; });
+  const days = read('puzzles.json'), pz = days[etNow], n = Object.keys(days).sort().indexOf(etNow) + 1, by = new Map(read('players.json').players.map(p => [p.id, p.n]));
+  await page.goto(`${BASE}/#/handoff`); await settle(); const id = await idOf(page);
+  await guess(page, by.get(pz.route[1])); await settle(); await saveBtn(page).click(); await page.waitForTimeout(500);
+  const d = await page.evaluate(() => window.__d), [a, b] = [by.get(pz.a), by.get(pz.b)];
+  expect(d.n === 'text' && d.text === `Handoff #${n} 🟩🏈\n${a} to ${b}: touchdown on 1st down. Perfect score.\nYour turn: https://playdraft.app/ho/${n}` && evs(id).includes('handoff_share'), `Daily SHARE: ${JSON.stringify(d.text)}`);
+  const html = await (await realFetch(`${BASE}/ho/${n}`)).text();
+  expect(html.includes(`og:title" content="Can you get from ${a} to ${b}?"`) && html.includes(`/handoff/og/daily/${etNow}.jpg`), "Daily link's preview: that day's pair and picture");
+  await ctx.close();
+}
 await browser.close();
 server.close();
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -1,8 +1,8 @@
-import NextUp, { UpNext, askShowing } from "./NextUp";
+import NextUp, { UpNext } from "./NextUp";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { LINEUP_BANK } from "./lineupBank";
 import { getLineupNumber, loadLineupStats, saveLineupStats, lineupRecord } from "./lineupMeta";
-import { DISPLAY, BODY, matchup, theme, isMe, ident, isPhone, subscribed, f1, ord, shortName, statLine, Face } from "./startSitUi";
+import { DISPLAY, BODY, matchup, theme, isMe, ident, isPhone, f1, ord, shortName, statLine, Face } from "./startSitUi";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine } from "./daily";
 export { DISPLAY, BODY };
@@ -89,64 +89,6 @@ function ev(name, props = {}) {
     fetch("/api/event", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type, ...ident(), ...(props.via ? { via: props.via } : {}) }) }).catch(() => {});
   } catch {}
-}
-
-/* Consecutive daily weeks played, counting back from today (or yesterday, so
-   the streak still shows before today's game). */
-const playStreak = st => {
-  const days = new Set((st.log || []).map(x => x.n));
-  let k = days.has(todayN()) ? todayN() : todayN() - 1, run = 0;
-  while (days.has(k)) { run++; k--; }
-  return run;
-};
-
-/* Tomorrow's week + daily reminder signup: the reason to come back. Shares the
-   draft_sub flag and /api/subscribe with Four Downs, so one signup covers both. */
-function ComeBack({ C, nextWeek, streak }) {
-  const [email, setEmail] = useState("");
-  const [state, setState] = useState(subscribed() ? "done" : "idle");
-  const [err, setErr] = useState("");
-  const submit = () => {
-    const v = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { setErr("Enter a valid email"); return; }
-    setErr(""); setState("sending");
-    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: "startsit", hello: 1 }) })
-      .then(r => r.json())
-      .then(d => {
-        if (d && d.ok) { try { localStorage.setItem("draft_sub", "1"); } catch {} setState("done"); ev("subscribed"); }
-        else { setErr("Couldn't sign up. Try again later."); setState("idle"); }
-      })
-      .catch(() => { setErr("Couldn't sign up. Try again later."); setState("idle"); });
-  };
-  return (
-    <div style={{ margin: "12px 16px 0", background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: "14px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".08em", color: C.muted }}>TOMORROW AT MIDNIGHT</div>
-        {streak >= 2 && <div style={{ fontSize: 13, fontWeight: 700 }}>{"\u{1F525}"} {streak}-day streak</div>}
-      </div>
-      <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 24, lineHeight: 1.1, marginTop: 2 }}>
-        {nextWeek ? `${nextWeek.season}, Week ${nextWeek.week}` : "A new week from the vault"}
-      </div>
-      {askShowing("startsit") && state !== "done" ? null : state === "done" ? (
-        <div style={{ fontSize: 14, color: C.win, fontWeight: 700, marginTop: 8 }}>{"✅"} You'll get it by email at 8:30am ET.</div>
-      ) : (
-        <>
-          <div style={{ fontSize: 14, color: C.muted, margin: "4px 0 10px" }}>Get it by email. One a day, plus one hello from Zack. Unsubscribe anytime.</div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input type="email" inputMode="email" autoComplete="email" placeholder="you@email.com" value={email}
-              onChange={e => setEmail(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submit(); }}
-              style={{ flex: 2, minWidth: 0, fontFamily: BODY, fontSize: 16, padding: "12px", borderRadius: 10,
-                border: `1.5px solid ${C.line}`, background: C.bg, color: C.fg }} />
-            <button onClick={submit} disabled={state === "sending"}
-              style={{ flex: 1, border: 0, borderRadius: 10, background: "#B45309", color: "#fff", fontFamily: DISPLAY,
-                fontWeight: 800, fontSize: 17, letterSpacing: ".04em", cursor: "pointer" }}>
-              {state === "sending" ? "..." : "REMIND ME"}</button>
-          </div>
-          {err && <div style={{ fontSize: 13, color: C.loss, marginTop: 6 }}>{err}</div>}
-        </>
-      )}
-    </div>
-  );
 }
 
 /* ---------- helpers ---------- */
@@ -543,11 +485,10 @@ export default function StartSitDraft({ onExit, dark = false }) {
               <button onClick={() => share(r, "copy")} style={smallBtn}>{copied ? "Copied" : "Copy"}</button>
             </div>
           </div>
-          <UpNext current="startsit" dark={dark} won={r.outcome === "won"} style={{ marginTop: 12 }} />
+          <UpNext current="startsit" dark={dark} style={{ marginTop: 12 }} />
+          <NextUp current="startsit" dark={dark} tomorrow={nextWeek && ["TOMORROW'S START/SIT", `${nextWeek.season}, Week ${nextWeek.week}`]} />
         </div>
       )}
-      {done && <ComeBack C={C} nextWeek={nextWeek} streak={playStreak(stats)} />}
-      {done && <div style={{ margin: "0 16px" }}><NextUp current="startsit" dark={dark} /></div>}
       <div style={s.label}><span>YOUR CALLS</span><span>PTS</span></div>
       <div style={s.list}>
         {r.rows.map((x, k) => {
