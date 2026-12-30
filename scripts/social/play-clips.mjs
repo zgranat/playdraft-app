@@ -89,6 +89,9 @@ const pick = a => a[Math.floor(rnd() * a.length)];
 const EMOJI = /\s*(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+/gu;
 const plain = l => l.replace(EMOJI, "").trim();
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Whole-name match for a search result. Not \b: it never matches after the period in "Beckham Jr.".
+const nameRe = n => new RegExp(`(?<!\\w)${reEsc(n)}(?!\\w)`);
+const lastName = n => n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "").split(" ").pop();
 const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 // A believable fat-finger: a key next to the intended one.
 const neighbor = ch => {
@@ -503,10 +506,10 @@ function handoffPlay(pz, { hook, end } = {}) {
       await h.pause(500, 900);
       const t = sharedTeam(f);
       if (t && (i === 0 || rnd() < .5)) {
-        h.say([pick([`${words.slice(-1)[0]} was on the ${nick(t)} right?`, `${f.n}? he played for the ${nick(t)}`, `${nick(t)}... ${f.n}`])], { at: "mid", dur: 1.9 });
+        h.say([pick([`${lastName(f.n)} was on the ${nick(t)} right?`, `${f.n}? he played for the ${nick(t)}`, `${nick(t)}... ${f.n}`])], { at: "mid", dur: 1.9 });
         await h.pause(1300, 1800);
       }
-      await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(f.n)}\\b`) }).first());
+      await h.tap(pg.getByRole("option", { name: nameRe(f.n) }).first());
       await pg.getByText(/Incomplete\./).first().waitFor({ timeout: 3000 });
       h.sfx("miss");
       h.say(i === 0 ? pick([[`nope 💀`], [`wait they were never`, `there at the same time??`], [`incomplete lol`], [`i was so sure`], [`how was that not right 😭`]]) : [pick([`not him either 😭`, `ok i'm cooked`, `bro`, `come on`])], { dur: 1.9 });
@@ -523,7 +526,7 @@ function handoffPlay(pz, { hook, end } = {}) {
       if (i > 0) { await h.pause(700, 1100); await h.tap(input); }
       await h.type(p.n.split(" ")[0] + " " + p.n.split(" ").slice(1).join(" ").slice(0, 2));
       await h.pause(400, 700);
-      await h.tap(pg.getByRole("option", { name: new RegExp(`\\b${reEsc(p.n)}\\b`) }).first());
+      await h.tap(pg.getByRole("option", { name: nameRe(p.n) }).first());
     }
     await h.blurInput(false);
     await pg.getByText("TOUCHDOWN", { exact: true }).first().waitFor({ timeout: 5000 });
@@ -699,14 +702,13 @@ const GD_DIR = path.join(root, "public/social/gameday");
 const SLOT_WORD = { TNF: "tonight", SNF: "tonight", MNF: "tonight", Saturday: "saturday", Christmas: "christmas day", Sunday: "today" };
 export async function renderGame(browser, g, bonus, out = path.join(GD_DIR, `${g.id}.mp4`)) {
   seed = (Number(g.id.replace(/\D/g, "").slice(-8)) * 13 + 7) % 2147483646 + 1;
-  const ln = n => n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "").split(" ").pop();
   const A = byId.get(bonus.a), B = byId.get(bonus.b);
   const when = SLOT_WORD[g.slot] || "today";
   const hook = pick([
-    [`${g.label} ${when}`, `connect ${ln(A.n)} to ${ln(B.n)}`],
-    [`${ln(A.n)} vs ${ln(B.n)} ${when}`, `but can you connect them?`],
-    [`before ${g.label} kicks off`, `${ln(A.n)} to ${ln(B.n)}. go`],
-    [`killing time before ${g.label}`, `${ln(A.n)} to ${ln(B.n)}`],
+    [`${g.label} ${when}`, `connect ${lastName(A.n)} to ${lastName(B.n)}`],
+    [`${lastName(A.n)} vs ${lastName(B.n)} ${when}`, `but can you connect them?`],
+    [`before ${g.label} kicks off`, `${lastName(A.n)} to ${lastName(B.n)}. go`],
+    [`killing time before ${g.label}`, `${lastName(A.n)} to ${lastName(B.n)}`],
   ]);
   const end = [pick([`it's only up till kickoff`, `do it before kickoff`, `connect them before the game`])];
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.parse(g.kickoff) - 5 * 3600e3));
