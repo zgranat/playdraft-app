@@ -87,6 +87,10 @@
       "destination": "/team/:id.html"
     },
     {
+      "source": "/:id(bears|bengals|bills|broncos|browns|buccaneers|cardinals|chargers|chiefs|colts|commanders|cowboys|dolphins|eagles|falcons|giants|jaguars|jets|lions|niners|packers|panthers|patriots|raiders|rams|ravens|saints|seahawks|steelers|texans|titans|vikings)",
+      "destination": "/team/:id.html"
+    },
+    {
       "source": "/f/:id/:score",
       "destination": "/team/:id.html"
     },

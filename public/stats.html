@@ -328,8 +328,8 @@ function render() {
     rows.map(([s, v]) => `<tr><td>${esc(s)}</td><td>${GROUPS.find(x => x[0] === group(s))[3]}</td><td>${v.n}</td><td>${v.b}</td><td>${v.f}</td></tr>`).join('') + '</tbody>';
 
   const L = (d, k) => (d.loops || {})[k] || 0;
-  $('#loopTable').innerHTML = `<thead><tr><th>Day</th><th>Players</th><th>On a streak</th><th>Calendar added / opened</th><th>Day cards shared</th><th>Visits from shares</th><th>Friend puzzles sent / opened / finished</th><th>Team puzzles run back / finished again</th></tr></thead><tbody>` +
-    days.slice(-14).reverse().map(d => `<tr><td>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</td><td>${d.dau}</td><td>${L(d, 'streak_on')}</td><td>${L(d, 'cal_add')} / ${L(d, 'cal_open')}</td><td>${L(d, 'day_share')}</td><td>${L(d, 'share_open')}</td><td>${L(d, 'friend_send')} / ${L(d, 'friend_open')} / ${L(d, 'friend_finish')}</td><td>${L(d, 'replay_tap')} / ${L(d, 'replay_finish')}</td></tr>`).join('') + '</tbody>';
+  $('#loopTable').innerHTML = `<thead><tr><th>Day</th><th>Players</th><th>On a streak</th><th>Calendar added / opened</th><th>Day cards shared</th><th>Routes saved / visits from screenshots</th><th>Visits from shares</th><th>Friend puzzles sent / opened / finished</th><th>Team puzzles run back / finished again</th></tr></thead><tbody>` +
+    days.slice(-14).reverse().map(d => `<tr><td>${fmtDay(d.d)}${d.partial ? ' (so far)' : ''}</td><td>${d.dau}</td><td>${L(d, 'streak_on')}</td><td>${L(d, 'cal_add')} / ${L(d, 'cal_open')}</td><td>${L(d, 'day_share')}</td><td>${L(d, 'route_save')} / ${L(d, 'route_open')}</td><td>${L(d, 'share_open')}</td><td>${L(d, 'friend_send')} / ${L(d, 'friend_open')} / ${L(d, 'friend_finish')}</td><td>${L(d, 'replay_tap')} / ${L(d, 'replay_finish')}</td></tr>`).join('') + '</tbody>';
 
   const GO = [['ho', 'Handoff'], ['ss', 'Start/Sit'], ['fd', 'Four Downs']];
   $('#goTable').innerHTML = `<thead><tr><th>Finished</th>${GO.map(([, n]) => `<th>To ${n}</th>`).join('')}<th>Went on</th></tr></thead><tbody>` +

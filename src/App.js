@@ -1994,8 +1994,17 @@ const trackEvent = (type, extra = {}) => {
 // preview (scripts/team-pages.mjs), so the address stays as it is while that
 // puzzle is open: people copy it from the browser. The puzzle itself is opened
 // through the hash, as everywhere else.
+//
+// /<team> and /handoff are the addresses printed on the finished card
+// (src/RouteCard.js), and appear nowhere else, so whoever types one came from a
+// screenshot or a saved picture: source screenshot/<team> or screenshot/daily.
+// vercel.json lists the same teams.
+const NFL = /^\/(bears|bengals|bills|broncos|browns|buccaneers|cardinals|chargers|chiefs|colts|commanders|cowboys|dolphins|eagles|falcons|giants|jaguars|jets|lions|niners|packers|panthers|patriots|raiders|rams|ravens|saints|seahawks|steelers|texans|titans|vikings)\/?$/i;
 const teamPath = () => {
   try {
+    const card = window.location.pathname.match(NFL);
+    if (card) return { hash: `#/handoff?g=${card[1].toLowerCase()}`, source: 'screenshot', content: card[1].toLowerCase() };
+    if (/^\/handoff\/?$/i.test(window.location.pathname)) return { hash: '#/handoff', source: 'screenshot', content: 'daily' };
     const m = window.location.pathname.match(/^\/(t|f)\/([a-z]+)(?:\/([^/]*))?\/?$/);
     if (!m) return null;
     const score = m[1] === 'f' && /^[a-z]+-(\d{1,2}r?|x)$/.test(m[3] || '') ? `&f=${m[3]}` : '';
@@ -2072,7 +2081,9 @@ const ARRIVAL = (() => {
     captureSource();
     const t = teamPath();
     if (t && !window.location.hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${t.hash}`);
-    return arrivalParams().get('utm_source') || '';
+    const via = arrivalParams().get('utm_source') || '';
+    dropTeamPath();   // /handoff is only an entrance; team addresses stay
+    return via;
   } catch { return ''; }
 })();
 
@@ -3311,6 +3322,7 @@ export default function App() {
       const via = ARRIVAL;
       if (via === 'calendar') trackEvent('cal_open');
       if (via === 'share') trackEvent('share_open');
+      if (via === 'screenshot') trackEvent('route_open');
       if (localStorage.getItem('pd_me') === '1') return;   // owner's own visits never count
       if (navigator.webdriver) return;   // headless browsers (scripts, previews) aren't visitors
       fetch('/api/track', {

@@ -63,11 +63,13 @@ export function statLine(s) {
   return out.join(" · ");
 }
 
+// Photo addresses to try, best first. t.own is our own copy of a free photo
+// (scripts/handoff_photos.py), for players whose NFL photo is a blank helmet.
+export const faceSrcs = t => [t.own, t.shot && `${IMG}${t.shot.replace(/^(upload|private)\//, "$1/c_fill,g_face,w_120,h_120,")}`, t.shot && `${IMG}${t.shot}`].filter(Boolean);
+
 export function Face({ t, size = 44 }) {
   const [step, setStep] = useState(0);
-  // t.own is our own copy of a free photo (scripts/handoff_photos.py), for
-  // players whose NFL photo is a blank helmet.
-  const srcs = [t.own, t.shot && `${IMG}${t.shot.replace(/^(upload|private)\//, "$1/c_fill,g_face,w_120,h_120,")}`, t.shot && `${IMG}${t.shot}`].filter(Boolean);
+  const srcs = faceSrcs(t);
   const src = srcs[step];
   return (
     <span style={{ width: size, height: size, borderRadius: size / 2, flex: "none", position: "relative", overflow: "hidden",

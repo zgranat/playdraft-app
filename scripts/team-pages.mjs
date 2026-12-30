@@ -1,7 +1,8 @@
 // Runs after `npm run build` ("postbuild"): writes build/team/<id>.html for
 // every team Handoff in public/handoff/bonus.json. Each is the game's own page
 // with that matchup's title and link-preview picture. vercel.json serves it at
-// /t/<id> (Reddit links) and /f/<id>/<score> (friend links).
+// /t/<id> (Reddit links), /<id> (printed on the finished card) and
+// /f/<id>/<score> (friend links).
 //
 // Why pages and not redirects: people copy the address out of the browser, and
 // a redirect leaves the home page's address there, so Messages showed the home
@@ -37,4 +38,10 @@ for (const [id, p] of teams) {
   h = swap(h, /<meta property="og:image" [^>]*>/, `<meta property="og:image" content="${card}">`);
   fs.writeFileSync(path.join(ROOT, `build/team/${id}.html`), h);
 }
+// Teams with no puzzle yet: vercel.json sends /<team> here too, so give them the
+// normal page (the game opens today's Handoff).
+const { rewrites } = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+const all = rewrites.map(r => r.source.match(/^\/:id\(([a-z|]+)\)$/)).find(Boolean)[1].split('|');
+for (const [id] of teams) if (!all.includes(id)) throw new Error(`team-pages: add ${id} to the team list in vercel.json and src/App.js`);
+for (const id of all) if (!teams.some(([t]) => t === id)) fs.writeFileSync(path.join(ROOT, `build/team/${id}.html`), index);
 console.log(`team-pages: ${teams.length} pages in build/team/`);
