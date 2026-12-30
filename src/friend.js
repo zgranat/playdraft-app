@@ -1,7 +1,7 @@
 /* Friend links for team Handoffs: playdraft.app/f/<their team>/<my team>-<plays>.
  *
- * After a team Handoff you can send a friend their own team's puzzle with your
- * score on it. /f/... serves that team's page (scripts/team-pages.mjs, with its
+ * SHARE on a team Handoff sends the same puzzle with your score on it. (Until
+ * Dec 29, 2026 you could also send a friend their own team's; those links work.) /f/... serves that team's page (scripts/team-pages.mjs, with its
  * own link preview) and src/App.js opens #/handoff?g=<their team>&f=<score>.
  * The score is the number of plays, plus "r" for a Rookie board ("6r"), or "x"
  * for a turnover on downs.
@@ -59,16 +59,5 @@ export function friendResult(f, me, mine) {
   return { title, line, note: f.id === me.id || !mine.won || f.lost ? "" : "Different puzzles, so it goes by plays over perfect." };
 }
 
-// The text that goes out. to = the puzzle being sent, me = mine. It has to read
-// right to one friend or a whole group chat, so it never says "you". The link
-// is last and has https, so iMessage and WhatsApp turn it into a preview.
-export function friendText(to, me, mine) {
-  const link = `https://playdraft.app/f/${to.id}/${friendCode({ id: me.id, ...mine })}`;
-  const r = mine.rookie ? " as a Rookie" : "";
-  if (to.id === me.id) return `${mine.won
-    ? `${me.from} to ${me.to} ${inOn(mine.plays, me.drive)}${r}. Who can ${mine.plays === me.best && !mine.rookie ? "match" : "beat"} that?`
-    : `I couldn't get from ${me.from} to ${me.to}. Who can?`}\n${link}`;
-  const how = !mine.won ? `The ${me.team} puzzle stopped me on downs.`
-    : `I scored ${inOn(mine.plays, me.drive)}${r} on the ${me.team} puzzle${mine.plays === me.best ? ", a perfect score" : ""}.`;
-  return `${how} ${to.team} fans, your turn: ${to.from} to ${to.to}.\n${link}`;
-}
+// The link SHARE sends from a team board: the same puzzle, with my score on it.
+export const friendLink = (me, mine) => `https://playdraft.app/f/${me.id}/${friendCode({ id: me.id, ...mine })}`;

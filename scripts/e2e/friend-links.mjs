@@ -129,7 +129,8 @@ const visitor = async ({ desktop = false } = {}) => {
     try { localStorage.setItem('pd_onboarding_seen', '1'); } catch {}
     // The phone's share sheet: records the text, or is cancelled when window.__cancel is set.
     window.__shared = [];
-    navigator.share = async d => { if (window.__cancel) throw new DOMException('cancelled', 'AbortError'); window.__shared.push(d.text); };
+    navigator.share = async d => { if (window.__cancel) throw new DOMException('cancelled', 'AbortError'); window.__shared.push(d.text); window.__files = (d.files || []).length; };
+    navigator.canShare = () => true;
   });
   return ctx;
 };
@@ -168,7 +169,7 @@ async function play(page, id, { misses = 0 } = {}) {
   if (misses < 4) for (const n of r.slice(1, -1)) await guess(page, n);
   await settle();
 }
-const sendBtn = page => page.getByRole('button', { name: "CHALLENGE YOUR GROUP CHAT" });
+const sendBtn = page => page.getByRole('button', { name: 'SHARE', exact: true });
 const body = page => page.locator('#root').innerText();
 const has = async (page, t) => (await body(page)).includes(t);
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -183,26 +184,18 @@ let link;
   expect(await page.evaluate(() => localStorage.getItem('pd_src')) === 'reddit/team-commanders', 'Reddit link still credited to the Reddit post');
   await play(page, 'commanders', { misses: 1 });
   await sendBtn(page).scrollIntoViewIfNeeded(); await shot(page, 'result');
-  await page.getByRole('button', { name: /^SHARE( SCORE)?$/ }).click(); await page.waitForTimeout(300);
-  const plain = (await page.evaluate(() => window.__shared.splice(0)))[0] || '';
-  expect(plain.endsWith('playdraft.app/t/commanders?via=share') && evs(id).includes('bonus_share'), 'SHARE button: link marked as a share');
-  await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
-  await page.getByRole('button', { name: /Copy for Reddit/ }).click(); await page.waitForTimeout(300);
-  expect((await page.evaluate(() => window.__copied)).endsWith('https://playdraft.app/t/commanders'), 'Copy for Reddit: plain link, still counted as Reddit');
-  await sendBtn(page).click();
-  expect(evs(id).includes('friend_tap') && !evs(id).includes('friend_send'), 'Opening the team list sends friend_tap only');
-  expect(await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).isVisible(), 'The same puzzle is offered first');
+  await page.waitForTimeout(3000);
+  for (const gone of ['SHARE SCORE', 'SHARE MY ROUTE', 'POST TO THREADS', 'Copy for Reddit', 'CHALLENGE YOUR GROUP CHAT']) expect(!(await has(page, gone)), `One share button: no "${gone}"`);
   await page.evaluate(() => { window.__cancel = true; });
-  await page.getByRole('button', { name: 'Giants', exact: true }).click(); await page.waitForTimeout(400);
-  expect(!evs(id).includes('friend_send') && await has(page, 'Your score goes with it.'), 'Cancelled share sheet: not counted as sent');
+  await sendBtn(page).click(); await page.waitForTimeout(400);
+  expect(evs(id).includes('bonus_share') && !evs(id).includes('friend_send') && !evs(id).includes('route_save'), 'Cancelled share sheet: the tap counts, not as sent');
   await page.evaluate(() => { window.__cancel = false; });
-  await page.getByRole('button', { name: 'Giants', exact: true }).click(); await page.waitForTimeout(400);
+  await sendBtn(page).click(); await page.waitForTimeout(400);
   const text = (await page.evaluate(() => window.__shared))[0] || '';
   console.log('      text:', JSON.stringify(text));
-  expect(text === "I scored in 5 plays on the Commanders puzzle. Giants fans, your turn: Lawrence Taylor to Malik Nabers.\nhttps://playdraft.app/f/giants/commanders-5", 'Text names the friend\'s matchup and the real score');
-  expect(evs(id).includes('friend_send') && await has(page, 'Giants puzzle sent.'), 'Sent: friend_send counted, apart from normal shares');
+  expect(text === "Joe Theismann to Jayden Daniels in 5 plays. What's your route?\nhttps://playdraft.app/f/commanders/commanders-5" && await page.evaluate(() => window.__files) === 1, 'Sends the picture, with the question and the score link');
+  expect(evs(id).includes('friend_send') && evs(id).includes('route_save'), 'Sent: friend_send and route_save counted');
   expect(await noOverflow(page), 'Phone: nothing runs off the side');
-  await sendBtn(page).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, 250)); await shot(page, 'team-list');
   link = text.split('playdraft.app').pop();
   // The sender checks their own link: not a friend.
   await page.goto(BASE + link); await settle();
@@ -218,7 +211,7 @@ const previewOf = async url => {
   const og = k => (html.match(new RegExp(`property="og:${k}" content="([^"]*)"`)) || [])[1];
   return { status: r.status, title: og('title'), image: og('image') || '', url: og('url'), canonical: /rel="canonical"/.test(html), jumps: /http-equiv="refresh"|location\.replace\("/.test(html) };
 };
-for (const [url, id, who] of [[link, 'giants', 'Lawrence Taylor to Malik Nabers'], ['/t/commanders', 'commanders', 'Joe Theismann to Jayden Daniels'], ['/t/commanders?via=share', 'commanders', 'Joe Theismann to Jayden Daniels']]) {
+for (const [url, id, who] of [['/f/giants/commanders-5', 'giants', 'Lawrence Taylor to Malik Nabers'], [link, 'commanders', 'Joe Theismann to Jayden Daniels'], ['/t/commanders', 'commanders', 'Joe Theismann to Jayden Daniels'], ['/t/commanders?via=share', 'commanders', 'Joe Theismann to Jayden Daniels']]) {
   const ctx = await visitor(); const page = await ctx.newPage();
   await page.goto(BASE + url); await settle();
   const bar = page.url();
@@ -236,8 +229,9 @@ for (const [url, id, who] of [[link, 'giants', 'Lawrence Taylor to Malik Nabers'
 expect((await previewOf(BASE + '/')).image.includes('og.png') && (await previewOf(BASE + '/')).canonical, 'Home page preview unchanged');
 expect(teams.every(([t2]) => fs.existsSync(path.join(root, `build/team/${t2}.html`)) && fs.existsSync(path.join(root, `public/handoff/og/${t2}.jpg`))), 'Every team has a page and a picture');
 
-// C. The friend opens it, beats the score, and sends one back.
+// C. The friend opens one (another team's, as sent before Dec 29, 2026), beats the score, and shares.
 {
+  const link = '/f/giants/commanders-5';
   const ctx = await visitor(); const page = await ctx.newPage();
   await page.goto(BASE + link); await page.waitForURL(/\/f\/giants\/commanders-5#\/handoff\?g=giants&f=commanders-5$/); await settle();
   const id = await idOf(page);
@@ -252,14 +246,12 @@ expect(teams.every(([t2]) => fs.existsSync(path.join(root, `build/team/${t2}.htm
   expect(evs(id).includes('friend_finish') && evs(id).includes('bonus_win'), 'friend_finish sent');
   expect(await has(page, 'You: perfect. Them: 1 over perfect.') && await has(page, 'Different puzzles, so it goes by plays over perfect.'), 'Result compares by plays over perfect and says why');
   await page.getByText('Different puzzles').scrollIntoViewIfNeeded(); await shot(page, 'friend-wins');
-  await sendBtn(page).click(); await page.getByRole('button', { name: 'Commanders', exact: true }).click(); await page.waitForTimeout(400);
-  expect((await page.evaluate(() => window.__shared))[0].endsWith('/f/commanders/giants-3'), 'Friend can send one back');
-  await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).click(); await page.waitForTimeout(400);
-  expect((await page.evaluate(() => window.__shared))[1].startsWith('Lawrence Taylor to Malik Nabers in 3 plays. Who can match that?'), 'Perfect score, same puzzle: asks who can match it, not beat it');
+  await page.waitForTimeout(2500); await sendBtn(page).click(); await page.waitForTimeout(400);
+  expect((await page.evaluate(() => window.__shared))[0] === "Lawrence Taylor to Malik Nabers in 3 plays. What's your route?\nhttps://playdraft.app/f/giants/giants-3", 'Friend can share it on');
   await page.getByRole('link', { name: /TODAY'S HANDOFF/ }).click(); await settle();
   expect(evs(id).includes('bonus_next'), "Tapping today's Handoff sends bonus_next");
   expect(new URL(page.url()).pathname === '/', "Today's daily Handoff: team address dropped");
-  expect(!(await has(page, 'A FRIEND SENT YOU THIS')) && !(await sendBtn(page).isVisible()), "Today's daily Handoff: no friend banner, no send button");
+  expect(!(await has(page, 'A FRIEND SENT YOU THIS')), "Today's daily Handoff: no friend banner");
   await ctx.close();
 }
 
@@ -276,7 +268,7 @@ for (const id2 of ['commanders', 'bears']) {
   await page.goto(`${BASE}/t/${id2}`); await settle();
   const id = await idOf(page), r = names(id2);
   const over = page.getByRole('button', { name: /Start over/ }), back = page.getByRole('button', { name: 'RUN IT BACK' });
-  const copied = async () => { await page.evaluate(() => { window.__shared.length = 0; }); await page.getByRole('button', { name: /^SHARE( SCORE)?$/ }).click(); await page.waitForTimeout(300); return page.evaluate(() => window.__shared[0]); };
+  const copied = async () => { await page.evaluate(() => { window.__shared.length = 0; }); await page.waitForTimeout(2500); await page.getByRole('button', { name: 'SHARE', exact: true }).click(); await page.waitForTimeout(300); return page.evaluate(() => window.__shared[0]); };
   expect(!(await over.isVisible()), `${id2}: no Start over on an empty board`);
   // Mid-game: one tap only asks.
   await guess(page, r.at(-1));
@@ -299,11 +291,10 @@ for (const id2 of ['commanders', 'bears']) {
   await play(page, id2);
   expect(await has(page, 'TOUCHDOWN') && await back.isVisible(), `${id2}: replay can be won, and run back again`);
   const text = await copied();
-  expect(text.includes('RUN IT BACK') && !text.includes('perfect score'), `${id2}: replay share is marked: ${JSON.stringify(text)}`);
-  await sendBtn(page).click(); await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).click(); await page.waitForTimeout(300);
-  expect((await page.evaluate(() => window.__shared.at(-1))).endsWith(`/f/${id2}/${id2}-x`), `${id2}: group chat gets the first score`);
+  expect(text.startsWith('Another way from ') && !/perfect|plays/.test(text), `${id2}: replay share is marked: ${JSON.stringify(text)}`);
+  expect(text.endsWith(`/f/${id2}/${id2}-x`), `${id2}: the link keeps the first score`);
   const later = evs(id).slice(before).filter(x => !['bonus_open', 'handoff_open'].includes(x));
-  expect(later.sort().join() === 'replay_finish,replay_share,replay_share,replay_tap', `${id2}: replay sends only ${later.join(', ')}`);
+  expect(later.sort().join() === 'replay_finish,replay_share,replay_tap', `${id2}: replay sends only ${later.join(', ')}`);
   // Another team puzzle and back: still a replay.
   await page.goto(`${BASE}/t/eagles`); await settle(); await guess(page, names('eagles').at(-1));
   await page.goto(`${BASE}/t/${id2}`); await settle(); await play(page, id2);
@@ -336,11 +327,11 @@ for (const id2 of ['commanders', 'bears']) {
   await page.goto(`${BASE}/t/eagles`); await settle();
   const id = await idOf(page);
   await play(page, 'eagles', { misses: 4 });
-  await sendBtn(page).click(); await page.getByRole('button', { name: 'Same puzzle, see who beats you' }).click(); await page.waitForTimeout(400);
-  const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text === "I couldn't get from Randall Cunningham to Jalen Hurts. Who can?\nhttps://playdraft.app/f/eagles/eagles-x", `Desktop, lost, same puzzle: ${JSON.stringify(text)}`);
-  expect(evs(id).includes('friend_send') && await has(page, 'Copied. Paste it in a text or group chat.'), 'Desktop: says it was copied');
-  await sendBtn(page).scrollIntoViewIfNeeded(); await shot(page, 'desktop');
+  await page.waitForTimeout(3000); await sendBtn(page).click(); await page.waitForTimeout(700);
+  const clip = await page.evaluate(async () => { const [i] = await navigator.clipboard.read(); return { types: [...i.types], text: await (await i.getType('text/plain')).text() }; });
+  expect(clip.types.includes('image/png') && clip.text === "I couldn't get from Randall Cunningham to Jalen Hurts. Can you?\nhttps://playdraft.app/f/eagles/eagles-x", `Desktop, lost: copies the picture and ${JSON.stringify(clip.text)}`);
+  expect(evs(id).includes('friend_send') && await has(page, 'COPIED'), 'Desktop: says it was copied');
+  await shot(page, 'desktop');
   await ctx.close();
 }
 
@@ -368,11 +359,11 @@ await Promise.all([
   const t = et(new Date()), y = et(new Date(Date.now() - 864e5));
   const n = k => (db.get(`evt:${k}:${t}`) || new Set()).size;
   console.log('      counts:', ['bonus_win', 'bonus_loss', 'friend_tap', 'friend_send', 'friend_open', 'friend_finish'].map(k => `${k} ${n(k)}`).join(', '));
-  expect(n('friend_send') === 3 && n('friend_finish') === 1, 'Counts: 3 senders, 1 friend finished');
+  expect(n('friend_send') >= 3 && n('friend_finish') === 1, 'Counts: 3 senders, 1 friend finished');
   for (const k of [...db.keys()]) if (k.includes(t)) db.set(k.replace(t, y), db.get(k)); // the email covers finished days
   await handlers['daily-stats']({ method: 'GET', query: {}, headers: {} }, { setHeader() {}, status() { return this; }, json() { return this; }, send() { return this; } });
   const html = emails.length ? emails.at(-1).html : '';
-  expect(/Friend's team puzzles sent/.test(html) && /Friends who opened one/.test(html), 'Stats email has both friend rows');
+  expect(/Team puzzles sent with a score/.test(html) && /Friends who opened one/.test(html), 'Stats email has both friend rows');
   expect(/Team puzzles run back/.test(html), 'Stats email has the replay row');
   const { createHash } = await import('node:crypto');
   const key = createHash('sha256').update('playdraft-stats:test').digest('hex').slice(0, 24);

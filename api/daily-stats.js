@@ -289,9 +289,8 @@ export default async function handler(req, res) {
         ${viaTxt ? tr2('Start/Sit share buttons', viaTxt) : ''}
         ${tr2('Challenge links opened', gw.ss.challenges, 'vault posts and friend links')}
         ${tr2('"Share your day" cards sent', wk.ev.day_share, 'all of a day\'s games in one message')}
-        ${tr2('Handoff results copied for Reddit', wk.ev.handoff_reddit, 'not counted as shares')}
-        ${tr2('Handoff routes saved as a picture', wk.ev.route_save, `${wk.ev.route_open} visits from the address on a screenshot or picture · not in the shares above`)}
-        ${tr2("Friend's team puzzles sent", wk.ev.friend_send, `${show(pct(wk.ev.friend_send, gw.ho.bonus), '%')} of ${gw.ho.bonus} bonus and team Handoff finishes · ${wk.ev.friend_tap} opened the team list`)}
+        ${tr2('Handoff pictures sent', wk.ev.route_save, `of the Handoff shares above, the ones not cancelled · ${wk.ev.route_open} visits from the address on a screenshot or picture`)}
+        ${tr2("Team puzzles sent with a score", wk.ev.friend_send, `${show(pct(wk.ev.friend_send, gw.ho.bonus), '%')} of ${gw.ho.bonus} bonus and team Handoff finishes`)}
         ${tr2('Friends who opened one', wk.ev.friend_open, `${wk.ev.friend_finish} finished it`)}
         ${tr2('Team puzzles run back', wk.ev.replay_tap, `${wk.ev.replay_finish} finished again · ${wk.ev.replay_share} shared · ${wk.ev.replay_midgame} started over mid-game · not in the finishes or shares above`)}
         ${tr2('Visits from shared links', wk.ev.share_open, 'player-days, new and returning')}

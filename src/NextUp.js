@@ -178,7 +178,9 @@ const goTo = (current, g) => {
   try { window.scrollTo(0, 0); } catch {}
 };
 
-export default function NextUp({ current, dark }) {
+// lean: Handoff's result, where UpNext above already has today's games and the
+// one SHARE button is the only share.
+export default function NextUp({ current, dark, lean }) {
   const [, tick] = useState(0);
   const [copied, setCopied] = useState(false);
   const [info, setInfo] = useState(streakInfo);
@@ -216,7 +218,7 @@ export default function NextUp({ current, dark }) {
           </span>
         </span>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+      {!lean && <><div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 13, letterSpacing: "1.2px", color: muted }}>
           TODAY'S THREE · {3 - left.length}/3 PLAYED
         </div>
@@ -242,9 +244,9 @@ export default function NextUp({ current, dark }) {
           fontFamily: DISPLAY, fontWeight: 800, fontSize: 17, letterSpacing: ".04em", cursor: "pointer" }}>
           {copied ? "COPIED" : `\u{1F4F2} SHARE YOUR DAY (${3 - left.length}/3)`}
         </button>
-      )}
+      )}</>}
       {tomorrow && (
-        <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${line}`, fontSize: 13, color: muted }}>
+        <div style={{ ...(lean ? {} : { marginTop: 10, paddingTop: 10, borderTop: `1px solid ${line}` }), fontSize: 13, color: muted }}>
           <span style={{ fontFamily: DISPLAY, fontWeight: 800, letterSpacing: "1.2px" }}>TOMORROW'S HANDOFF</span>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 19, color: fg, lineHeight: 1.1, marginTop: 2 }}>{tomorrow[0]} {"\u279C"} {tomorrow[1]}</div>
           <div>Can you connect them? Unlocks in {untilReset()}.</div>
