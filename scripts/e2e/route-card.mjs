@@ -168,7 +168,7 @@ async function play(page, id, { misses = 0 } = {}) {
 
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const body2 = page => page.locator('#root').innerText();
-const saveBtn = page => page.getByRole('button', { name: 'SAVE MY ROUTE' });
+const saveBtn = page => page.getByRole('button', { name: /^(SHARE|SAVE) MY ROUTE$/ });
 const cardText = async page => (await page.locator('[data-route-card]').innerText()).replace(/\s+/g, ' ');
 // Where the card ends, against the part of the screen the browser leaves visible.
 const fits = page => page.evaluate(() => { const r = document.querySelector('[data-route-card]').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), screen: innerHeight, scroll: scrollY }; });
@@ -178,7 +178,7 @@ const withFiles = () => { navigator.canShare = d => !!d.files; navigator.share =
 const keep = (name, b64) => { if (shotDir) fs.writeFileSync(path.join(shotDir, `${name}.png`), Buffer.from(b64, 'base64')); };
 
 // Phone screens with the browser's own bars taken off.
-const SCREENS = { 'iPhone SE': [375, 553], 'iPhone 15': [390, 664], 'Pixel 8': [412, 760] };
+const SCREENS = { 'small Android': [360, 620], 'iPhone SE': [375, 553], 'iPhone 15': [390, 664], 'Pixel 8': [412, 760] };
 for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 of ['commanders', 'buccaneers', 'bears', 'daily']) {
   const ctx = await visitor(); const page = await ctx.newPage(); await page.setViewportSize({ width, height });
   await page.addInitScript(withFiles);
@@ -188,9 +188,12 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   const f = await fits(page);
   expect(f.scroll === 0 && f.top >= 99 && f.bottom <= f.screen, `${phone}, ${id2}: card fits one screen (${f.top}-${f.bottom} of ${f.screen})`);
   expect(await noOverflow(page), `${phone}, ${id2}: nothing runs off the side`);
-  await shot(page, `${phone.replace(' ', '-')}-${id2}`.toLowerCase());
+  const two = await Promise.all([page.getByRole('button', { name: 'SHARE SCORE' }), page.getByRole('button', { name: 'SHARE MY ROUTE' })].map(b => b.boundingBox()));
+  expect(two[0].x >= 30 && two[1].x > two[0].x + two[0].width && Math.abs(two[0].y - two[1].y) < 6 && two[1].x + two[1].width <= width - 30, `${phone}, ${id2}: both share buttons fit side by side`);
+  await shot(page, `${phone.replace(/ /g, '-')}-${id2}`.toLowerCase());
   const t = await cardText(page);
   expect(/PLAYDRAFT/.test(t) && /HANDOFF/.test(t) && /TOUCHDOWN/.test(t) && t.includes(id2 === 'daily' ? 'playdraft.app/handoff' : `playdraft.app/${id2}`) && await whole(page), `${phone}, ${id2}: ${t.slice(0, 90)}`);
+  expect(/★ PERFECT/.test(t) === (id2 !== 'buccaneers'), `${phone}, ${id2}: ${id2 === 'buccaneers' ? 'one over, no badge' : 'gold PERFECT badge'}`);
   await ctx.close();
 }
 
@@ -210,7 +213,7 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   expect(Math.abs(same[1] - same[3]) <= 3, `Picture is the same height as the card (${same.map(Math.round)})`);
   // Run it back: only replay_share.
   await page.getByRole('button', { name: 'RUN IT BACK' }).click(); await settle(); await play(page, 'commanders', { misses: 2 }); await page.waitForTimeout(3000);
-  expect(/Run it back/.test(await cardText(page)) && !/perfect/.test(await cardText(page)), 'Replay: marked on the card, never called perfect');
+  expect(/Run it back/.test(await cardText(page)) && !/perfect/i.test(await cardText(page)), 'Replay: marked on the card, never called perfect');
   await saveBtn(page).click(); await page.waitForTimeout(600);
   expect(evs(id).filter(x => x === 'route_save').length === 1 && evs(id).includes('replay_share'), 'Replay: counts as replay_share only');
   keep('picture-replay', await page.evaluate(() => window.__pic.b64));
@@ -221,7 +224,7 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   const ctx = await visitor(); const page = await ctx.newPage();
   await page.goto(`${BASE}/t/commanders`); await settle(); const id = await idOf(page);
   await play(page, 'commanders'); await saveBtn(page).click();
-  await page.getByText('Press and hold the picture to save it').waitFor({ timeout: 9000 });
+  await page.getByText('Press and hold the picture to share or save it').waitFor({ timeout: 9000 });
   expect(evs(id).includes('route_save'), 'No share sheet: the picture opens to press and hold');
   await page.waitForTimeout(300); await shot(page, 'press-and-hold');
   await page.getByRole('button', { name: 'CLOSE' }).click();

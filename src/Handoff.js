@@ -667,7 +667,8 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
     return {
       won: done === "won",
       kicker: puzzle.team ? `PLAYDRAFT · ${puzzle.team.toUpperCase()}` : puzzle.bonus ? "PLAYDRAFT · BONUS" : `PLAYDRAFT · #${puzzle.number}`,
-      score: done !== "won" ? "" : `${drive ? `${downsUsed} plays` : `${ORD[downsUsed - 1]} down`}${perfect ? ", perfect score" : ""}`,
+      score: done !== "won" ? "" : `${drive ? `${downsUsed} plays` : `${ORD[downsUsed - 1]} down`}`,
+      perfect,
       marks: [rookie && "Rookie", again && "Run it back", tips > 0 && `${tips} tip${tips === 1 ? "" : "s"}`].filter(Boolean),
       grid: squares.length <= 6 ? t.grid : ["T", "W", "F", "D"].filter(count).map(k => SQ[k] + (k === "D" ? "" : count(k))).join(" "),
       // Printed nowhere else, so visits to it are visits from a screenshot (App.js teamPath).
@@ -893,11 +894,12 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
             );
           })()}
           <div style={{ display: "flex", justifyContent: "center", gap: "8px" }}>
-            <button onClick={share} style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "20px", background: ACCENT, color: "#fff", border: "none", padding: "11px 30px", cursor: "pointer", clipPath: "polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)" }}>
-              {copied ? "COPIED!" : "SHARE"}
+            <button onClick={share} style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "20px", background: ACCENT, color: "#fff", border: "none", padding: chain.length ? "11px 20px" : "11px 30px", whiteSpace: "nowrap", cursor: "pointer", clipPath: "polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)" }}>
+              {/* "Score" only next to the route button: the text hides the route, the picture shows it. */}
+              {copied ? "COPIED!" : chain.length ? "SHARE SCORE" : "SHARE"}
             </button>
-            {chain.length > 0 && <button onClick={saveRoute} style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${ACCENT}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
-              {picSaved === "saved" ? "PICTURE SAVED" : picSaved === "no" ? "COULDN'T SAVE" : "SAVE MY ROUTE"}
+            {chain.length > 0 && <button onClick={saveRoute} style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${ACCENT}`, borderRadius: "6px", padding: "9px 12px", whiteSpace: "nowrap", cursor: "pointer" }}>
+              {picSaved === "saved" ? "PICTURE SAVED" : picSaved === "no" ? "COULDN'T SAVE" : isPhone() ? "SHARE MY ROUTE" : "SAVE MY ROUTE"}
             </button>}
           </div>
           <button onClick={shareThreads} style={{ marginTop: "8px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
@@ -980,7 +982,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
 
       {hold && (
         <div role="dialog" aria-label="Your route" onClick={() => setHold("")} style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(11,21,48,.94)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "14px", padding: "14px" }}>
-          <div style={{ color: "#fff", fontWeight: 700, fontSize: "16px" }}>Press and hold the picture to save it</div>
+          <div style={{ color: "#fff", fontWeight: 700, fontSize: "16px" }}>Press and hold the picture to share or save it</div>
           <img src={hold} alt="Your finished Handoff route" onClick={e => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "76vh", borderRadius: "12px" }} />
           <button onClick={() => setHold("")} style={{ background: "none", border: "1px solid rgba(255,255,255,.4)", borderRadius: "6px", color: "#fff", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", padding: "9px 24px", cursor: "pointer" }}>CLOSE</button>
         </div>

@@ -4,13 +4,13 @@
  * route". Both read their sizes from sizesFor, so change those in one place.
  *
  * r = {
- *   kicker: "PLAYDRAFT · COMMANDERS", won, score: "4 plays, perfect score",
+ *   kicker: "PLAYDRAFT · COMMANDERS", won, score: "4 plays", perfect: true,
  *   marks: ["ROOKIE"], grid: "🟩🟩🏈", link: "playdraft.app/commanders",
  *   rows: [{ id, face, name, meta, tag, link: { text, short, color } | null }]   // link = to the row above
  * } */
 import { DISPLAY, BODY, CLUB, Face, faceSrcs, initials } from "./startSitUi";
 
-const NAVY = "#0B1530", GREEN = "#16A34A", LIGHT_GREEN = "#4ADE80", LIGHT_RED = "#FCA5A5";
+const NAVY = "#0B1530", GREEN = "#16A34A", LIGHT_GREEN = "#4ADE80", LIGHT_RED = "#FCA5A5", GOLD = "#FACC15";
 const HEAD = 62, FOOT = 40, PAD = 6;
 
 // Row heights by route length. Six players (the usual team route) come to about
@@ -33,7 +33,10 @@ export default function RouteCard({ C, r }) {
         </div>
         <div style={{ textAlign: "right", flex: "none" }}>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: r.won ? "25px" : "21px", lineHeight: "26px", color: r.won ? LIGHT_GREEN : LIGHT_RED }}>{r.won ? "TOUCHDOWN" : "TURNOVER ON DOWNS"}</div>
-          <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: "13px", lineHeight: "16px" }}>{[r.score, ...r.marks].filter(Boolean).join(" · ")}</div>
+          <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: "13px", lineHeight: "18px", display: "flex", justifyContent: "flex-end", gap: "7px" }}>
+            {[r.score, ...r.marks].filter(Boolean).join(" · ")}
+            {r.perfect && <span style={{ fontFamily: DISPLAY, fontWeight: 800, letterSpacing: ".5px", background: GOLD, color: NAVY, borderRadius: "4px", padding: "0 6px" }}>★ PERFECT</span>}
+          </div>
         </div>
       </div>
       <div style={{ padding: `${PAD}px 12px` }}>
@@ -111,9 +114,17 @@ export async function routePicture(C, r) {
 
   fill(0, 0, W, H, C.panel);
   fill(0, 0, W, HEAD, NAVY);
+  let scoreW = 0;   // the gold PERFECT badge, then the score to its left
+  if (r.perfect) {
+    g.font = `800 13px ${DISPLAY}`;
+    scoreW = g.measureText("★ PERFECT").width + 12;
+    pill(W - M - scoreW, 37, scoreW, 18, 4, GOLD);
+    text("★ PERFECT", W - M - 6, 46.5, `800 13px ${DISPLAY}`, NAVY, { right: true });
+    scoreW += 7;
+  }
   const right = Math.max(
     text(r.won ? "TOUCHDOWN" : "TURNOVER ON DOWNS", W - M - 4, 24, `italic 800 ${r.won ? 25 : 21}px ${DISPLAY}`, r.won ? LIGHT_GREEN : LIGHT_RED, { right: true }),
-    text([r.score, ...r.marks].filter(Boolean).join(" · "), W - M, 46, `600 13px ${BODY}`, "#fff", { right: true }));
+    text([r.score, ...r.marks].filter(Boolean).join(" · "), W - M - scoreW, 46, `600 13px ${BODY}`, "#fff", { right: true }) + scoreW);
   text(r.kicker, M, 17, `800 13px ${DISPLAY}`, "#A3B3D9", { max: W - M * 2 - right - 10 });
   text("HANDOFF", M, 41, `italic 800 32px ${DISPLAY}`, "#fff");
 

@@ -41,7 +41,7 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // Replays of a team Handoff ("Run it back"), kept out of bonus_*: cleared the
   // board mid-game, tapped it on a result, finished a replay, shared from one.
   'replay_midgame', 'replay_tap', 'replay_finish', 'replay_share',
-  // Saved the finished route as a picture ("Save my route"), and arrived from the
+  // Saved the finished route as a picture ("Share my route"; "Save my route" on computers), and arrived from the
   // address printed on that card. Neither is counted as a share.
   'route_save', 'route_open',
   // Tapped today's daily Handoff on a team board's result.

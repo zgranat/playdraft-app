@@ -183,7 +183,7 @@ let link;
   expect(await page.evaluate(() => localStorage.getItem('pd_src')) === 'reddit/team-commanders', 'Reddit link still credited to the Reddit post');
   await play(page, 'commanders', { misses: 1 });
   await sendBtn(page).scrollIntoViewIfNeeded(); await shot(page, 'result');
-  await page.getByRole('button', { name: 'SHARE', exact: true }).click(); await page.waitForTimeout(300);
+  await page.getByRole('button', { name: /^SHARE( SCORE)?$/ }).click(); await page.waitForTimeout(300);
   const plain = (await page.evaluate(() => window.__shared.splice(0)))[0] || '';
   expect(plain.endsWith('playdraft.app/t/commanders?via=share') && evs(id).includes('bonus_share'), 'SHARE button: link marked as a share');
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
@@ -276,7 +276,7 @@ for (const id2 of ['commanders', 'bears']) {
   await page.goto(`${BASE}/t/${id2}`); await settle();
   const id = await idOf(page), r = names(id2);
   const over = page.getByRole('button', { name: /Start over/ }), back = page.getByRole('button', { name: 'RUN IT BACK' });
-  const copied = async () => { await page.evaluate(() => { window.__shared.length = 0; }); await page.getByRole('button', { name: 'SHARE', exact: true }).click(); await page.waitForTimeout(300); return page.evaluate(() => window.__shared[0]); };
+  const copied = async () => { await page.evaluate(() => { window.__shared.length = 0; }); await page.getByRole('button', { name: /^SHARE( SCORE)?$/ }).click(); await page.waitForTimeout(300); return page.evaluate(() => window.__shared[0]); };
   expect(!(await over.isVisible()), `${id2}: no Start over on an empty board`);
   // Mid-game: one tap only asks.
   await guess(page, r.at(-1));
