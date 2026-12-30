@@ -1,18 +1,4 @@
 {
- "2026-12-22": {
-  "kind": "teams",
-  "text": "Name a player who played for both the Ravens and the Chiefs. \ud83c\udfc8\n\nDrop yours below. No googling.",
-  "answers": [
-   "DeAndre Hopkins",
-   "Justin Houston",
-   "Le'Veon Bell",
-   "Sammy Watkins",
-   "Marquise Brown"
-  ],
-  "used": [
-   "BAL-KC"
-  ]
- },
  "2026-12-23": {
   "kind": "poll",
   "text": "Better career: Cooper Kupp or CeeDee Lamb? \ud83c\udfc8\n\nVote, then make your case in the replies.",
@@ -668,6 +654,32 @@
   "used": [
    "Frank Gore",
    "Austin Ekeler"
+  ]
+ },
+ "2027-01-19": {
+  "kind": "poll",
+  "text": "Better career: Derrick Henry or Adrian Peterson? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Henry",
+   "option_b": "Peterson"
+  },
+  "answers": [],
+  "used": [
+   "Derrick Henry",
+   "Adrian Peterson"
+  ]
+ },
+ "2027-01-19pm": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Josh Jacobs and Mark Andrews. \ud83c\udfc8\n\nGo. Replies are open.",
+  "answers": [
+   "DeSean Jackson",
+   "Nelson Agholor",
+   "Kenyan Drake"
+  ],
+  "used": [
+   "Josh Jacobs",
+   "Mark Andrews"
   ]
  }
 }
