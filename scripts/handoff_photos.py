@@ -66,7 +66,7 @@ def credits_page(ph):
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Photo credits · PlayDraft</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="/favicon-32.png">
+<link rel="icon" href="/favicon-32.png?v=2">
 <style>
   body {{ margin: 0; background: #f3f4f6; color: #111827; font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; padding: 32px 20px; }}
   main {{ max-width: 640px; margin: 0 auto; }}

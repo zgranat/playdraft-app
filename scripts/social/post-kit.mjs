@@ -81,6 +81,7 @@ const ini = (initials[0] || "") + (initials[initials.length - 1] || "");
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:BC;src:url(${font("barlow-condensed-latin-800-normal.woff2")});font-weight:800}
+@font-face{font-family:BC;src:url(${font("barlow-condensed-latin-800-italic.woff2")});font-weight:800;font-style:italic}
 @font-face{font-family:BC;src:url(${font("barlow-condensed-latin-700-normal.woff2")});font-weight:700}
 @font-face{font-family:B;src:url(${font("barlow-latin-500-normal.woff2")});font-weight:500}
 @font-face{font-family:B;src:url(${font("barlow-latin-600-normal.woff2")});font-weight:600}
@@ -101,12 +102,12 @@ body{width:1080px;height:1350px;background:#0B1730;color:#fff;font-family:B,sans
 .big{font-family:BC;font-weight:800;font-size:220px;line-height:.82;color:#FBBF24}
 .unit{font-family:BC;font-weight:700;font-size:48px;letter-spacing:.06em;color:#FBBF24;line-height:1}
 .foot{margin-top:auto;border-top:3px solid rgba(255,255,255,.15);padding-top:34px;display:flex;justify-content:space-between;align-items:flex-end;gap:30px}
-.tag{font-family:BC;font-weight:700;font-size:40px;line-height:1.05;max-width:720px}
+.tag{font-family:BC;font-weight:700;font-size:38px;line-height:1.05;white-space:nowrap}
 .cta{margin-top:72px;border-left:10px solid #E11D2E;padding:6px 0 6px 28px;font-family:BC;font-weight:700;font-size:54px;line-height:1.08}
 .cta span{color:#A9B8D6}
 .brand{text-align:right}
-.mark{font-family:BC;font-weight:800;font-size:64px;letter-spacing:.02em;line-height:1}
-.mark i{color:#E11D2E;font-style:normal}
+.mark{font-family:BC;font-weight:800;font-style:italic;font-size:64px;letter-spacing:.01em;line-height:1}
+.mark i{color:#E11D2E}
 .url{font-size:28px;font-weight:600;color:#A9B8D6;margin-top:4px}
 </style></head><body><div class="turf"></div><div class="bar"></div><div class="wrap">
 <div class="kick">FROM THE VAULT</div>
@@ -118,7 +119,7 @@ body{width:1080px;height:1350px;background:#0B1730;color:#fff;font-family:B,sans
 <div class="pts"><div class="big">${f1(hero.pts)}</div><div class="unit">FANTASY<br>POINTS</div></div>
 <div class="cta">You know how this one ended.<br><span>Can you call the other five?</span></div>
 <div class="foot"><div class="tag">${esc(tagline)}</div>
-  <div class="brand"><div class="mark">DRAFT<i>.</i></div><div class="url">playdraft.app</div></div></div>
+  <div class="brand"><div class="mark">PLAYDRAFT<i>.</i></div><div class="url">playdraft.app</div></div></div>
 </div></body></html>`;
 
 fs.writeFileSync(path.join(out, "card.html"), html);

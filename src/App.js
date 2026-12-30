@@ -2174,7 +2174,7 @@ const LAUNCH_DATE = new Date(2026, 6, 3);
 // CHANGE THIS to your real feedback destination — either a Google Form URL or mailto link.
 // Examples:
 //   const FEEDBACK_URL = "https://forms.gle/your-form-id-here";
-//   const FEEDBACK_URL = "mailto:you@example.com?subject=DRAFT Feedback";
+//   const FEEDBACK_URL = "mailto:you@example.com?subject=PlayDraft Feedback";
 const FEEDBACK_URL = "https://forms.gle/s2Jk2vvLfLTJLPLd8";
 
 // Puzzle submission form. Paste your Google Form URL here to turn the
@@ -2235,7 +2235,7 @@ const buildShare = (puzzle, solvedOnly, wrong, ms, streak, mode, won) => {
   const rows=[1,2,3,4].map(d=>{const g=solvedOnly.find(s=>s.difficulty===d);return g?DIFF_EMOJIS[d].repeat(4):"⬛⬛⬛⬛";}).join("\n");
   const header = mode==="daily" ? `FOUR DOWNS #${getTodaysPuzzleNumber()} 🏈` : "FOUR DOWNS — PRACTICE 🏈";
   // Guest drafts carry the contributor's credit into every share.
-  const guestLine = puzzle.contributor ? `\n⭐ ${puzzle.contributor.tag||"GUEST DRAFT"} BY ${puzzle.contributor.name}` : "";
+  const guestLine = puzzle.contributor ? `\n⭐ ${puzzle.contributor.tag||"GUEST PUZZLE"} BY ${puzzle.contributor.name}` : "";
   const line = won ? `⚡ ${fmt(ms)}${wrong===0?" · 🔒 CLEAN GAME":""}` : "🏴 TURNOVER ON DOWNS";
   const streakLine = (mode==="daily" && streak>=3) ? `\n🔥 ${streak}-day streak` : "";
   const cta = won ? `\nCan you beat ${fmt(ms)}?` : "\nThink you can solve it?";
@@ -2460,7 +2460,7 @@ function ContributorBanner({contributor,dark}) {
     }}>
       <div style={{textAlign:"center"}}>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"12px",letterSpacing:"1px",color:fdText(dark),lineHeight:1.2}}>
-          {contributor.tag||"GUEST DRAFT"}
+          {contributor.tag||"GUEST PUZZLE"}
         </div>
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"15px",letterSpacing:"0.7px",color:dark?"#E5E7EB":"#111827",lineHeight:1.2}}>
           BUILT BY {contributor.name}
@@ -2556,7 +2556,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
           {won?(cleanGame?"CLEAN GAME":"TOUCHDOWN"):"TURNOVER ON DOWNS"}
         </div>
         <div style={{fontSize:"14px",color:mutedText(dark),textAlign:"center",marginTop:"4px"}}>
-          {puzzle.title}{puzzle.contributor?` · ${puzzle.contributor.tag||"GUEST DRAFT"} BY ${puzzle.contributor.name}`:""}{won&&(streak>=3||(cleanGame&&streak>=1))?` · ${streak}-DAY STREAK`:""}
+          {puzzle.title}{puzzle.contributor?` · ${puzzle.contributor.tag||"GUEST PUZZLE"} BY ${puzzle.contributor.name}`:""}{won&&(streak>=3||(cleanGame&&streak>=1))?` · ${streak}-DAY STREAK`:""}
         </div>
 
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",margin:"16px 0",padding:"12px 0",borderTop:`1px solid ${line}`,borderBottom:`1px solid ${line}`}}>
@@ -2614,7 +2614,7 @@ function ResultPanel({puzzle,solved,solvedOnly,wrong,ms,onPlayAgain,dark,won,mod
             borderRadius:"8px",padding:"12px 14px",marginBottom:"18px"
           }}>
             <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",color:fdText(dark),lineHeight:1.3}}>
-              {puzzle.contributor?`${puzzle.contributor.name} BUILT THIS ONE`:"BUILD YOUR OWN DRAFT"}
+              {puzzle.contributor?`${puzzle.contributor.name} BUILT THIS ONE`:"BUILD YOUR OWN PUZZLE"}
             </div>
             <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"13px",color:mutedText(dark),marginTop:"3px"}}>
               {puzzle.contributor?"Submit yours — get your name on the board →":"Submit a puzzle, get credited on the board →"}
@@ -2761,7 +2761,7 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
     !empty&&`FOUR DOWNS: 🔥 ${streak}-day streak · best ${st.bestStreak||0} · ⚡ fastest ${d.bestMs?fmt(d.bestMs):"—"} · 🔒 ${d.clean} clean`,
     ls.played&&`START/SIT: 🏆 ${lineupRecord(ls)} vs the House${ls.upsets?` · 🎯 ${ls.upsets} calls won`:""}${ls.perfects?` · 🏆 ${ls.perfects} perfect`:""}`,
     "","playdraft.app"].filter(x=>x!==false&&x!==0).join("\n");
-  const shareBrag=()=>{ if(navigator.share){navigator.share({title:"DRAFT",text:brag,url:"https://playdraft.app"});} else {navigator.clipboard.writeText(brag).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2200);});} };
+  const shareBrag=()=>{ if(navigator.share){navigator.share({title:"PlayDraft",text:brag,url:"https://playdraft.app"});} else {navigator.clipboard.writeText(brag).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2200);});} };
 
   const Stat=({label,value,hint})=>(
     <div style={{textAlign:"center",background:card,border:`1px solid ${border}`,borderRadius:"10px",padding:"14px 6px"}}>

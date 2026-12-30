@@ -5,7 +5,7 @@ export default async function handler(req, res) {
 
   const page = (msg) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
 <div style="font-family:system-ui,sans-serif;max-width:420px;margin:18vh auto;padding:0 24px;text-align:center;color:#1a1a2e">
-<div style="font-size:13px;letter-spacing:4px;color:#C8A96E">DRAFT</div>
+<div style="font-size:13px;letter-spacing:4px;color:#C8A96E">PLAYDRAFT</div>
 <p style="font-size:17px;line-height:1.5;margin-top:14px">${msg}</p>
 <a href="https://playdraft.app" style="color:#C8A96E">Back to the puzzle</a></div>`;
 
