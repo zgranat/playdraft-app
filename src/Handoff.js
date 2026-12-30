@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } from "./startSitUi";
+import { DISPLAY, BODY, theme, isMe, ident, isPhone, Face, CLUB } from "./startSitUi";
 import RouteCard, { routePicture } from "./RouteCard";
-import NextUp, { UpNext, askShowing } from "./NextUp";
+import NextUp, { UpNext } from "./NextUp";
 import { saveLine, etDay } from "./daily";
 import { teamList, parseFriend, friendIntro, friendResult, friendLink as linkFor } from "./friend";
 
@@ -39,8 +39,8 @@ import { teamList, parseFriend, friendIntro, friendResult, friendLink as linkFor
  * at runtime, so a puzzle refill is a data commit and never a code change.
  * ------------------------------------------------------------------ */
 
-// Short link: vercel.json redirects /ho to #/handoff with utm_source=share,
-// so friends who tap a shared result are counted as coming from a share.
+// The daily's link: /ho/<number> is a page with that day's pair as its link
+// preview (scripts/team-pages.mjs), counted as a visit from a share.
 const LINK = "playdraft.app/ho";
 const ACCENT = "#16A34A";
 // Four downs to score. Every guess uses a down, right or wrong. A right guess
@@ -581,20 +581,22 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   const jm = puzzle.theme === "journeyman";
   const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
 
-  // SHARE sends two things at once: the picture of the finished card, and this
-  // text with a link. Some apps keep only one of them, so each works alone: the
-  // card has its own address printed on it, and the text asks the question. It
-  // asks for the friend's route, because ours is on the picture. On a team
-  // board the link is a friend link (src/friend.js): the friend sees the score
-  // to beat. After a replay it still carries the first score.
+  // SHARE sends a short text that hides the route: squares, the two players,
+  // the score in words anyone can read, and a link. The route goes out as a
+  // picture from the small icon on the card (shareRoute). On a team board the
+  // link is a friend link (src/friend.js): the friend sees the score to beat.
+  // After a replay both keep the first score, and the squares are left out.
+  // It is one plain string, no picture and no url field: with the picture along,
+  // Messages sent three bubbles. The link goes last, so Messages shows its
+  // preview (the matchup). It still reads right if an app drops the squares.
   const me = puzzle.team ? puzzle.teams.find(t => t.id === puzzle.id) : null;
   const mine = replay && first ? first : { won: done === "won", plays: downsUsed, rookie };
-  const shareLink = me ? linkFor(me, mine) : `https://${puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
+  const shareLink = me ? linkFor(me, mine) : `https://${puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : `${LINK}/${puzzle.number}`}`;
   const shareText = () => {
-    const how = `${drive ? `in ${downsUsed} plays` : `on ${ORD[downsUsed - 1]} down`}${rookie ? " as a Rookie" : ""}`;
-    return `${done !== "won" ? `I couldn't get from ${A.n} to ${B.n}. Can you?`
-      : again ? `Another way from ${A.n} to ${B.n}. What's your route?`
-      : `${A.n} to ${B.n} ${how}. What's your route?`}\n${shareLink}`;
+    const name = puzzle.team ? `${puzzle.team} Handoff` : puzzle.bonus ? "Game-day Handoff" : `Handoff #${puzzle.number}`;
+    const how = !mine.won ? ": turnover on downs."
+      : `${drive ? ` in ${mine.plays} plays` : `: touchdown on ${ORD[mine.plays - 1]} down`}${mine.rookie ? " in Rookie mode." : mine.plays <= best ? ". Perfect score." : `. Perfect is ${drive ? best : `${ORD[best - 1]} down`}.`}`;
+    return `${name}${replay ? "" : ` ${grid}`}\n${A.n} to ${B.n}${how}\nYour turn: ${shareLink}`;
   };
 
   const answer = puzzle.route.map(id => byId.get(id)).filter(Boolean);
@@ -602,7 +604,6 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   const alsoPar = (puzzle.alts || []).filter(id => id !== puzzle.route[1]).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
   // The same list for someone who found a 1st-down answer: everyone but theirs.
   const others = drive ? [] : [puzzle.route[1], ...(puzzle.alts || [])].filter(id => !chain.includes(id) && id !== B.id).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
-  const stats = (load(SK).stats) || {};
   const v = done ? verdict(downsUsed, best, done === "won", rookie, drive) : null;
 
   // The finished board as one card (src/RouteCard.js), and the same card as a
@@ -635,40 +636,41 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
     p.catch(() => {});
     pic.current = p;
   }, [shotKey]);
+  const [answers, setAnswers] = useState(false);   // "See other answers" tapped
   const [shared, setShared] = useState("");   // button text for a moment after a copy
   const [hold, setHold] = useState("");       // the picture on screen, to press and hold
   const say = m => { setShared(m); setTimeout(() => setShared(""), 2500); };
   // The tap counts as the share (handoff_share / bonus_share), as it always
-  // has. Once it has gone out, route_save counts it, and on a team board
-  // friend_send too, so a cancelled sheet shows up as the gap between them.
+  // has. On a team board friend_send counts the ones that weren't cancelled.
   const share = async () => {
     if (replay) evRaw("replay_share"); else if (puzzle.bonus) evRaw("bonus_share"); else ev("share");
     const text = shareText();
     if (me) rememberSent(shareLink.split("/f/")[1]);   // the friend's link may be opened from the share sheet itself
-    const out = () => { if (replay) return; evRaw("route_save"); if (me) evRaw("friend_send"); };
+    const out = () => { if (me && !replay) evRaw("friend_send"); };
+    if (isPhone() && navigator.share) {
+      try { await navigator.share({ text }); out(); return; } catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    const ok = await copyText(text);
+    say(ok ? "COPIED" : "COULDN'T COPY"); if (ok) out();
+  };
+  // The icon on the card: just the picture (its address is printed on it).
+  // Counted as route_save once it has gone out, apart from the shares.
+  const shareRoute = async () => {
+    const out = () => { if (!replay) evRaw("route_save"); };
     let file = pic.current && pic.current.file;
     if (!file) { try { file = await pic.current; } catch {} }
+    if (!file) { flash("Couldn't make the picture. Take a screenshot instead.", true); return; }
     if (isPhone()) {
-      const pack = file && navigator.canShare && navigator.canShare({ files: [file], text }) ? { files: [file], text } : null;
-      if (navigator.share && (pack || !file)) {
-        try { await navigator.share(pack || { text }); out(); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); out(); return; } catch (e) { if (e && e.name === "AbortError") return; }
       }
-      // Browsers inside other apps often can't share a picture: show it to press and hold, with the text copied.
-      const ok = await copyText(text);
-      if (!file) { say(ok ? "COPIED" : "COULDN'T SHARE"); if (ok) out(); return; }
-      const fr = new FileReader();
-      fr.onload = () => { setHold({ src: fr.result, copied: ok }); out(); };
-      fr.readAsDataURL(file);
-      return;
+    } else {
+      try { await navigator.clipboard.write([new window.ClipboardItem({ "image/png": file })]); flash("Picture of your route copied"); out(); return; } catch {}
     }
-    // Computers: copy both. Chats and docs paste the picture, text boxes the words and link.
-    try {
-      await navigator.clipboard.write([new window.ClipboardItem({ "image/png": file, "text/plain": new Blob([text], { type: "text/plain" }) })]);
-      say("COPIED"); out();
-    } catch {
-      const ok = await copyText(text);
-      say(ok ? "COPIED" : "COULDN'T COPY"); if (ok) out();
-    }
+    // Browsers inside other apps often can't share a picture: show it to press and hold.
+    const fr = new FileReader();
+    fr.onload = () => { setHold(fr.result); out(); };
+    fr.readAsDataURL(file);
   };
 
   const card = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: "12px" };
@@ -697,7 +699,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   return (
     <Shell C={C}>
       <style>{`@keyframes hoShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
-      {done ? <RouteCard C={C} r={shot} /> : <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
+      {done ? <RouteCard C={C} r={shot} onShare={shareRoute} /> : <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
         <div>
           <div style={label}>{puzzle.team ? `TEAM HANDOFF · ALL ${puzzle.team.toUpperCase()}` : puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : jm ? `JOURNEYMAN SUNDAY · #${puzzle.number}` : `DAILY · #${puzzle.number}`}</div>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "40px", lineHeight: .95, textTransform: "uppercase" }}>Handoff</div>
@@ -862,9 +864,14 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
             </button>
           )}
           {puzzle.team && <DailyRow C={C} pairs={nextDaily} />}
-          {!puzzle.bonus && <UpNext current="handoff" dark={dark} won={done === "won"} />}
-          {/* The answer, unless the card above already is one. play-clips.mjs blurs both headings' boxes. */}
-          {!(done === "won" && downsUsed <= best) ? <div style={{ marginTop: "16px", textAlign: "left" }}>
+          {!puzzle.bonus && <UpNext current="handoff" dark={dark} />}
+          {!puzzle.bonus && <NextUp current="handoff" dark={dark} />}
+          {/* The answer, unless the card above already is one: open after a loss, one tap away after a win. play-clips.mjs blurs both headings' boxes. */}
+          {done === "won" && !answers && (downsUsed > best || others.length > 0) ? (
+            <button onClick={() => setAnswers(true)} style={{ marginTop: "10px", padding: "9px 12px", background: "none", border: "none", color: C.muted, fontFamily: BODY, fontWeight: 600, fontSize: "15px", textDecoration: "underline", cursor: "pointer" }}>
+              {drive ? "See a shorter drive" : downsUsed > best ? "See a 1st-down answer" : "See other 1st-down answers"}
+            </button>
+          ) : !(done === "won" && downsUsed <= best) ? <div style={{ marginTop: "16px", textAlign: "left" }}>
             <div style={label}>{drive ? "ONE OF THE SHORTEST DRIVES" : "THE 1ST-DOWN TOUCHDOWN"}</div>
             <div style={{ marginTop: "6px", fontSize: "15px", fontWeight: 600 }}>
               {answer.map((p, i) => <span key={p.id}>{i > 0 && <span style={{ color: C.dim }}> ➜ </span>}{p.n}</span>)}
@@ -882,21 +889,14 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
             <div style={label}>ALSO SCORES ON 1ST DOWN</div>
             <div style={{ marginTop: "4px", fontSize: "15px" }}>{others.map(p => p.n).join(", ")}</div>
           </div>}
-          {!puzzle.bonus && <div style={{ display: "flex", justifyContent: "space-around", marginTop: "16px", borderTop: `1px solid ${C.line}`, paddingTop: "12px" }}>
-            {[["PLAYED", stats.played || 0], ["SOLVED", stats.won || 0], ["1ST-DOWN TD", stats.par || 0], ["STREAK", stats.streak || 0]].map(([k, n]) => (
-              <div key={k}><div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "26px" }}>{n}</div><div style={label}>{k}</div></div>
-            ))}
-          </div>}
           {puzzle.bonus && !puzzle.team && <a href="#/handoff" style={{ display: "block", marginTop: "12px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "18px", color: ACCENT, textDecoration: "none" }}>Now play today's Handoff →</a>}
-          {!puzzle.bonus && <NextUp current="handoff" dark={dark} lean />}
-          {!puzzle.bonus && <Remind C={C} />}
         </div>
       )}
 
       {hold && (
         <div role="dialog" aria-label="Your route" onClick={() => setHold("")} style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(11,21,48,.94)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "14px", padding: "14px" }}>
-          <div style={{ color: "#fff", fontWeight: 700, fontSize: "16px", textAlign: "center", lineHeight: 1.4 }}>Press and hold the picture to share it{hold.copied && <><br /><span style={{ fontWeight: 400, fontSize: "14px" }}>The link is copied, ready to paste.</span></>}</div>
-          <img src={hold.src} alt="Your finished Handoff route" onClick={e => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "76vh", borderRadius: "12px" }} />
+          <div style={{ color: "#fff", fontWeight: 700, fontSize: "16px", textAlign: "center", lineHeight: 1.4 }}>{isPhone() ? "Press and hold the picture to share it" : "Right-click the picture to copy it"}</div>
+          <img src={hold} alt="Your finished Handoff route" onClick={e => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "76vh", borderRadius: "12px" }} />
           <button onClick={() => setHold("")} style={{ background: "none", border: "1px solid rgba(255,255,255,.4)", borderRadius: "6px", color: "#fff", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", padding: "9px 24px", cursor: "pointer" }}>CLOSE</button>
         </div>
       )}
@@ -944,36 +944,5 @@ function DailyRow({ C, pairs }) {
       </span>
       <span style={{ flex: "none", fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "16px", color: "#fff", background: ACCENT, padding: "5px 12px", clipPath: "polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)" }}>PLAY</span>
     </a>
-  );
-}
-
-/* Daily reminder signup, shared with the other games (/api/subscribe and the
-   draft_sub flag), so one signup covers all three. */
-function Remind({ C }) {
-  const [email, setEmail] = useState("");
-  const [state, setState] = useState(subscribed() || askShowing("handoff") ? "done" : "idle");
-  if (state === "done") return null;
-  const submit = () => {
-    const v = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { setState("bad"); return; }
-    setState("sending");
-    fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: v, game: "handoff", hello: 1 }) })
-      .then(r => r.json())
-      .then(d => { if (d && d.ok) { try { localStorage.setItem("draft_sub", "1"); } catch {} setState("done"); ev("subscribe"); } else setState("idle"); })
-      .catch(() => setState("idle"));
-  };
-  return (
-    <div style={{ marginTop: "14px", textAlign: "left" }}>
-      <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "13px", letterSpacing: "1.2px", color: C.dim }}>DON'T LOSE THE STREAK</div>
-      <div style={{ fontSize: "14px", color: C.muted, margin: "2px 0 8px" }}>One email a day when the new games drop, plus one hello from Zack. Unsubscribe anytime.</div>
-      <div style={{ display: "flex", gap: "8px" }}>
-        <input type="email" inputMode="email" autoComplete="email" placeholder="you@email.com" value={email}
-          onChange={e => setEmail(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submit(); }}
-          style={{ flex: 2, minWidth: 0, fontSize: "16px", padding: "10px", borderRadius: "8px", border: `1.5px solid ${state === "bad" ? C.loss : C.line}`, background: C.bg, color: C.fg }} />
-        <button onClick={submit} disabled={state === "sending"} style={{ flex: 1, border: 0, borderRadius: "8px", background: ACCENT, color: "#fff", fontFamily: DISPLAY, fontWeight: 800, fontSize: "16px", cursor: "pointer" }}>
-          {state === "sending" ? "..." : "REMIND ME"}
-        </button>
-      </div>
-    </div>
   );
 }

@@ -18,7 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DAY = 86400000;
 const DAYS_AHEAD = 4;
 const GAME_DAYS_AHEAD = 3;
-const DATED_DIRS = ['handoff/reels', 'handoff/cards', 'social/reels', 'social/carousels'];
+const DATED_DIRS = ['handoff/reels', 'handoff/cards', 'handoff/og/daily', 'social/reels', 'social/carousels'];
 const GAME_DIR = 'social/gameday';
 
 // games: public/social/gameday.json's list. now: ms. Returns what was removed.

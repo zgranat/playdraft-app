@@ -1,7 +1,7 @@
 /* The finished Handoff as one card, built to be screenshotted: the route, the
  * score and the puzzle's address together on one phone screen. RouteCard is
- * what the page shows; routePicture draws the same card to a PNG for "Save my
- * route". Both read their sizes from sizesFor, so change those in one place.
+ * what the page shows; routePicture draws the same card to a PNG, sent from the
+ * share icon in the card's corner (left off the picture). Both read their sizes from sizesFor, so change those in one place.
  *
  * r = {
  *   kicker: "PLAYDRAFT · COMMANDERS", won, score: "4 plays", perfect: true,
@@ -22,22 +22,28 @@ const sizesFor = n => (n <= 6 ? { row: 38, link: 18, face: 34, name: 20 }
 
 const cut = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-export default function RouteCard({ C, r }) {
+export default function RouteCard({ C, r, onShare }) {
   const s = sizesFor(r.rows.length);
   return (
     <div data-route-card="" style={{ border: `1px solid ${C.line}`, borderRadius: "12px", overflow: "hidden", background: C.panel }}>
-      <div style={{ height: HEAD, boxSizing: "border-box", padding: "0 12px", background: NAVY, color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
-        <div style={{ minWidth: 0 }}>
+      <div style={{ height: HEAD, boxSizing: "border-box", padding: onShare ? "0 0 0 12px" : "0 12px", background: NAVY, color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "13px", lineHeight: "15px", letterSpacing: "1px", color: "#A3B3D9", ...cut }}>{r.kicker}</div>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "32px", lineHeight: "30px" }}>HANDOFF</div>
         </div>
         <div style={{ textAlign: "right", flex: "none" }}>
-          <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: r.won ? "25px" : "21px", lineHeight: "26px", color: r.won ? LIGHT_GREEN : LIGHT_RED }}>{r.won ? "TOUCHDOWN" : "TURNOVER ON DOWNS"}</div>
+          <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: r.won ? "25px" : "20px", lineHeight: r.won ? "26px" : "20px", color: r.won ? LIGHT_GREEN : LIGHT_RED }}>{r.won ? "TOUCHDOWN" : <>TURNOVER<br />ON DOWNS</>}</div>
           <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: "13px", lineHeight: "18px", display: "flex", justifyContent: "flex-end", gap: "7px" }}>
             {[r.score, ...r.marks].filter(Boolean).join(" · ")}
             {r.perfect && <span style={{ fontFamily: DISPLAY, fontWeight: 800, letterSpacing: ".5px", background: GOLD, color: NAVY, borderRadius: "4px", padding: "0 6px" }}>★ PERFECT</span>}
           </div>
         </div>
+        {onShare && (
+          <button onClick={onShare} aria-label="Send a picture of your route" title="Send a picture of your route"
+            style={{ flex: "none", width: "40px", height: HEAD, marginLeft: "-6px", padding: 0, border: "none", background: "none", color: "#A3B3D9", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M6 11H5v10h14V11h-1" /></svg>
+          </button>
+        )}
       </div>
       <div style={{ padding: `${PAD}px 12px` }}>
         {r.rows.map(p => (
@@ -84,7 +90,11 @@ async function loadFace(t) {
   return null;
 }
 
-// The card as a 1170px-wide PNG blob.
+// Space around the card in the picture. Messages trims about 2% off every edge
+// of a picture and rounds its corners (Zack's iPhone, Dec 29, 2026).
+export const EDGE = 22;
+
+// The card as a 1302px-wide PNG blob.
 export async function routePicture(C, r) {
   const W = 390, M = 12, K = 3, s = sizesFor(r.rows.length);
   const H = HEAD + FOOT + PAD * 2 + r.rows.reduce((h, p) => h + s.row + (p.link ? s.link : 0), 0);
@@ -93,7 +103,7 @@ export async function routePicture(C, r) {
     ...[`800 20px ${DISPLAY}`, `600 13px ${BODY}`, `700 16px ${BODY}`, `400 12px ${BODY}`].map(f => document.fonts.load(f).catch(() => {})),
   ]);
   const cv = document.createElement("canvas");
-  cv.width = W * K; cv.height = H * K;
+  cv.width = (W + EDGE * 2) * K; cv.height = (H + EDGE * 2) * K;
   const g = cv.getContext("2d");
   g.scale(K, K);
   g.textBaseline = "middle";
@@ -112,6 +122,12 @@ export async function routePicture(C, r) {
     return g.measureText(out).width;
   };
 
+  fill(0, 0, W + EDGE * 2, H + EDGE * 2, C.bg);
+  g.translate(EDGE, EDGE);
+  pill(-1, -1, W + 2, H + 2, 13, C.line);
+  g.beginPath();
+  g.moveTo(12, 0); g.arcTo(W, 0, W, H, 12); g.arcTo(W, H, 0, H, 12); g.arcTo(0, H, 0, 0, 12); g.arcTo(0, 0, W, 0, 12);
+  g.clip();
   fill(0, 0, W, H, C.panel);
   fill(0, 0, W, HEAD, NAVY);
   let scoreW = 0;   // the gold PERFECT badge, then the score to its left

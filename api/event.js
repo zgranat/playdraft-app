@@ -31,7 +31,7 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // at the bottom of Four Downs' result (Start/Sit and Handoff already send
   // lineup_subscribe and handoff_subscribe).
   'rem_shown_fd', 'rem_shown_ss', 'rem_shown_ho', 'rem_cal_fd', 'rem_cal_ss', 'rem_cal_ho',
-  'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_x', 'fd_subscribe',
+  'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_cal_home', 'rem_mail_home', 'rem_x', 'fd_subscribe',
   // Tapped "Add to Discord" on playdraft.app/discord (public/discord.html),
   // and the "Add PlayDraft to your league's Discord" line on result screens.
   'discord_add', 'discord_line',
@@ -41,8 +41,8 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   // Replays of a team Handoff ("Run it back"), kept out of bonus_*: cleared the
   // board mid-game, tapped it on a result, finished a replay, shared from one.
   'replay_midgame', 'replay_tap', 'replay_finish', 'replay_share',
-  // Sent the finished route's picture (the tap itself is handoff_share or
-  // bonus_share), and arrived from the address printed on that card.
+  // Sent the finished route's picture from the icon on the card (not counted as
+  // a share), and arrived from the address printed on that card.
   'route_save', 'route_open',
   // Tapped today's daily Handoff on a team board's result.
   'bonus_next']);

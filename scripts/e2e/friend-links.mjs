@@ -91,6 +91,7 @@ const server = http.createServer(async (req, res) => {
     if (m) { res.writeHead(307, { Location: r.destination.replace(/:(\w+)/g, (_, k) => m.groups[k]) }); return res.end(); }
   }
   const page = vercel.rewrites.filter(r => r.destination.startsWith('/team/')).map(r => u.pathname.match(new RegExp('^' + r.source.replace(/:(\w+)(\([^)]*\))?/g, (_, k, p) => `(?<${k}>${p ? p.slice(1, -1) : '[^/]+'})`) + '$'))).find(Boolean);
+  const ho = u.pathname.match(/^\/ho\/(\d{1,4})$/); if (ho) u.pathname = `/daily-handoff/${ho[1]}.html`; // vercel.json
   if (page) u.pathname = `/team/${page.groups.id}.html`; // /t/<team> and /f/<team>/<score>
   const api = u.pathname.match(/^\/api\/([\w-]+)$/) || null;
   if (api && handlers[api[1]]) {
@@ -129,7 +130,7 @@ const visitor = async ({ desktop = false } = {}) => {
     try { localStorage.setItem('pd_onboarding_seen', '1'); } catch {}
     // The phone's share sheet: records the text, or is cancelled when window.__cancel is set.
     window.__shared = [];
-    navigator.share = async d => { if (window.__cancel) throw new DOMException('cancelled', 'AbortError'); window.__shared.push(d.text); window.__files = (d.files || []).length; };
+    navigator.share = async d => { if (window.__cancel) throw new DOMException('cancelled', 'AbortError'); window.__shared.push(d.text); window.__files = (d.files || []).length; window.__keys = Object.keys(d).join(); };
     navigator.canShare = () => true;
   });
   return ctx;
@@ -193,8 +194,8 @@ let link;
   await sendBtn(page).click(); await page.waitForTimeout(400);
   const text = (await page.evaluate(() => window.__shared))[0] || '';
   console.log('      text:', JSON.stringify(text));
-  expect(text === "Joe Theismann to Jayden Daniels in 5 plays. What's your route?\nhttps://playdraft.app/f/commanders/commanders-5" && await page.evaluate(() => window.__files) === 1, 'Sends the picture, with the question and the score link');
-  expect(evs(id).includes('friend_send') && evs(id).includes('route_save'), 'Sent: friend_send and route_save counted');
+  expect(text === "Commanders Handoff 🟩🟥🟩🟩🟩🏈\nJoe Theismann to Jayden Daniels in 5 plays. Perfect is 4.\nYour turn: https://playdraft.app/f/commanders/commanders-5".replace(/^.*/, text.split("\n")[0]) && /^Commanders Handoff [🟩🟥]+🏈$/u.test(text.split("\n")[0]) && await page.evaluate(() => window.__files) === 0 && await page.evaluate(() => window.__keys) === "text", 'Sends one text and nothing else: squares, score in words, link last');
+  expect(evs(id).includes('friend_send') && !evs(id).includes('route_save'), 'Sent: friend_send counted, no picture counted');
   expect(await noOverflow(page), 'Phone: nothing runs off the side');
   link = text.split('playdraft.app').pop();
   // The sender checks their own link: not a friend.
@@ -247,7 +248,7 @@ expect(teams.every(([t2]) => fs.existsSync(path.join(root, `build/team/${t2}.htm
   expect(await has(page, 'You: perfect. Them: 1 over perfect.') && await has(page, 'Different puzzles, so it goes by plays over perfect.'), 'Result compares by plays over perfect and says why');
   await page.getByText('Different puzzles').scrollIntoViewIfNeeded(); await shot(page, 'friend-wins');
   await page.waitForTimeout(2500); await sendBtn(page).click(); await page.waitForTimeout(400);
-  expect((await page.evaluate(() => window.__shared))[0] === "Lawrence Taylor to Malik Nabers in 3 plays. What's your route?\nhttps://playdraft.app/f/giants/giants-3", 'Friend can share it on');
+  expect((await page.evaluate(() => window.__shared))[0] .endsWith("\nLawrence Taylor to Malik Nabers in 3 plays. Perfect score.\nYour turn: https://playdraft.app/f/giants/giants-3"), 'Friend can share it on');
   await page.getByRole('link', { name: /TODAY'S HANDOFF/ }).click(); await settle();
   expect(evs(id).includes('bonus_next'), "Tapping today's Handoff sends bonus_next");
   expect(new URL(page.url()).pathname === '/', "Today's daily Handoff: team address dropped");
@@ -291,7 +292,7 @@ for (const id2 of ['commanders', 'bears']) {
   await play(page, id2);
   expect(await has(page, 'TOUCHDOWN') && await back.isVisible(), `${id2}: replay can be won, and run back again`);
   const text = await copied();
-  expect(text.startsWith('Another way from ') && !/perfect|plays/.test(text), `${id2}: replay share is marked: ${JSON.stringify(text)}`);
+  expect(!/[🟩🟥]/u.test(text) && /turnover on downs/.test(text), `${id2}: replay share keeps the first score, no squares: ${JSON.stringify(text)}`);
   expect(text.endsWith(`/f/${id2}/${id2}-x`), `${id2}: the link keeps the first score`);
   const later = evs(id).slice(before).filter(x => !['bonus_open', 'handoff_open'].includes(x));
   expect(later.sort().join() === 'replay_finish,replay_share,replay_tap', `${id2}: replay sends only ${later.join(', ')}`);
@@ -328,8 +329,8 @@ for (const id2 of ['commanders', 'bears']) {
   const id = await idOf(page);
   await play(page, 'eagles', { misses: 4 });
   await page.waitForTimeout(3000); await sendBtn(page).click(); await page.waitForTimeout(700);
-  const clip = await page.evaluate(async () => { const [i] = await navigator.clipboard.read(); return { types: [...i.types], text: await (await i.getType('text/plain')).text() }; });
-  expect(clip.types.includes('image/png') && clip.text === "I couldn't get from Randall Cunningham to Jalen Hurts. Can you?\nhttps://playdraft.app/f/eagles/eagles-x", `Desktop, lost: copies the picture and ${JSON.stringify(clip.text)}`);
+  const clip = await page.evaluate(async () => { const [i] = await navigator.clipboard.read(); return { types: [...i.types].join(), text: await (await i.getType('text/plain')).text() }; });
+  expect(clip.types === 'text/plain' && clip.text.endsWith("\nRandall Cunningham to Jalen Hurts: turnover on downs.\nYour turn: https://playdraft.app/f/eagles/eagles-x"), `Desktop, lost: copies the text only ${JSON.stringify(clip.text)}`);
   expect(evs(id).includes('friend_send') && await has(page, 'COPIED'), 'Desktop: says it was copied');
   await shot(page, 'desktop');
   await ctx.close();

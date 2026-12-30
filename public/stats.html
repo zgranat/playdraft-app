@@ -345,6 +345,7 @@ function render() {
   const REM = [['Finish ask shown', g => `rem_shown_${g}`], ['Finish ask: calendar', g => `rem_cal_${g}`], ['Finish ask: email', g => `rem_mail_${g}`], ['Email box', g => SUB[g]]];
   $('#remTable').innerHTML = `<thead><tr><th>Placement</th>${GO.map(([, n]) => `<th>${n}</th>`).join('')}<th>Total</th></tr></thead><tbody>` +
     REM.map(([l, k]) => { const c = GO.map(([g]) => sum(days, d => L(d, k(g)))); return `<tr><td>${l}</td>${c.map(v => `<td>${v}</td>`).join('')}<td>${c.reduce((a, v) => a + v, 0)}</td></tr>`; }).join('') +
+    `<tr><td>Home page (since Dec 29, 2026)</td><td colspan="3"></td><td>${sum(days, d => L(d, 'rem_cal_home') + L(d, 'rem_mail_home'))}</td></tr>` +
     `<tr><td>Finish ask dismissed</td><td colspan="3"></td><td>${sum(days, d => L(d, 'rem_x'))}</td></tr></tbody>`;
 
   // return by first game, mature days only

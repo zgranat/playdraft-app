@@ -80,7 +80,7 @@ export default async function handler(req, res) {
       'go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd',
       'discord_add', 'discord_line',
       'rem_shown_fd', 'rem_shown_ss', 'rem_shown_ho', 'rem_cal_fd', 'rem_cal_ss', 'rem_cal_ho',
-      'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_x', 'fd_subscribe', 'handoff_subscribe',
+      'rem_mail_fd', 'rem_mail_ss', 'rem_mail_ho', 'rem_cal_home', 'rem_mail_home', 'rem_x', 'fd_subscribe', 'handoff_subscribe',
       'friend_tap', 'friend_send', 'friend_open', 'friend_finish',
       'replay_midgame', 'replay_tap', 'replay_finish', 'replay_share', 'route_save', 'route_open'];
     const cmds = [];
@@ -289,7 +289,7 @@ export default async function handler(req, res) {
         ${viaTxt ? tr2('Start/Sit share buttons', viaTxt) : ''}
         ${tr2('Challenge links opened', gw.ss.challenges, 'vault posts and friend links')}
         ${tr2('"Share your day" cards sent', wk.ev.day_share, 'all of a day\'s games in one message')}
-        ${tr2('Handoff pictures sent', wk.ev.route_save, `of the Handoff shares above, the ones not cancelled · ${wk.ev.route_open} visits from the address on a screenshot or picture`)}
+        ${tr2('Handoff pictures sent', wk.ev.route_save, `from the icon on the finished card, not in the shares above · ${wk.ev.route_open} visits from the address on a screenshot or picture`)}
         ${tr2("Team puzzles sent with a score", wk.ev.friend_send, `${show(pct(wk.ev.friend_send, gw.ho.bonus), '%')} of ${gw.ho.bonus} bonus and team Handoff finishes`)}
         ${tr2('Friends who opened one', wk.ev.friend_open, `${wk.ev.friend_finish} finished it`)}
         ${tr2('Team puzzles run back', wk.ev.replay_tap, `${wk.ev.replay_finish} finished again · ${wk.ev.replay_share} shared · ${wk.ev.replay_midgame} started over mid-game · not in the finishes or shares above`)}
@@ -312,16 +312,16 @@ export default async function handler(req, res) {
       ['Finish ask: email', g => wk.ev[`rem_mail_${g}`]],
       ['Email box', g => wk.ev[SUB[g]]],
     ];
-    const remTotal = ['fd', 'ss', 'ho'].reduce((n, g) => n + wk.ev[`rem_cal_${g}`] + wk.ev[`rem_mail_${g}`] + wk.ev[SUB[g]], 0);
+    const remTotal = ['fd', 'ss', 'ho'].reduce((n, g) => n + wk.ev[`rem_cal_${g}`] + wk.ev[`rem_mail_${g}`] + wk.ev[SUB[g]], wk.ev.rem_cal_home + wk.ev.rem_mail_home);
     const goTotal = (e) => ['go_ss_fd', 'go_ss_ho', 'go_fd_ss', 'go_fd_ho', 'go_ho_ss', 'go_ho_fd'].reduce((n, t) => n + e[t], 0);
-    const remSum = (e) => ['fd', 'ss', 'ho'].reduce((n, g) => n + e[`rem_cal_${g}`] + e[`rem_mail_${g}`] + e[SUB[g]], 0);
+    const remSum = (e) => ['fd', 'ss', 'ho'].reduce((n, g) => n + e[`rem_cal_${g}`] + e[`rem_mail_${g}`] + e[SUB[g]], e.rem_cal_home + e.rem_mail_home);
 
     const backHtml = `
       ${h3('Coming back', 'Return rate counts only first visits 4–10 days old, which have had their full 3 days.')}
       ${table(`
         ${tr2('Came back within 3 days', show(pct(retTotal.b, retTotal.n), '%'), `${retTotal.b} of ${retTotal.n} new visitors`)}
         ${tr2('Returning visitors, 7 days', wk.retV)}
-        ${tr2('Reminder signups, 7 days', remTotal, 'calendar and email, every placement (table below)')}
+        ${tr2('Reminder signups, 7 days', remTotal, `${wk.ev.rem_cal_home + wk.ev.rem_mail_home} from the home page, the only place that asks since Dec 29, 2026`)}
         ${tr2('Reminder subscribers, total', Number(subCount) || 0, 'email list')}
         ${tr2('On a 2+ day streak, 7 days', wk.ev.streak_on, 'player-days that kept a PlayDraft streak going')}
         ${tr2('Calendar reminders, 7 days', `${wk.ev.cal_add} added`, `${wk.ev.cal_open} visits from a reminder`)}
@@ -333,7 +333,7 @@ export default async function handler(req, res) {
       ${table(`
         <tr><td style="${td}color:#888;">Reminder signups by placement, 7 days</td><td style="${td}text-align:right;color:#888;">Handoff</td><td style="${td}text-align:right;color:#888;">Start/Sit</td><td style="${td}text-align:right;color:#888;">Four Downs</td></tr>
         ${remRows.map(([l, f]) => `<tr><td style="${td}">${l}</td>${['ho', 'ss', 'fd'].map(g => `<td style="${num}">${f(g)}</td>`).join('')}</tr>`).join('')}`)}
-      <p style="${F}color:#888;font-size:12px;margin:4px 0 0;">Finish ask: the card under Up next when a game ends (once a day, dismissed ${wk.ev.rem_x} time${wk.ev.rem_x === 1 ? '' : 's'} this week). Email box: the signup lower on the result screen.</p>
+      <p style="${F}color:#888;font-size:12px;margin:4px 0 0;">Both were on the result screens until Dec 29, 2026. Finish ask: the card under Up next when a game ended (dismissed ${wk.ev.rem_x} time${wk.ev.rem_x === 1 ? '' : 's'} this week). Email box: the signup lower down.</p>
       <div style="height:8px"></div>
       ${table(`
         <tr><td style="${td}color:#888;">3-day return by first game</td><td style="${td}text-align:right;color:#888;">New</td><td style="${td}text-align:right;color:#888;">Back ≤3d</td><td style="${td}text-align:right;color:#888;">Rate</td></tr>
@@ -430,7 +430,7 @@ export default async function handler(req, res) {
       ${h3('Discord bot · last 7 days', 'Daily post in every server that added the bot (playdraft.app/discord).')}
       ${table(`
         ${tr2('Servers with the bot', discordServers === null ? '?' : discordServers)}
-        ${tr2('Result-screen Discord line taps', wk.ev.discord_line || 0)}
+        ${tr2('Discord link taps on the site', wk.ev.discord_line || 0)}
         ${tr2('"Add to Discord" taps', wk.ev.discord_add || 0)}
         ${tr2('New players from Discord', dc.new, dc.servers.size ? `from ${dc.servers.size} server${dc.servers.size === 1 ? '' : 's'}` : '')}
         ${tr2('Returning players from Discord', dc.back)}

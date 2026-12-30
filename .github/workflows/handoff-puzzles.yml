@@ -47,6 +47,7 @@ jobs:
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           node scripts/social/handoff-cards.mjs
+          node scripts/og/team-cards.mjs --daily   # link previews for /ho/<number>
       - name: Commit
         run: |
           git add -A public/handoff

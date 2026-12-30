@@ -161,6 +161,7 @@ const cases = [
   ['/#/four-downs', /SUBMIT/, 'direct', '/'],
   ['/#/start-sit', SS, 'direct', '/'],
   ['/ho', DAILY, 'share', '/'],
+  ['/ho/21', DAILY, 'share', '/'],
   ['/fd', /SUBMIT/, 'share', '/'],
   ['/day', HOME, 'share', '/'],
   ['/cal', HOME, 'calendar', '/'],
