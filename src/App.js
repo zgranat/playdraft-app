@@ -2267,7 +2267,7 @@ function Header({dark,onDark,onStats,onHome,onHow,onScoring,mode,onMode,showMode
   return (
     <div style={{position:"sticky",top:0,zIndex:100}}>
     <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 10px",height:"56px",background:"#0B1530",gap:"4px"}}>
-      <button onClick={onHome} aria-label="PlayDraft home" style={{fontFamily:F,fontSize:"clamp(21px,6vw,26px)",fontWeight:800,fontStyle:"italic",letterSpacing:"0.3px",color:"#fff",background:"none",border:"none",cursor:"pointer",padding:0,flexShrink:0}}>
+      <button onClick={onHome} aria-label="PlayDraft home" style={{fontFamily:F,fontSize:"clamp(18px,calc(8vw - 8px),26px)",fontWeight:800,fontStyle:"italic",letterSpacing:"0.3px",color:"#fff",background:"none",border:"none",cursor:"pointer",padding:0,flexShrink:0}}>
         PLAYDRAFT<span style={{color:"#E11D2E"}}>.</span>
       </button>
       <div style={{display:"flex",gap:"4px"}}>
@@ -2471,12 +2471,17 @@ function ContributorBanner({contributor,dark}) {
 }
 
 function Tile({name,selected,onClick,dark,shaking}) {
+  // A long last name (ROETHLISBERGER) can't wrap, so its type shrinks to fit the
+  // tile: 19.8vw (104px on wide screens) of room, about 0.48em per letter.
+  const letters=Math.max(...name.split(/[\s-]+/).map(w=>w.length)), long=letters>=10;
+  const em=(letters*0.48).toFixed(2);
   return (
     <button onClick={onClick} style={{
       fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",
-      fontSize:"clamp(12px,3.6vw,16px)",
-      letterSpacing:"0.3px",
-      padding:"4px 2px",
+      fontSize:`min(clamp(12px,3.6vw,16px),calc(19.8vw / ${em}),calc(104px / ${em}))`,
+      letterSpacing:long?0:"0.3px",
+      padding:long?"4px 0":"4px 2px",
+      minWidth:0,
       aspectRatio:"1 / 1",
       width:"100%",
       display:"flex",alignItems:"center",justifyContent:"center",
@@ -3205,7 +3210,7 @@ function Game({puzzle,dark,onFinish,mode}) {
 
         {/* Grid — fills available space */}
         {unsolved.length>0&&(
-          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"8px",marginBottom:"16px"}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:"8px",marginBottom:"16px"}}>
             {unsolved.map(name=>(
               <Tile key={name} name={name} selected={selected.includes(name)} onClick={()=>handleTile(name)} dark={dark} shaking={shaking.includes(name)}/>
             ))}
