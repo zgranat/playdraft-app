@@ -528,15 +528,8 @@ function handoffPlay(pz, { hook, end } = {}) {
     await h.blurInput(false);
     await pg.getByText("TOUCHDOWN", { exact: true }).first().waitFor({ timeout: 5000 });
     await h.pause(500, 700);
-    // Show the whole board from the start player down to the touchdown
-    // (start player just under the nav), not just the result.
-    await pg.evaluate(() => {
-      const td = [...document.querySelectorAll("*")].find(e => e.children.length === 0 && e.textContent.trim() === "TOUCHDOWN");
-      const st = [...document.querySelectorAll("span")].find(e => e.textContent.trim() === "START");
-      const top = st ? st.getBoundingClientRect().top - 110 : 0;
-      const tdBottom = td ? td.getBoundingClientRect().bottom + 60 - innerHeight : 0;
-      window.scrollBy({ top: Math.max(tdBottom, Math.min(top, tdBottom + 400)), behavior: "smooth" });
-    });
+    // The finished board is one card at the top of the page (src/RouteCard.js).
+    await pg.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
     const down = ["1st", "2nd", "3rd", "4th"][fumbles.length];
     h.sfx("ok");
     h.say(pick([[`TOUCHDOWN 😤`, `${down} down tho`], [`finally`, `${down} down but it counts`], [`got it on ${down} down`], [`TD. took me long enough`]]), { dur: 2.6 });

@@ -1994,8 +1994,17 @@ const trackEvent = (type, extra = {}) => {
 // preview (scripts/team-pages.mjs), so the address stays as it is while that
 // puzzle is open: people copy it from the browser. The puzzle itself is opened
 // through the hash, as everywhere else.
+//
+// /<team> and /handoff are the addresses printed on the finished card
+// (src/RouteCard.js), and appear nowhere else, so whoever types one came from a
+// screenshot or a saved picture: source screenshot/<team> or screenshot/daily.
+// vercel.json lists the same teams.
+const NFL = /^\/(bears|bengals|bills|broncos|browns|buccaneers|cardinals|chargers|chiefs|colts|commanders|cowboys|dolphins|eagles|falcons|giants|jaguars|jets|lions|niners|packers|panthers|patriots|raiders|rams|ravens|saints|seahawks|steelers|texans|titans|vikings)\/?$/i;
 const teamPath = () => {
   try {
+    const card = window.location.pathname.match(NFL);
+    if (card) return { hash: `#/handoff?g=${card[1].toLowerCase()}`, source: 'screenshot', content: card[1].toLowerCase() };
+    if (/^\/handoff\/?$/i.test(window.location.pathname)) return { hash: '#/handoff', source: 'screenshot', content: 'daily' };
     const m = window.location.pathname.match(/^\/(t|f)\/([a-z]+)(?:\/([^/]*))?\/?$/);
     if (!m) return null;
     const score = m[1] === 'f' && /^[a-z]+-(\d{1,2}r?|x)$/.test(m[3] || '') ? `&f=${m[3]}` : '';
@@ -2072,7 +2081,9 @@ const ARRIVAL = (() => {
     captureSource();
     const t = teamPath();
     if (t && !window.location.hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${t.hash}`);
-    return arrivalParams().get('utm_source') || '';
+    const via = arrivalParams().get('utm_source') || '';
+    dropTeamPath();   // /handoff is only an entrance; team addresses stay
+    return via;
   } catch { return ''; }
 })();
 
@@ -2246,23 +2257,25 @@ function Header({dark,onDark,onStats,onHome,onHow,onScoring,mode,onMode,showMode
   // No archive on launch day, so offering PRACTICE would just replay the daily.
   const modes = hasPracticeArchive() ? ["daily","practice"] : ["daily"];
   const F="'Barlow Condensed','Arial Narrow',sans-serif";
-  const icon={width:"34px",height:"34px",flex:"none",display:"flex",alignItems:"center",justifyContent:"center",background:"transparent",
+  // The DAILY/PRACTICE buttons share the row with the logo, so the icons narrow on small phones.
+  const tight=showModes&&modes.length>1;
+  const icon={width:tight?"clamp(28px,8vw,34px)":"34px",height:"34px",flex:"none",display:"flex",alignItems:"center",justifyContent:"center",background:"transparent",
     border:"1px solid rgba(255,255,255,.18)",borderRadius:"8px",color:"#E5EAF5",cursor:"pointer",padding:0};
   const svg=(d,extra)=>(<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}{extra}</svg>);
   return (
     <div style={{position:"sticky",top:0,zIndex:100}}>
-    <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 10px",height:"56px",background:"#0B1530",gap:"8px"}}>
-      <button onClick={onHome} aria-label="PlayDraft home" style={{fontFamily:F,fontSize:"26px",fontWeight:800,fontStyle:"italic",letterSpacing:"0.5px",color:"#fff",background:"none",border:"none",cursor:"pointer",padding:"0 4px 0 0",flexShrink:0}}>
-        DRAFT<span style={{color:"#E11D2E"}}>.</span>
+    <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 10px",height:"56px",background:"#0B1530",gap:"4px"}}>
+      <button onClick={onHome} aria-label="PlayDraft home" style={{fontFamily:F,fontSize:"clamp(21px,6vw,26px)",fontWeight:800,fontStyle:"italic",letterSpacing:"0.3px",color:"#fff",background:"none",border:"none",cursor:"pointer",padding:0,flexShrink:0}}>
+        PLAYDRAFT<span style={{color:"#E11D2E"}}>.</span>
       </button>
       <div style={{display:"flex",gap:"4px"}}>
         {showModes&&modes.map(m=>(
-          <button key={m} onClick={()=>onMode(m)} aria-pressed={mode===m} style={{fontFamily:F,fontWeight:700,fontSize:"13px",letterSpacing:"0.6px",padding:"6px 8px",borderRadius:"4px",cursor:"pointer",border:"1px solid",borderColor:mode===m?"#F97316":"rgba(255,255,255,.22)",background:mode===m?"#F97316":"transparent",color:"#fff",transition:"all 0.15s"}}>
+          <button key={m} onClick={()=>onMode(m)} aria-pressed={mode===m} style={{fontFamily:F,fontWeight:700,fontSize:"clamp(12px,3.3vw,13px)",letterSpacing:"0.2px",padding:"6px clamp(4px,1.4vw,8px)",borderRadius:"4px",cursor:"pointer",border:"1px solid",borderColor:mode===m?"#F97316":"rgba(255,255,255,.22)",background:mode===m?"#F97316":"transparent",color:"#fff",transition:"all 0.15s"}}>
             {m.toUpperCase()}
           </button>
         ))}
       </div>
-      <div style={{display:"flex",gap:"4px",alignItems:"center"}}>
+      <div style={{display:"flex",gap:tight?"3px":"4px",alignItems:"center"}}>
         <button onClick={onHow} aria-label="How to play" style={icon}>{svg(<circle cx="12" cy="12" r="9"/>,<><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17.2h.01"/></>)}</button>
         <button onClick={onScoring} aria-label="How scoring works" style={icon}>{svg(<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>)}</button>
         <button onClick={onStats} aria-label="Locker Room stats" style={icon}>{svg(<path d="M5 20V11M12 20V4M19 20v-6"/>)}</button>
@@ -3311,6 +3324,7 @@ export default function App() {
       const via = ARRIVAL;
       if (via === 'calendar') trackEvent('cal_open');
       if (via === 'share') trackEvent('share_open');
+      if (via === 'screenshot') trackEvent('route_open');
       if (localStorage.getItem('pd_me') === '1') return;   // owner's own visits never count
       if (navigator.webdriver) return;   // headless browsers (scripts, previews) aren't visitors
       fetch('/api/track', {

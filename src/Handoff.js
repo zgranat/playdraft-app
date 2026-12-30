@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } from "./startSitUi";
+import RouteCard, { routePicture } from "./RouteCard";
 import NextUp, { UpNext, askShowing } from "./NextUp";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine, etDay } from "./daily";
@@ -259,18 +260,19 @@ const lastTeam = p => (p && p.s.length ? splitStint(p.s[p.s.length - 1])[0] : ""
 const face = p => ({ name: p.n, team: lastTeam(p), shot: p.h || "", own: p.ph ? `/handoff/faces/${p.id}.jpg` : "" });
 
 const ORD = ["1st", "2nd", "3rd", "4th"];
+// The sentence under the finished card.
 function verdict(downs, best, won, rookie, drive) {
   if (drive) {
-    if (!won) return { title: "TURNOVER ON DOWNS", sub: "Four straight incompletions. Here's a way through." };
-    return { title: "TOUCHDOWN", sub: downs <= best
+    if (!won) return "Four straight incompletions. Here's a way through.";
+    return downs <= best
       ? `A ${downs}-play drive${rookie ? " as a Rookie" : ""}. It can't be done in fewer.`
-      : `A ${downs}-play drive${rookie ? " as a Rookie" : ""}. The shortest one takes ${best}.` };
+      : `A ${downs}-play drive${rookie ? " as a Rookie" : ""}. The shortest one takes ${best}.`;
   }
-  if (!won) return { title: "TURNOVER ON DOWNS", sub: "Four downs, no score. Here's a way through." };
+  if (!won) return "Four downs, no score. Here's a way through.";
   const on = `Scored on ${ORD[downs - 1]} down`;
-  if (rookie) return { title: "TOUCHDOWN", sub: `${on} as a Rookie. Go Veteran tomorrow and type it yourself.` };
-  if (downs <= best) return { title: "TOUCHDOWN", sub: `${on}. The fastest score there is.` };
-  return { title: "TOUCHDOWN", sub: `${on}. ${ORD[best - 1]}-down TDs are out there.` };
+  if (rookie) return `${on} as a Rookie. Go Veteran tomorrow and type it yourself.`;
+  if (downs <= best) return `${on}. The fastest score there is.`;
+  return `${on}. ${ORD[best - 1]}-down TDs are out there.`;
 }
 
 export default function Handoff({ onExit, dark = false }) {
@@ -473,6 +475,10 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   const finish = (result, nDowns, isRookie = rookie) => {
     setDone(result);
     setHowOpen(false); setPrimer(false);
+    // The finished card replaces the board from the top of the page.
+    if (result === "won") setToast(null);   // the last completion's note would cover the card
+    if (inputRef.current) inputRef.current.blur();
+    setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
     if (puzzle.bonus) {
       if (replay) { evRaw("replay_finish"); return; }
       if (puzzle.team) {
@@ -648,6 +654,62 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   const stats = (load(SK).stats) || {};
   const v = done ? verdict(downsUsed, best, done === "won", rookie, drive) : null;
 
+  // The finished board as one card (src/RouteCard.js), and the same card as a
+  // picture. The picture is made ahead of the tap: phones only open the share
+  // sheet straight from a tap, not after a wait.
+  const shot = done ? (() => {
+    const t = shareParts();
+    const squares = plays.filter(x => x !== "B");
+    const count = k => squares.filter(x => x === k).length;
+    const linkOf = l => ({ text: l.kind === "team" ? `Years together: ${l.label}` : `🃏 Wild card · ${l.label}`, short: l.kind === "team" ? `Together ${l.label}` : `🃏 ${l.label}`, color: l.kind === "team" ? CLUB[l.team] || ACCENT : "#EAB308" });
+    const row = (p, link, tag) => ({ id: p.id, face: face(p), name: p.n, meta: [p.p, who(p)].filter(Boolean).join(" · "), link, tag });
+    const perfect = done === "won" && downsUsed <= best && !rookie && !again;
+    return {
+      won: done === "won",
+      kicker: puzzle.team ? `PLAYDRAFT · ${puzzle.team.toUpperCase()}` : puzzle.bonus ? "PLAYDRAFT · BONUS" : `PLAYDRAFT · #${puzzle.number}`,
+      score: done !== "won" ? "" : `${drive ? `${downsUsed} plays` : `${ORD[downsUsed - 1]} down`}${perfect ? ", perfect score" : ""}`,
+      marks: [rookie && "Rookie", again && "Run it back", tips > 0 && `${tips} tip${tips === 1 ? "" : "s"}`].filter(Boolean),
+      grid: squares.length <= 6 ? t.grid : ["T", "W", "F", "D"].filter(count).map(k => SQ[k] + (k === "D" ? "" : count(k))).join(" "),
+      // Printed nowhere else, so visits to it are visits from a screenshot (App.js teamPath).
+      link: puzzle.team ? `playdraft.app/${puzzle.id}` : puzzle.bonus ? t.link : "playdraft.app/handoff",
+      rows: [...players.map((p, i) => row(p, i ? linkOf(links[i - 1]) : null, i ? "" : "START")),
+        row(B, done === "won" ? linkOf(finalLink) : { text: "Never got there", short: "Never got there", color: "" }, "END")],
+    };
+  })() : null;
+  const shotKey = shot ? JSON.stringify([shot, dark]) : "";
+  const pic = useRef(null);   // promise of the picture; .file is set once it's drawn
+  useEffect(() => {
+    if (!shotKey) { pic.current = null; return; }
+    const p = routePicture(C, JSON.parse(shotKey)[0]).then(b => { p.file = new File([b], `handoff-${puzzle.id || puzzle.key}.png`, { type: "image/png" }); return p.file; });
+    p.catch(() => {});
+    pic.current = p;
+  }, [shotKey]);
+  const [picSaved, setPicSaved] = useState("");   // "saved" | "no" | ""
+  const [hold, setHold] = useState("");       // the picture on screen, to press and hold
+  // Counted once the picture is out (route_save), so a cancelled sheet isn't.
+  const saveRoute = async () => {
+    const out = () => evRaw(replay ? "replay_share" : "route_save");
+    try {
+      const file = pic.current.file || await pic.current;
+      if (isPhone()) {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file] }); out(); return; } catch (e) { if (e && e.name === "AbortError") return; }
+        }
+        // Browsers inside other apps often have no share sheet and block downloads.
+        const fr = new FileReader();
+        fr.onload = () => { setHold(fr.result); out(); };
+        fr.readAsDataURL(file);
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file); a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      setPicSaved("saved"); out();
+    } catch { setPicSaved("no"); }
+    setTimeout(() => setPicSaved(""), 2500);
+  };
+
   const card = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: "12px" };
   const label = { fontFamily: DISPLAY, fontWeight: 800, fontSize: "13px", letterSpacing: "1.2px", color: C.dim };
 
@@ -674,7 +736,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   return (
     <Shell C={C}>
       <style>{`@keyframes hoShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
+      {done ? <RouteCard C={C} r={shot} /> : <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
         <div>
           <div style={label}>{puzzle.team ? `TEAM HANDOFF · ALL ${puzzle.team.toUpperCase()}` : puzzle.bonus ? `GAME-DAY BONUS · ${puzzle.number}` : jm ? `JOURNEYMAN SUNDAY · #${puzzle.number}` : `DAILY · #${puzzle.number}`}</div>
           <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "40px", lineHeight: .95, textTransform: "uppercase" }}>Handoff</div>
@@ -682,7 +744,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
         <button onClick={() => { setPrimer(false); setHowOpen(o => !o); }} style={{ background: "none", border: `1px solid ${C.line}`, color: C.muted, borderRadius: "6px", padding: "6px 10px", fontFamily: DISPLAY, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>
           {howOpen ? "HIDE RULES" : "RULES"}
         </button>
-      </div>
+      </div>}
 
       {friend && !done && !replay && (() => {
         const t = friendIntro(friend, me);
@@ -724,10 +786,11 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
         </div>
       )}
 
+      {!done && <>
       <div style={{ display: "flex", gap: "8px", marginBottom: "12px", flexWrap: "wrap" }}>
         {!drive && <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: wildUsed ? C.dim : "#A16207" }}>{wildUsed ? "🃏 WILD CARD USED" : "🃏 WILD CARD: COACH OR COLLEGE"}</span>}
         <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: downNow >= DOWNS - 1 ? C.loss : downNow ? "#A16207" : C.fg }}>
-          {done && drive ? `${downsUsed} PLAYS` : done ? `${DOWNS - downsUsed} DOWN${DOWNS - downsUsed === 1 ? "" : "S"} LEFT` : `${DOWN_NAMES[Math.min(downNow, DOWNS - 1)].toUpperCase()} DOWN${downNow === DOWNS - 1 ? " · LAST CHANCE" : ""}`}
+          {`${DOWN_NAMES[Math.min(downNow, DOWNS - 1)].toUpperCase()} DOWN${downNow === DOWNS - 1 ? " · LAST CHANCE" : ""}`}
         </span>
         {drive && <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: ACCENT }}>PERFECT SCORE: {best} PLAYS</span>}
       </div>
@@ -739,9 +802,8 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
           <PlayerRow p={byId.get(id)} />
         </div>
       ))}
-      {done === "won" ? <LinkBar l={finalLink} /> : <LinkBar pending />}
+      <LinkBar pending />
 
-      {!done && (
         <div style={{ position: "relative", margin: "4px 0", animation: shake ? "hoShake .4s" : "none" }}>
           <div role="radiogroup" aria-label="Mode" style={{ display: "flex", marginBottom: "8px", border: `1px solid ${C.line}`, borderRadius: "10px", overflow: "hidden" }}>
             {[["veteran", "VETERAN", "type any player"], ["rookie", "ROOKIE", "pick from four"]].map(([m, name, sub]) => (
@@ -808,10 +870,10 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
             </div>
           )}
         </div>
-      )}
 
-      {done !== "won" && <LinkBar pending />}
+      <LinkBar pending />
       <PlayerRow p={B} tag="END" />
+      </>}
       {jm && puzzle.teams && (
         <div style={{ fontSize: "13px", color: C.muted, padding: "6px 2px 0" }}>
           🧳 <b style={{ color: C.fg }}>Journeyman Sunday:</b> {B.n} has played for {puzzle.teams} NFL teams. Every road leads to him.
@@ -819,10 +881,8 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
       )}
 
       {done && (
-        <div style={{ ...card, marginTop: "16px", padding: "16px", textAlign: "center" }}>
-          <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "34px", color: done === "won" ? ACCENT : C.loss }}>{v.title}</div>
-          <div style={{ color: C.muted, fontSize: "15px", marginTop: "2px" }}>{v.sub}</div>
-          <div style={{ fontSize: "26px", letterSpacing: "2px", margin: "10px 0" }}>{plays.filter(x => x !== "B").map(x => SQ[x]).join("")}</div>
+        <div style={{ ...card, marginTop: "10px", padding: "10px 16px 16px", textAlign: "center" }}>
+          <div style={{ color: C.muted, fontSize: "14px", lineHeight: 1.35, marginBottom: "10px" }}>{v}</div>
           {friend && !replay && (() => {
             const r = friendResult(friend, me, mine);
             return (
@@ -832,10 +892,15 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
               </div>
             );
           })()}
-          <button onClick={share} style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "20px", background: ACCENT, color: "#fff", border: "none", padding: "11px 30px", cursor: "pointer", clipPath: "polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)" }}>
-            {copied ? "COPIED!" : "SHARE"}
-          </button>
-          <button onClick={shareThreads} style={{ marginLeft: "8px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
+          <div style={{ display: "flex", justifyContent: "center", gap: "8px" }}>
+            <button onClick={share} style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "20px", background: ACCENT, color: "#fff", border: "none", padding: "11px 30px", cursor: "pointer", clipPath: "polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)" }}>
+              {copied ? "COPIED!" : "SHARE"}
+            </button>
+            {chain.length > 0 && <button onClick={saveRoute} style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${ACCENT}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
+              {picSaved === "saved" ? "PICTURE SAVED" : picSaved === "no" ? "COULDN'T SAVE" : "SAVE MY ROUTE"}
+            </button>}
+          </div>
+          <button onClick={shareThreads} style={{ marginTop: "8px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
             POST TO THREADS
           </button>
           <div>
@@ -913,8 +978,16 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
         </div>
       )}
 
+      {hold && (
+        <div role="dialog" aria-label="Your route" onClick={() => setHold("")} style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(11,21,48,.94)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "14px", padding: "14px" }}>
+          <div style={{ color: "#fff", fontWeight: 700, fontSize: "16px" }}>Press and hold the picture to save it</div>
+          <img src={hold} alt="Your finished Handoff route" onClick={e => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "76vh", borderRadius: "12px" }} />
+          <button onClick={() => setHold("")} style={{ background: "none", border: "1px solid rgba(255,255,255,.4)", borderRadius: "6px", color: "#fff", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", padding: "9px 24px", cursor: "pointer" }}>CLOSE</button>
+        </div>
+      )}
+
       {toast && (
-        <div role="status" style={{ position: "fixed", left: "50%", top: "110px", transform: "translateX(-50%)", zIndex: 200, maxWidth: "92vw",
+        <div role="status" style={{ position: "fixed", left: "50%", ...(done ? { bottom: "20px" } : { top: "110px" }), transform: "translateX(-50%)", zIndex: 200, maxWidth: "92vw",
           background: toast.bad ? "#7F1D1D" : "#0B1530", color: "#fff", padding: "10px 16px", borderRadius: "8px", fontSize: "14px", fontWeight: 600, boxShadow: "0 6px 18px rgba(0,0,0,.25)" }}>
           {toast.msg}
         </div>
