@@ -270,11 +270,13 @@ function clipBase(feed, today, where) {
   if (h && h.reel) return { n: h.n, video: `${SITE}/handoff/reels/${h.date}.mp4`, text: handoffClipText(h, where, today) };
   return null;
 }
-// TikTok is paused through this date (Zack, Dec 30 2026): every post sat at
-// 0-1 views, so the account rests while it's used by hand like a fan's.
-// Paused days count as skipped in the nightly check (no repost, no alert).
-// TIKTOK_PAUSED_THROUGH in Vercel overrides the date ("" = not paused).
-const TIKTOK_PAUSED_THROUGH = process.env.TIKTOK_PAUSED_THROUGH ?? '2027-01-06';
+// TikTok auto-posts are paused (Zack, Dec 30 2026): every post sat at 0-1
+// views, so the account rests while it's used by hand like a fan's, then one
+// phone-filmed video is posted from the app. The pause has no end date: it
+// stays on until someone decides from that video's views. Paused days count
+// as skipped in the nightly check (no repost, no alert). To resume, set
+// TIKTOK_PAUSED_THROUGH in Vercel to "" (or to a last paused date).
+const TIKTOK_PAUSED_THROUGH = process.env.TIKTOK_PAUSED_THROUGH ?? '9999-12-31';
 export function buildTikTok(feed, today, what) {
   if (TIKTOK_PAUSED_THROUGH && today <= TIKTOK_PAUSED_THROUGH) return null;
   const hashtags = TIKTOK_TAGS;
