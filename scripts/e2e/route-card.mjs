@@ -1,5 +1,5 @@
 // End-to-end check of the finished Handoff card (src/RouteCard.js): the route,
-// score and address fit one phone screen, and "Save my route" makes the same
+// score and address fit one phone screen, and SHARE sends the same
 // card as a picture. Same setup as friend-links.mjs.
 //
 // Usage (after `npx react-scripts build && node scripts/team-pages.mjs`):
@@ -168,7 +168,7 @@ async function play(page, id, { misses = 0 } = {}) {
 
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const body2 = page => page.locator('#root').innerText();
-const saveBtn = page => page.getByRole('button', { name: /^(SHARE|SAVE) MY ROUTE$/ });
+const saveBtn = page => page.getByRole('button', { name: 'SHARE', exact: true });
 const cardText = async page => (await page.locator('[data-route-card]').innerText()).replace(/\s+/g, ' ');
 // Where the card ends, against the part of the screen the browser leaves visible.
 const fits = page => page.evaluate(() => { const r = document.querySelector('[data-route-card]').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), screen: innerHeight, scroll: scrollY }; });
@@ -188,8 +188,8 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   const f = await fits(page);
   expect(f.scroll === 0 && f.top >= 99 && f.bottom <= f.screen, `${phone}, ${id2}: card fits one screen (${f.top}-${f.bottom} of ${f.screen})`);
   expect(await noOverflow(page), `${phone}, ${id2}: nothing runs off the side`);
-  const two = await Promise.all([page.getByRole('button', { name: 'SHARE SCORE' }), page.getByRole('button', { name: 'SHARE MY ROUTE' })].map(b => b.boundingBox()));
-  expect(two[0].x >= 30 && two[1].x > two[0].x + two[0].width && Math.abs(two[0].y - two[1].y) < 6 && two[1].x + two[1].width <= width - 30, `${phone}, ${id2}: both share buttons fit side by side`);
+  const one = await saveBtn(page).boundingBox();
+  expect(one.width > width * .75 && await page.getByRole('button', { name: /share|threads|reddit|challenge/i }).count() === 1, `${phone}, ${id2}: one wide share button`);
   await shot(page, `${phone.replace(/ /g, '-')}-${id2}`.toLowerCase());
   const t = await cardText(page);
   expect(/PLAYDRAFT/.test(t) && /HANDOFF/.test(t) && /TOUCHDOWN/.test(t) && t.includes(id2 === 'daily' ? 'playdraft.app/handoff' : `playdraft.app/${id2}`) && await whole(page), `${phone}, ${id2}: ${t.slice(0, 90)}`);
@@ -197,17 +197,17 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   await ctx.close();
 }
 
-// Save my route: the share sheet with a picture; a cancelled sheet isn't counted.
+// SHARE: the share sheet with a picture; a cancelled sheet isn't counted.
 {
   const ctx = await visitor(); const page = await ctx.newPage(); await page.addInitScript(withFiles);
   await page.goto(`${BASE}/t/commanders`); await settle(); const id = await idOf(page);
   await play(page, 'commanders'); await page.waitForTimeout(6000);
   await page.evaluate(() => { window.__cancel = true; }); await saveBtn(page).click(); await page.waitForTimeout(400);
-  expect(!evs(id).includes('route_save'), 'Cancelled sheet: not counted');
+  expect(!evs(id).includes('route_save'), 'Cancelled sheet: not counted as sent');
   await page.evaluate(() => { window.__cancel = false; }); await saveBtn(page).click(); await page.waitForTimeout(600);
   const p = await page.evaluate(() => window.__pic);
   expect(p && p.type === 'image/png' && p.name === 'handoff-commanders.png', `Picture goes to the share sheet (${p && p.name})`);
-  expect(evs(id).filter(x => x === 'route_save').length === 1 && !evs(id).includes('bonus_share'), 'route_save sent, apart from shares');
+  expect(evs(id).filter(x => x === 'route_save').length === 1 && evs(id).includes('bonus_share'), 'Counted once as sent');
   keep('picture-commanders', p.b64);
   const same = await page.evaluate(async b64 => { const i = new Image(); i.src = `data:image/png;base64,${b64}`; await i.decode(); const r = document.querySelector('[data-route-card]').getBoundingClientRect(); return [i.width / 3, i.height / 3, r.width, r.height]; }, p.b64);
   expect(Math.abs(same[1] - same[3]) <= 3, `Picture is the same height as the card (${same.map(Math.round)})`);
@@ -224,7 +224,7 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   const ctx = await visitor(); const page = await ctx.newPage();
   await page.goto(`${BASE}/t/commanders`); await settle(); const id = await idOf(page);
   await play(page, 'commanders'); await saveBtn(page).click();
-  await page.getByText('Press and hold the picture to share or save it').waitFor({ timeout: 9000 });
+  await page.getByText('Press and hold the picture to share it').waitFor({ timeout: 9000 });
   expect(evs(id).includes('route_save'), 'No share sheet: the picture opens to press and hold');
   await page.waitForTimeout(300); await shot(page, 'press-and-hold');
   await page.getByRole('button', { name: 'CLOSE' }).click();
@@ -234,8 +234,8 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
 {
   const ctx = await visitor({ desktop: true }); const page = await ctx.newPage();
   await page.goto(`${BASE}/t/commanders`); await settle(); await play(page, 'commanders');
-  const [d] = await Promise.all([page.waitForEvent('download', { timeout: 9000 }), saveBtn(page).click()]);
-  expect(d.suggestedFilename() === 'handoff-commanders.png', 'Desktop: downloads the picture');
+  await page.waitForTimeout(3000); await saveBtn(page).click(); await page.waitForTimeout(600);
+  expect((await page.evaluate(async () => [...(await navigator.clipboard.read())[0].types])).includes('image/png'), 'Desktop: copies the picture');
   await shot(page, 'desktop'); await ctx.close();
 }
 // Losses: with part of a route, and with none (nothing to save).
@@ -247,7 +247,7 @@ for (const [phone, [width, height]] of Object.entries(SCREENS)) for (const id2 o
   expect(/TURNOVER ON DOWNS/.test(await cardText(page)) && await saveBtn(page).isVisible(), 'Loss with a route: can be saved');
   await page.waitForTimeout(3000); await saveBtn(page).click(); await page.waitForTimeout(500); await shot(page, 'loss'); keep('picture-loss', await page.evaluate(() => window.__pic.b64));
   await page.goto(`${BASE}/t/eagles`); await settle(); await play(page, 'eagles', { misses: 4 });
-  expect(!(await saveBtn(page).isVisible()), 'Loss with no route: no save button');
+  expect(await saveBtn(page).isVisible() && /Here's a way through/.test(await body2(page)), 'Loss with no route: still one share button, and the answer');
   await ctx.close();
 }
 // Long routes, set straight into the saved board: a walk through real teammates.

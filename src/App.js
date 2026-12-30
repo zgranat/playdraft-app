@@ -3432,7 +3432,7 @@ export default function App() {
       {screen==="howto"&&<HowTo dark={dark} game={helpFor} onClose={closeHelp} onPlay={g=>{if(g==="startsit"||g==="handoff")setScreen(g);else{setMode("daily");setScreen("game");}}}/>}
       {screen==="scoring"&&<ScoringPage dark={dark} game={helpFor} onClose={closeHelp}/>}
       {screen==="locker"&&<LockerRoom dark={dark} game={helpFor} onClose={closeHelp} onPlay={()=>{setMode("daily");setScreen("game");}} onPlayLineup={()=>setScreen("startsit")} onPlayHandoff={()=>setScreen("handoff")}/>}
-      {screen==="handoff"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><Handoff dark={dark} onExit={()=>setScreen("home")}/></Suspense>}
+      {screen==="handoff"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><Handoff dark={dark}/></Suspense>}
       {screen==="startsit"&&<Suspense fallback={<div style={{minHeight:"100vh"}}/>}><StartSit dark={dark} onExit={()=>setScreen("home")} mode={playedLineupToday()?"practice":"daily"}/></Suspense>}
       {/* The tutorial explains Four Downs, so it waits until someone opens
           Four Downs. Showing it to a Start/Sit deep link (every ad click)

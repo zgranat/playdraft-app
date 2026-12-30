@@ -2,9 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { DISPLAY, BODY, theme, isMe, ident, isPhone, subscribed, Face, CLUB } from "./startSitUi";
 import RouteCard, { routePicture } from "./RouteCard";
 import NextUp, { UpNext, askShowing } from "./NextUp";
-import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine, etDay } from "./daily";
-import { teamList, parseFriend, friendIntro, friendResult, friendText } from "./friend";
+import { teamList, parseFriend, friendIntro, friendResult, friendLink as linkFor } from "./friend";
 
 /* ------------------------------------------------------------------ *
  * Handoff: the off-season connections game.
@@ -275,7 +274,7 @@ function verdict(downs, best, won, rookie, drive) {
   return `${on}. ${ORD[best - 1]}-down TDs are out there.`;
 }
 
-export default function Handoff({ onExit, dark = false }) {
+export default function Handoff({ dark = false }) {
   const C = theme(dark);
   const [daily, setData] = useState(null);
   const [puzzles, setPuzzles] = useState(null);
@@ -354,7 +353,7 @@ export default function Handoff({ onExit, dark = false }) {
   if (!data || !puzzle || !linker) return <Shell C={C}><div style={{ minHeight: "60vh" }} /></Shell>;
   const A = byId.get(puzzle.a), B = byId.get(puzzle.b);
   if (!A || !B) return <Shell C={C}><p style={{ color: C.muted }}>Today's Handoff is being rebuilt. Check back soon.</p></Shell>;
-  return <Board key={`${puzzle.key}|${run}`} onRestart={() => setRun(run + 1)} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} onExit={onExit} nextDaily={nextDaily}
+  return <Board key={`${puzzle.key}|${run}`} onRestart={() => setRun(run + 1)} C={C} dark={dark} data={data} byId={byId} linker={linker} who={who} puzzle={puzzle} A={A} B={B} nextDaily={nextDaily}
     friend={friend} ownLink={!!friendLink && sentLinks().includes(friendLink)} />;
 }
 
@@ -366,7 +365,7 @@ function Shell({ C, children }) {
   );
 }
 
-function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDaily, friend, ownLink, onRestart }) {
+function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, friend, ownLink, onRestart }) {
   const SK = puzzle.bonus ? BONUS_STORE : STORE;
   const saved = load(SK);
   // A saved board only belongs to this exact pair: if a day's puzzle is ever
@@ -404,8 +403,6 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   // phone. RULES opens the full rules.
   const [howOpen, setHowOpen] = useState(false);
   const [primer, setPrimer] = useState(!saved.seen && !(fresh && fresh.done));
-  const [copied, setCopied] = useState(false);
-  const [copiedR, setCopiedR] = useState("");   // Reddit copy: "ok" | "no" | ""
   const inputRef = useRef(null);
 
   const players = [A, ...chain.map(id => byId.get(id))];
@@ -582,75 +579,29 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   // Journeyman Sunday (scripts/mine_handoff.py): every Sunday ends at a
   // well-traveled player. Same game and rules, just a label and one line.
   const jm = puzzle.theme === "journeyman";
-  const shareParts = () => {
-    const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
-    const head = (puzzle.team ? `${puzzle.number.toUpperCase()} 🏈` : puzzle.bonus ? `HANDOFF BONUS · ${puzzle.number} 🏈` : `HANDOFF #${puzzle.number}${jm ? " · JOURNEYMAN SUNDAY" : ""} 🏈`) + (rookie ? " · ROOKIE" : "") + (again ? " · RUN IT BACK" : "");
-    const tipTxt = tips ? ` · 💡${tips > 1 ? `×${tips}` : ""}` : "";
-    const line = (done === "won" ? (drive ? `Touchdown in ${downsUsed} plays` : `Touchdown on ${ORD[downsUsed - 1]} down`) + (downsUsed <= best && !rookie && !again ? " (perfect score)" : "") : "Turnover on downs") + tipTxt;
-    const link = puzzle.team ? `playdraft.app/t/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK;
-    return { head, pair: `${A.n} ➜ ${B.n}`, grid, line, link };
-  };
-  // ?via=share: a team link sent by a player counts as a share, not as the
-  // Reddit post (src/App.js arrivalParams). Copy for Reddit leaves it off.
-  const shareText = () => { const t = shareParts(); return `${t.head}\n${t.pair}\n${t.grid}\n${t.line}\n${t.link}${puzzle.team ? "?via=share" : ""}`; };
-  // Reddit joins single line breaks, so every line is its own paragraph. The
-  // route goes in Reddit's spoiler tags, and the link needs https to be tappable.
-  const redditText = () => {
-    const t = shareParts();
-    const names = [...players, ...(done === "won" ? [B] : [])].map(p => p.n).join(" ➜ ");
-    const route = done === "won" ? `My route: >!${names}!<` : chain.length ? `Got this far: >!${names}!<` : "";
-    return [t.head, t.pair, `${t.grid} ${t.line}`, route, `https://${t.link}`].filter(Boolean).join("\n\n");
-  };
-  const shareEv = () => (replay ? evRaw("replay_share") : puzzle.bonus ? evRaw("bonus_share") : ev("share"));
-  // Posting the result on Threads tags @playdraftgame, so the account sees it
-  // (and api/threads-repost.js can repost it).
-  const shareThreads = () => {
-    shareEv();
-    window.open(threadsIntentUrl(`${shareText()}\n@playdraftgame`), "_blank", "noopener");
-  };
-  const share = () => {
-    const txt = shareText();
-    shareEv();
-    if (isPhone() && navigator.share) { navigator.share({ text: txt }).catch(() => {}); return; }
-    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
-  };
+  const grid = plays.filter(x => x !== "B").map(x => SQ[x]).join("");
 
-  // Send this puzzle, or a friend's own team's, with this score on it. friend_tap =
-  // opened the team list; friend_send = the share sheet finished or the text
-  // was copied, so a cancelled sheet isn't counted.
+  // SHARE sends two things at once: the picture of the finished card, and this
+  // text with a link. Some apps keep only one of them, so each works alone: the
+  // card has its own address printed on it, and the text asks the question. It
+  // asks for the friend's route, because ours is on the picture. On a team
+  // board the link is a friend link (src/friend.js): the friend sees the score
+  // to beat. After a replay it still carries the first score.
   const me = puzzle.team ? puzzle.teams.find(t => t.id === puzzle.id) : null;
-  // After a replay it's still the first score that goes out: the answer was on
-  // screen by then.
   const mine = replay && first ? first : { won: done === "won", plays: downsUsed, rookie };
-  const [pickTeam, setPickTeam] = useState(false);
-  const [sent, setSent] = useState(null);   // { id, how: "sent" | "copied" | "no" }
-  const chipBg = t => (sent && sent.id === t.id && sent.how !== "no" ? (dark ? "#14532D" : "#DCFCE7") : C.panelHi);
-  const sendTo = async t => {
-    const text = friendText(t, me, mine);
-    // Remembered first: the friend's link may be opened from the share sheet itself.
-    rememberSent(text.split("/f/")[1]);
-    let how;
-    if (isPhone() && navigator.share) {
-      try { await navigator.share({ text }); how = "sent"; } catch (e) { if (e && e.name === "AbortError") return; }
-    }
-    if (!how) how = (await copyText(text)) ? "copied" : "no";
-    if (how !== "no") evRaw(replay ? "replay_share" : "friend_send");
-    setSent({ id: t.id, how });
-  };
-
-  // Counted apart from shares (handoff_reddit), daily and bonus boards alike,
-  // so it's clear whether it adds to the share button or replaces it.
-  const copyReddit = () => {
-    evRaw(replay ? "replay_share" : "handoff_reddit");
-    copyText(redditText()).then(ok => {
-      setCopiedR(ok ? "ok" : "no");
-      setTimeout(() => setCopiedR(""), 2500);
-    });
+  const shareLink = me ? linkFor(me, mine) : `https://${puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : LINK}`;
+  const shareText = () => {
+    const how = `${drive ? `in ${downsUsed} plays` : `on ${ORD[downsUsed - 1]} down`}${rookie ? " as a Rookie" : ""}`;
+    return `${done !== "won" ? `I couldn't get from ${A.n} to ${B.n}. Can you?`
+      : again ? `Another way from ${A.n} to ${B.n}. What's your route?`
+      : `${A.n} to ${B.n} ${how}. What's your route?`}\n${shareLink}`;
   };
 
   const answer = puzzle.route.map(id => byId.get(id)).filter(Boolean);
   // Other well-known players who also make par (the generator lists them best-known first).
   const alsoPar = (puzzle.alts || []).filter(id => id !== puzzle.route[1]).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
+  // The same list for someone who found a 1st-down answer: everyone but theirs.
+  const others = drive ? [] : [puzzle.route[1], ...(puzzle.alts || [])].filter(id => !chain.includes(id) && id !== B.id).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
   const stats = (load(SK).stats) || {};
   const v = done ? verdict(downsUsed, best, done === "won", rookie, drive) : null;
 
@@ -658,7 +609,6 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
   // picture. The picture is made ahead of the tap: phones only open the share
   // sheet straight from a tap, not after a wait.
   const shot = done ? (() => {
-    const t = shareParts();
     const squares = plays.filter(x => x !== "B");
     const count = k => squares.filter(x => x === k).length;
     const linkOf = l => ({ text: l.kind === "team" ? `Years together: ${l.label}` : `🃏 Wild card · ${l.label}`, short: l.kind === "team" ? `Together ${l.label}` : `🃏 ${l.label}`, color: l.kind === "team" ? CLUB[l.team] || ACCENT : "#EAB308" });
@@ -670,9 +620,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
       score: done !== "won" ? "" : `${drive ? `${downsUsed} plays` : `${ORD[downsUsed - 1]} down`}`,
       perfect,
       marks: [rookie && "Rookie", again && "Run it back", tips > 0 && `${tips} tip${tips === 1 ? "" : "s"}`].filter(Boolean),
-      grid: squares.length <= 6 ? t.grid : ["T", "W", "F", "D"].filter(count).map(k => SQ[k] + (k === "D" ? "" : count(k))).join(" "),
+      grid: squares.length <= 6 ? grid : ["T", "W", "F", "D"].filter(count).map(k => SQ[k] + (k === "D" ? "" : count(k))).join(" "),
       // Printed nowhere else, so visits to it are visits from a screenshot (App.js teamPath).
-      link: puzzle.team ? `playdraft.app/${puzzle.id}` : puzzle.bonus ? t.link : "playdraft.app/handoff",
+      link: puzzle.team ? `playdraft.app/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : "playdraft.app/handoff",
       rows: [...players.map((p, i) => row(p, i ? linkOf(links[i - 1]) : null, i ? "" : "START")),
         row(B, done === "won" ? linkOf(finalLink) : { text: "Never got there", short: "Never got there", color: "" }, "END")],
     };
@@ -685,30 +635,40 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
     p.catch(() => {});
     pic.current = p;
   }, [shotKey]);
-  const [picSaved, setPicSaved] = useState("");   // "saved" | "no" | ""
+  const [shared, setShared] = useState("");   // button text for a moment after a copy
   const [hold, setHold] = useState("");       // the picture on screen, to press and hold
-  // Counted once the picture is out (route_save), so a cancelled sheet isn't.
-  const saveRoute = async () => {
-    const out = () => evRaw(replay ? "replay_share" : "route_save");
-    try {
-      const file = pic.current.file || await pic.current;
-      if (isPhone()) {
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try { await navigator.share({ files: [file] }); out(); return; } catch (e) { if (e && e.name === "AbortError") return; }
-        }
-        // Browsers inside other apps often have no share sheet and block downloads.
-        const fr = new FileReader();
-        fr.onload = () => { setHold(fr.result); out(); };
-        fr.readAsDataURL(file);
-        return;
+  const say = m => { setShared(m); setTimeout(() => setShared(""), 2500); };
+  // The tap counts as the share (handoff_share / bonus_share), as it always
+  // has. Once it has gone out, route_save counts it, and on a team board
+  // friend_send too, so a cancelled sheet shows up as the gap between them.
+  const share = async () => {
+    if (replay) evRaw("replay_share"); else if (puzzle.bonus) evRaw("bonus_share"); else ev("share");
+    const text = shareText();
+    if (me) rememberSent(shareLink.split("/f/")[1]);   // the friend's link may be opened from the share sheet itself
+    const out = () => { if (replay) return; evRaw("route_save"); if (me) evRaw("friend_send"); };
+    let file = pic.current && pic.current.file;
+    if (!file) { try { file = await pic.current; } catch {} }
+    if (isPhone()) {
+      const pack = file && navigator.canShare && navigator.canShare({ files: [file], text }) ? { files: [file], text } : null;
+      if (navigator.share && (pack || !file)) {
+        try { await navigator.share(pack || { text }); out(); return; } catch (e) { if (e && e.name === "AbortError") return; }
       }
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(file); a.download = file.name;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      setPicSaved("saved"); out();
-    } catch { setPicSaved("no"); }
-    setTimeout(() => setPicSaved(""), 2500);
+      // Browsers inside other apps often can't share a picture: show it to press and hold, with the text copied.
+      const ok = await copyText(text);
+      if (!file) { say(ok ? "COPIED" : "COULDN'T SHARE"); if (ok) out(); return; }
+      const fr = new FileReader();
+      fr.onload = () => { setHold({ src: fr.result, copied: ok }); out(); };
+      fr.readAsDataURL(file);
+      return;
+    }
+    // Computers: copy both. Chats and docs paste the picture, text boxes the words and link.
+    try {
+      await navigator.clipboard.write([new window.ClipboardItem({ "image/png": file, "text/plain": new Blob([text], { type: "text/plain" }) })]);
+      say("COPIED"); out();
+    } catch {
+      const ok = await copyText(text);
+      say(ok ? "COPIED" : "COULDN'T COPY"); if (ok) out();
+    }
   };
 
   const card = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: "12px" };
@@ -883,7 +843,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
 
       {done && (
         <div style={{ ...card, marginTop: "10px", padding: "10px 16px 16px", textAlign: "center" }}>
-          <div style={{ color: C.muted, fontSize: "14px", lineHeight: 1.35, marginBottom: "10px" }}>{v}</div>
+          {!shot.perfect && <div style={{ color: C.muted, fontSize: "14px", lineHeight: 1.35, marginBottom: "10px" }}>{v}</div>}
           {friend && !replay && (() => {
             const r = friendResult(friend, me, mine);
             return (
@@ -893,65 +853,18 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
               </div>
             );
           })()}
-          <div style={{ display: "flex", justifyContent: "center", gap: "8px" }}>
-            <button onClick={share} style={{ fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "20px", background: ACCENT, color: "#fff", border: "none", padding: chain.length ? "11px 20px" : "11px 30px", whiteSpace: "nowrap", cursor: "pointer", clipPath: "polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)" }}>
-              {/* "Score" only next to the route button: the text hides the route, the picture shows it. */}
-              {copied ? "COPIED!" : chain.length ? "SHARE SCORE" : "SHARE"}
-            </button>
-            {chain.length > 0 && <button onClick={saveRoute} style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${ACCENT}`, borderRadius: "6px", padding: "9px 12px", whiteSpace: "nowrap", cursor: "pointer" }}>
-              {picSaved === "saved" ? "PICTURE SAVED" : picSaved === "no" ? "COULDN'T SAVE" : isPhone() ? "SHARE MY ROUTE" : "SAVE MY ROUTE"}
-            </button>}
-          </div>
-          <button onClick={shareThreads} style={{ marginTop: "8px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
-            POST TO THREADS
+          <button onClick={share} style={{ width: "100%", fontFamily: DISPLAY, fontWeight: 800, fontStyle: "italic", fontSize: "24px", letterSpacing: ".5px", background: ACCENT, color: "#fff", border: "none", padding: "12px", cursor: "pointer", clipPath: "polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)" }}>
+            {shared || "SHARE"}
           </button>
-          <div>
-            <button onClick={copyReddit} style={{ marginTop: "6px", padding: "8px 10px", background: "none", border: "none", color: C.muted, fontFamily: BODY, fontWeight: 600, fontSize: "14px", textDecoration: "underline", cursor: "pointer" }}>
-              {copiedR === "ok" ? "Copied. Paste it in a comment." : copiedR === "no" ? "Couldn't copy" : "Copy for Reddit (route hidden)"}
-            </button>
-          </div>
-          {me && (
-            <div style={{ marginTop: "4px" }}>
-              <button onClick={() => { if (!pickTeam && !replay) evRaw("friend_tap"); setPickTeam(!pickTeam); }} aria-expanded={pickTeam}
-                style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${ACCENT}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
-                CHALLENGE YOUR GROUP CHAT
-              </button>
-              {pickTeam && (
-                <div style={{ marginTop: "12px" }}>
-                  <button onClick={() => sendTo(me)}
-                    style={{ width: "100%", minHeight: "44px", padding: "10px 12px", borderRadius: "8px", cursor: "pointer", fontFamily: BODY, fontWeight: 700, fontSize: "15px", color: C.fg,
-                      background: chipBg(me), border: `1px solid ${C.line}` }}>
-                    Same puzzle, see who beats you
-                  </button>
-                  <div style={{ ...label, marginTop: "14px" }}>OR SEND A RIVAL THEIR TEAM'S</div>
-                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px", marginTop: "8px" }}>
-                    {puzzle.teams.filter(t => t.id !== me.id).map(t => (
-                      <button key={t.id} onClick={() => sendTo(t)}
-                        style={{ minHeight: "40px", padding: "8px 12px", borderRadius: "8px", cursor: "pointer", fontFamily: BODY, fontWeight: 600, fontSize: "15px", color: C.fg,
-                          background: chipBg(t), border: `1px solid ${C.line}` }}>
-                        {t.team}
-                      </button>
-                    ))}
-                  </div>
-                  <div role="status" style={{ fontSize: "14px", color: C.muted, marginTop: "8px", lineHeight: 1.4 }}>
-                    {!sent ? (replay ? "Your first score goes with it." : "Your score goes with it.") : sent.how === "copied" ? "Copied. Paste it in a text or group chat."
-                      : sent.how === "sent" ? `${(puzzle.teams.find(t => t.id === sent.id) || me).team} puzzle sent.` : "Couldn't copy on this browser."}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
           {puzzle.team && (
-            <div style={{ marginTop: "10px" }}>
-              <button onClick={restart} style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", background: "none", color: C.fg, border: `1.5px solid ${C.line}`, borderRadius: "6px", padding: "9px 14px", cursor: "pointer" }}>
-                RUN IT BACK
-              </button>
-              <div style={{ fontSize: "13px", color: C.dim, marginTop: "4px" }}>Same puzzle, clean board. Try another route.</div>
-            </div>
+            <button onClick={restart} style={{ marginTop: "8px", padding: "9px 12px", background: "none", border: "none", color: C.muted, fontFamily: BODY, fontWeight: 600, fontSize: "15px", textDecoration: "underline", cursor: "pointer" }}>
+              Run it back
+            </button>
           )}
           {puzzle.team && <DailyRow C={C} pairs={nextDaily} />}
           {!puzzle.bonus && <UpNext current="handoff" dark={dark} won={done === "won"} />}
-          <div style={{ marginTop: "16px", textAlign: "left" }}>
+          {/* The answer, unless the card above already is one. play-clips.mjs blurs both headings' boxes. */}
+          {!(done === "won" && downsUsed <= best) ? <div style={{ marginTop: "16px", textAlign: "left" }}>
             <div style={label}>{drive ? "ONE OF THE SHORTEST DRIVES" : "THE 1ST-DOWN TOUCHDOWN"}</div>
             <div style={{ marginTop: "6px", fontSize: "15px", fontWeight: 600 }}>
               {answer.map((p, i) => <span key={p.id}>{i > 0 && <span style={{ color: C.dim }}> ➜ </span>}{p.n}</span>)}
@@ -965,25 +878,25 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
                 <b style={{ color: C.fg }}>Also scores on 1st down:</b> {alsoPar.map(p => p.n).join(", ")}
               </div>
             )}
-          </div>
+          </div> : others.length > 0 && <div style={{ marginTop: "16px", textAlign: "left" }}>
+            <div style={label}>ALSO SCORES ON 1ST DOWN</div>
+            <div style={{ marginTop: "4px", fontSize: "15px" }}>{others.map(p => p.n).join(", ")}</div>
+          </div>}
           {!puzzle.bonus && <div style={{ display: "flex", justifyContent: "space-around", marginTop: "16px", borderTop: `1px solid ${C.line}`, paddingTop: "12px" }}>
             {[["PLAYED", stats.played || 0], ["SOLVED", stats.won || 0], ["1ST-DOWN TD", stats.par || 0], ["STREAK", stats.streak || 0]].map(([k, n]) => (
               <div key={k}><div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "26px" }}>{n}</div><div style={label}>{k}</div></div>
             ))}
           </div>}
-          {puzzle.team ? null : puzzle.bonus
-            ? <a href="#/handoff" style={{ display: "block", marginTop: "12px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "18px", color: ACCENT, textDecoration: "none" }}>Now play today's Handoff →</a>
-            : <div style={{ fontSize: "13px", color: C.dim, marginTop: "12px" }}>A new pair drops at midnight ET.</div>}
-          {!puzzle.bonus && <NextUp current="handoff" dark={dark} />}
+          {puzzle.bonus && !puzzle.team && <a href="#/handoff" style={{ display: "block", marginTop: "12px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "18px", color: ACCENT, textDecoration: "none" }}>Now play today's Handoff →</a>}
+          {!puzzle.bonus && <NextUp current="handoff" dark={dark} lean />}
           {!puzzle.bonus && <Remind C={C} />}
-          {onExit && <button onClick={onExit} style={{ marginTop: "8px", background: "none", border: "none", color: C.accent, fontWeight: 700, cursor: "pointer" }}>More PlayDraft games →</button>}
         </div>
       )}
 
       {hold && (
         <div role="dialog" aria-label="Your route" onClick={() => setHold("")} style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(11,21,48,.94)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "14px", padding: "14px" }}>
-          <div style={{ color: "#fff", fontWeight: 700, fontSize: "16px" }}>Press and hold the picture to share or save it</div>
-          <img src={hold} alt="Your finished Handoff route" onClick={e => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "76vh", borderRadius: "12px" }} />
+          <div style={{ color: "#fff", fontWeight: 700, fontSize: "16px", textAlign: "center", lineHeight: 1.4 }}>Press and hold the picture to share it{hold.copied && <><br /><span style={{ fontWeight: 400, fontSize: "14px" }}>The link is copied, ready to paste.</span></>}</div>
+          <img src={hold.src} alt="Your finished Handoff route" onClick={e => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "76vh", borderRadius: "12px" }} />
           <button onClick={() => setHold("")} style={{ background: "none", border: "1px solid rgba(255,255,255,.4)", borderRadius: "6px", color: "#fff", fontFamily: DISPLAY, fontWeight: 800, fontSize: "17px", padding: "9px 24px", cursor: "pointer" }}>CLOSE</button>
         </div>
       )}
@@ -1003,7 +916,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, onExit, nextDai
 
 
 /* A team board is one-off, so its result points at the daily: today's pair, or
-   tomorrow's if today's is already done. Sits under the group chat button. */
+   tomorrow's if today's is already done. Sits under the share button. */
 function DailyRow({ C, pairs }) {
   const daily = load();
   const played = !!daily.done && daily.day === todayKey();
