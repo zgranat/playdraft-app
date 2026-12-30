@@ -270,7 +270,13 @@ function clipBase(feed, today, where) {
   if (h && h.reel) return { n: h.n, video: `${SITE}/handoff/reels/${h.date}.mp4`, text: handoffClipText(h, where, today) };
   return null;
 }
+// TikTok is paused through this date (Zack, Dec 30 2026): every post sat at
+// 0-1 views, so the account rests while it's used by hand like a fan's.
+// Paused days count as skipped in the nightly check (no repost, no alert).
+// TIKTOK_PAUSED_THROUGH in Vercel overrides the date ("" = not paused).
+const TIKTOK_PAUSED_THROUGH = process.env.TIKTOK_PAUSED_THROUGH ?? '2027-01-06';
 export function buildTikTok(feed, today, what) {
+  if (TIKTOK_PAUSED_THROUGH && today <= TIKTOK_PAUSED_THROUGH) return null;
   const hashtags = TIKTOK_TAGS;
   const r = (feed.reels || []).find(x => x.date === today);
   // Start/Sit clips show fantasy points, matchups and "beat the House", which
@@ -581,7 +587,7 @@ async function check({ res, feed, today, dry, deadline, hasThreads }) {
     const tiktok = buildTikTok(feed, today, 'video');
     const expected = expectedPosts({
       today, trivia, reel, tiktok,
-      tiktokSkipped: !!reel && !tiktok,   // Start/Sit days stay off TikTok on purpose
+      tiktokSkipped: !!reel && !tiktok,   // Start/Sit days and paused days stay off TikTok on purpose
       youtube: buildYouTube(feed, today), vault: buildVault(feed, today),
       has: { threads: hasThreads, instagram: !!IG_ACCESS_TOKEN, zernio: !!ZERNIO_API_KEY },
     });
