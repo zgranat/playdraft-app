@@ -498,7 +498,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
       if (replay) { evRaw("replay_finish"); return; }
       if (puzzle.team) {
         const s = load(SK);
-        save({ ...s, firsts: { ...s.firsts, [bid]: { won: result === "won", plays: nDowns, rookie: isRookie } } }, SK);
+        save({ ...s, firsts: { ...s.firsts, [bid]: { won: result === "won", plays: nDowns, rookie: isRookie, d: todayKey() } } }, SK);
       }
       // Bonus plays count toward Handoff's finishes in the stats email.
       evRaw(result === "won" ? "bonus_win" : "bonus_loss");
@@ -885,7 +885,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
               Run it back
             </button>
           )}
-          {puzzle.team && <DailyRow C={C} pairs={nextDaily} />}
+          {puzzle.team && <DailyRow C={C} pairs={nextDaily} finishedToday={!!first && first.d === todayKey()} />}
           {!puzzle.bonus && <UpNext current="handoff" dark={dark} />}
           {!puzzle.bonus && <NextUp current="handoff" dark={dark} />}
           {/* The answer, unless the card above already is one: open after a loss, one tap away after a win. play-clips.mjs blurs both headings' boxes. */}
@@ -937,22 +937,25 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
 }
 
 
-/* A team board is one-off, so its result points at the daily: today's pair, or
-   tomorrow's if today's is already done. Sits under the share button. */
-function DailyRow({ C, pairs }) {
+/* A team board is one-off, so its result points at the daily. On the day it's
+   finished that's tomorrow's pair, a reason to come back; anyone reopening the
+   board on a later day gets that day's pair with a PLAY button. Sits under the
+   share button. */
+function DailyRow({ C, pairs, finishedToday }) {
   const daily = load();
   const played = !!daily.done && daily.day === todayKey();
-  const pair = pairs && (played ? pairs.tomorrow : pairs.today);
+  const next = played || (finishedToday && !!(pairs && pairs.tomorrow));
+  const pair = pairs && (next ? pairs.tomorrow : pairs.today);
   const kicker = { display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: "13px", letterSpacing: "1.2px", color: C.dim };
   const names = { display: "block", fontFamily: DISPLAY, fontWeight: 800, fontSize: "20px", lineHeight: 1.1, color: C.fg };
   const box = { display: "flex", alignItems: "center", gap: "10px", marginTop: "16px", padding: "10px 12px", borderRadius: "10px", textAlign: "left", textDecoration: "none" };
-  if (played) {
+  if (next) {
     return (
-      <div style={{ ...box, border: `1px solid ${C.line}` }}>
+      <div style={{ ...box, border: played ? `1px solid ${C.line}` : `2px solid ${ACCENT}` }}>
         <span>
           <span style={kicker}>TOMORROW'S HANDOFF</span>
           {pair && <span style={names}>{pair[0]} ➜ {pair[1]}</span>}
-          <span style={{ display: "block", fontSize: "13px", color: C.muted, marginTop: "2px" }}>You've played today's. Next one's up at midnight ET.</span>
+          <span style={{ display: "block", fontSize: "13px", color: C.muted, marginTop: "2px" }}>{played ? "You've played today's. Next one's up at midnight ET." : "Any team counts. Opens at midnight ET."}</span>
         </span>
       </div>
     );
