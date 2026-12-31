@@ -21,10 +21,13 @@ import { teamList, parseFriend, friendIntro, friendResult, friendLink as linkFor
  * tip" (free, no down) shows a roster to look at, and a second tap narrows it
  * to a position and initials.
  *
- * Two modes. Veteran (default): type any player. Rookie: pick the next link
- * from four faces (one real teammate, three same-era decoys). A puzzle with
- * any Rookie pick is a Rookie solve: it shows ROOKIE on the share, it never
- * counts toward 1st-down TDs (the par stat), and it sends handoff_rookie / handoff_rookie_win.
+ * Two ways to play. TYPE IT (default): type any player. PICK FROM FOUR: pick
+ * the next link from four faces (one real teammate, three same-era decoys). A
+ * puzzle with any pick is marked "Pick from four" on the share, it never counts
+ * toward 1st-down TDs (the par stat), and it sends handoff_rookie / handoff_rookie_win.
+ * On screen, say what the player does and never rank them. "rookie" and
+ * "veteran" are only the old names, kept in the code, the saved boards, the
+ * friend links and the events so nothing breaks and the stats stay comparable.
  *
  * Team drives (scripts/social/team_bonus.py DRIVES, e.g. Elway to Nix) are
  * longer one-team bonus boards with their own player pool. Only that team's
@@ -52,8 +55,8 @@ const DOWN_NAMES = ["1st", "2nd", "3rd", "4th"];
 // Share grid: one square per down, then a football for the touchdown.
 const SQ = { T: "🟩", W: "🟨", F: "🟥", D: "🏈" };
 const STORE = "pd_handoff_v1";
-// Rookie (pick from four) or Veteran (type any name). The last choice is
-// remembered across days; Veteran is the default.
+// "rookie" (pick from four) or "veteran" (type any name). The last choice is
+// remembered across days; typing is the default.
 const MODE_KEY = "pd_handoff_mode";
 const loadMode = () => { try { return localStorage.getItem(MODE_KEY) === "rookie" ? "rookie" : "veteran"; } catch { return "veteran"; } };
 // Game-day bonus pairs (two QBs playing each other tonight) keep their own
@@ -261,16 +264,15 @@ const face = p => ({ name: p.n, team: lastTeam(p), shot: p.h || "", own: p.ph ? 
 
 const ORD = ["1st", "2nd", "3rd", "4th"];
 // The sentence under the finished card.
-function verdict(downs, best, won, rookie, drive) {
+function verdict(downs, best, won, drive) {
   if (drive) {
     if (!won) return "Four straight incompletions. Here's a way through.";
     return downs <= best
-      ? `A ${downs}-play drive${rookie ? " as a Rookie" : ""}. It can't be done in fewer.`
-      : `A ${downs}-play drive${rookie ? " as a Rookie" : ""}. The shortest one takes ${best}.`;
+      ? `A ${downs}-play drive. It can't be done in fewer.`
+      : `A ${downs}-play drive. The shortest one takes ${best}.`;
   }
   if (!won) return "Four downs, no score. Here's a way through.";
   const on = `Scored on ${ORD[downs - 1]} down`;
-  if (rookie) return `${on} as a Rookie. Go Veteran tomorrow and type it yourself.`;
   if (downs <= best) return `${on}. The fastest score there is.`;
   return `${on}. ${ORD[best - 1]}-down TDs are out there.`;
 }
@@ -613,7 +615,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   const shareText = () => {
     const name = puzzle.team ? `${puzzle.team} Handoff` : puzzle.bonus ? "Game-day Handoff" : `Handoff #${puzzle.number}`;
     const how = !mine.won ? ": turnover on downs."
-      : `${drive ? ` in ${mine.plays} plays` : `: touchdown on ${ORD[mine.plays - 1]} down`}${mine.rookie ? " in Rookie mode." : mine.plays <= best ? ". Perfect score." : `. Perfect is ${drive ? best : `${ORD[best - 1]} down`}.`}`;
+      : `${drive ? ` in ${mine.plays} plays` : `: touchdown on ${ORD[mine.plays - 1]} down`}${mine.rookie ? ", picking from four." : mine.plays <= best ? ". Perfect score." : `. Perfect is ${drive ? best : `${ORD[best - 1]} down`}.`}`;
     return `${name}${replay ? "" : ` ${grid}`}\n${A.n} to ${B.n}${how}\nYour turn: ${shareLink}`;
   };
 
@@ -622,7 +624,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   const alsoPar = (puzzle.alts || []).filter(id => id !== puzzle.route[1]).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
   // The same list for someone who found a 1st-down answer: everyone but theirs.
   const others = drive ? [] : [puzzle.route[1], ...(puzzle.alts || [])].filter(id => !chain.includes(id) && id !== B.id).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
-  const v = done ? verdict(downsUsed, best, done === "won", rookie, drive) : null;
+  const v = done ? verdict(downsUsed, best, done === "won", drive) : null;
 
   // The finished board as one card (src/RouteCard.js), and the same card as a
   // picture. The picture is made ahead of the tap: phones only open the share
@@ -638,7 +640,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
       kicker: puzzle.team ? `PLAYDRAFT · ${puzzle.team.toUpperCase()}` : puzzle.bonus ? "PLAYDRAFT · BONUS" : `PLAYDRAFT · #${puzzle.number}`,
       score: done !== "won" ? "" : `${drive ? `${downsUsed} plays` : `${ORD[downsUsed - 1]} down`}`,
       perfect,
-      marks: [rookie && "Rookie", again && "Run it back", tips > 0 && `${tips} tip${tips === 1 ? "" : "s"}`].filter(Boolean),
+      // One short line, so it never runs into HANDOFF: "Picks" when another mark
+      // has to fit beside it, and no tips when there are already two.
+      marks: [rookie && (again || tips > 0 ? "Picks" : "Pick from four"), again && "Run it back", tips > 0 && !(rookie && again) && `${tips} tip${tips === 1 ? "" : "s"}`].filter(Boolean),
       grid: squares.length <= 6 ? grid : ["T", "W", "F", "D"].filter(count).map(k => SQ[k] + (k === "D" ? "" : count(k))).join(" "),
       // Printed nowhere else, so visits to it are visits from a screenshot (App.js teamPath).
       link: puzzle.team ? `playdraft.app/${puzzle.id}` : puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : "playdraft.app/handoff",
@@ -762,7 +766,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
           <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is an <b style={{ color: C.fg }}>incomplete pass</b>. Every guess uses a down. No touchdown by 4th down is a turnover on downs.</div>
           </>}
           <div style={{ marginTop: "6px" }}>💡 <b style={{ color: C.fg }}>Stuck?</b> Tap <b style={{ color: C.fg }}>Coach's tip</b> for a roster to look at. Tap again for the position and initials.</div>
-          <div style={{ marginTop: "6px" }}>🎓 <b style={{ color: C.fg }}>Rookie or Veteran:</b> Veterans type any player. Rookies pick from four faces, one of them a real teammate. A Rookie solve is marked ROOKIE{drive ? "" : " and doesn't count toward your 1st-down TDs"}.</div>
+          <div style={{ marginTop: "6px" }}>👆 <b style={{ color: C.fg }}>Two ways to play:</b> type any player, or pick from four faces, one of them a real teammate. Switch whenever you like. If you pick, your score says so{drive ? "" : " and doesn't count toward your 1st-down TDs"}.</div>
           <div style={{ marginTop: "6px" }}>{drive ? `🏈 Best score: a touchdown in ${best} plays.` : "🏈 Best score: a touchdown on 1st down. Mondays are easy; by the weekend only one or two players connect the pair. Sundays are Journeyman Sunday: the end player has been everywhere."}</div>
         </div>
       )}
@@ -786,8 +790,8 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
       <LinkBar pending />
 
         <div style={{ position: "relative", margin: "4px 0", animation: shake ? "hoShake .4s" : "none" }}>
-          <div role="radiogroup" aria-label="Mode" style={{ display: "flex", marginBottom: "8px", border: `1px solid ${C.line}`, borderRadius: "10px", overflow: "hidden" }}>
-            {[["veteran", "VETERAN", "type any player"], ["rookie", "ROOKIE", "pick from four"]].map(([m, name, sub]) => (
+          <div role="radiogroup" aria-label="Type it or pick from four" style={{ display: "flex", marginBottom: "8px", border: `1px solid ${C.line}`, borderRadius: "10px", overflow: "hidden" }}>
+            {[["veteran", "TYPE IT", "name any player"], ["rookie", "PICK FROM FOUR", "one is a teammate"]].map(([m, name, sub]) => (
               <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
                 style={{ flex: 1, padding: "7px 6px", border: "none", cursor: "pointer", background: mode === m ? (dark ? "#14532D" : "#DCFCE7") : C.panel, color: mode === m ? C.fg : C.dim }}>
                 <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: "15px", letterSpacing: ".8px" }}>{name}</div>

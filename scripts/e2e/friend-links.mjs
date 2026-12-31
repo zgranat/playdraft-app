@@ -341,7 +341,7 @@ await Promise.all([
   ['/f/chiefs/giants-3', 'They were perfect on the Giants puzzle. Score in 3 plays to tie.'],
   ['/f/chiefs/giants-x', 'They didn\'t score on the Giants puzzle. Any touchdown wins.'],
   ['/f/bears/commanders-5', 'Win on 1st down, tie on 2nd.'],
-  ['/f/chiefs/bears-2r', 'They finished 1 over perfect on the Bears puzzle as a Rookie. Win in 3 plays, tie in 4.'],
+  ['/f/chiefs/bears-2r', 'They finished 1 over perfect on the Bears puzzle, picking from four. Win in 3 plays, tie in 4.'],
   ['/f/commanders/commanders-5', 'They scored in 5 plays. Win in 4 plays, tie in 5.'],
   ['/f/commanders/commanders-4', 'They scored in 4 plays, a perfect score. Score in 4 plays to tie.'],
   ['/f/chiefs/giants-1', null, 'A FRIEND SENT YOU THIS'],
@@ -353,6 +353,32 @@ await Promise.all([
   expect(/HANDOFF/i.test(t) && (want ? t.includes(want) : !t.includes(not)), `${url}: ${want || 'plain puzzle, no banner'}`);
   await ctx.close();
 }));
+
+// Pick from four: what each screen and the share say. The old names, which
+// ranked the player (Rookie, Veteran), are gone.
+{
+  const ctx = await visitor(); const page = await ctx.newPage(); const old = /rookie|veteran/i;
+  await page.goto(`${BASE}/t/commanders`); await settle(); const id = await idOf(page);
+  await page.getByRole('button', { name: 'RULES', exact: true }).click();
+  const start = await body(page);
+  expect(/TYPE IT/.test(start) && /PICK FROM FOUR/.test(start) && /Two ways to play/.test(start) && !old.test(start), 'Two ways to play: named for what you do');
+  await page.getByRole('radio', { name: /PICK FROM FOUR/ }).click();
+  const pool = JSON.parse(fs.readFileSync(path.join(root, 'public/handoff/pools/commanders.json'), 'utf8')).players;
+  let last = pool.find(p => p.n === 'Joe Theismann');
+  for (let i = 0; i < 4; i++) {
+    const four = await page.locator('button[aria-label]').evaluateAll(b => b.map(x => x.getAttribute('aria-label')));
+    last = pool.find(p => four.includes(p.n) && p.s.some(s => last.s.includes(s)));
+    await page.getByRole('button', { name: last.n, exact: true }).click(); await page.waitForTimeout(400);
+  }
+  await settle(); const end = await body(page);
+  expect(/4 plays · Pick from four/.test(end) && !/PERFECT/.test(end) && !old.test(end), 'Finished with picks: marked Pick from four');
+  await sendBtn(page).click(); await page.waitForTimeout(500);
+  const [text] = await page.evaluate(() => window.__shared);
+  expect(/in 4 plays, picking from four\.\nYour turn: \S+commanders-4r$/.test(text), `Picks share: ${JSON.stringify(text)}`);
+  expect(evs(id).filter(x => /rookie/.test(x)).length === 0, 'Team board: still sends no handoff_rookie event');
+  for (const h of ['#/locker', '#/how']) { await page.goto(`${BASE}/${h}`); await settle(); expect(!old.test(await body(page)), `${h}: no old names`); }
+  await ctx.close();
+}
 
 // F. Stats: the email and the /stats table.
 {
