@@ -456,12 +456,24 @@ function drawChannels(days) {
     (quiet.length ? `<tr><td colspan="9" style="text-align:left;color:var(--dim)">No visitors in this range: ${quiet.map(c => esc(c.name) + (folCell(c.id) && folCell(c.id) !== '–' ? ` (${folCell(c.id).replace(/<[^>]+>/g, '')} followers)` : '')).join(', ')}</td></tr>` : '') + '</tbody>';
   // Views and engagement per account over the range, and how many views it
   // takes to bring one new visitor.
-  const sumSoc = (id, f) => sdays.filter(d => d >= first && d <= lastD).reduce((a, d) => a + ((((soc[d] || {})[id] || {})[f]) || 0), 0);
+  // A number we never got shows as a dash, not 0. If only some days have one,
+  // the cell says how many.
+  const inRange = sdays.filter(d => d >= first && d <= lastD);
+  const val = (d, id, f) => ((soc[d] || {})[id] || {})[f];
+  const measured = (id, fs) => inRange.filter(d => fs.some(f => Number.isFinite(val(d, id, f))));
+  const socCell = (id, ...fs) => {
+    const have = measured(id, fs);
+    if (!have.length) return '–';
+    const n = have.reduce((a, d) => a + fs.reduce((b, f) => b + (val(d, id, f) || 0), 0), 0);
+    return `${n}${have.length < inRange.length ? ` <span class="note">(${have.length} of ${inRange.length} days)</span>` : ''}`;
+  };
   const anySoc = SOCIAL_IDS.filter(id => sdays.some(d => (soc[d] || {})[id]));
   $('#socTable').innerHTML = anySoc.length ? `<thead><tr><th>Account</th><th>Followers</th><th>Post views</th><th>Likes</th><th>Replies / comments</th><th>Reposts / shares</th><th>New visitors</th><th>Views per new visitor</th></tr></thead><tbody>` +
     anySoc.map(id => {
-      const v = sumSoc(id, 'views'), nv = (t[id] || {}).new || 0;
-      return `<tr><td>${esc((list.find(c => c.id === id) || { name: id }).name)}</td><td>${folCell(id)}</td><td>${v}</td><td>${sumSoc(id, 'likes')}</td><td>${sumSoc(id, 'replies') + sumSoc(id, 'comments')}</td><td>${sumSoc(id, 'reposts') + sumSoc(id, 'quotes') + sumSoc(id, 'shares')}</td><td>${nv}</td><td>${nv && v ? Math.round(v / nv) : '–'}</td></tr>`;
+      const nv = (t[id] || {}).new || 0, vDays = measured(id, ['views']);
+      const v = vDays.reduce((a, d) => a + val(d, id, 'views'), 0);
+      const vNew = days.filter(d => vDays.includes(d.d)).reduce((a, d) => a + (((d.ch || {})[id] || {}).new || 0), 0);
+      return `<tr><td>${esc((list.find(c => c.id === id) || { name: id }).name)}</td><td>${folCell(id)}</td><td>${socCell(id, 'views')}</td><td>${socCell(id, 'likes')}</td><td>${socCell(id, 'replies', 'comments')}</td><td>${socCell(id, 'reposts', 'quotes', 'shares')}</td><td>${nv}</td><td>${vNew && v ? Math.round(v / vNew) : '–'}</td></tr>`;
     }).join('') + '</tbody>'
     : '<tbody><tr><td style="text-align:left;color:var(--dim)">Social numbers start with the first daily stats run after this ships (followers, views and engagement for Threads, Instagram and TikTok, read each morning for the day before).</td></tr></tbody>';
   $('#chNote').textContent = `${days.length} days, ${days.length ? fmtDay(days[0].d) : ''} to ${days.length ? fmtDay(days[days.length - 1].d) : ''}. Every visitor is credited to the channel they first arrived from (utm_source, else the referring site), for good.`;
