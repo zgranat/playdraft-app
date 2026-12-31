@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { DISPLAY, BODY, theme, isMe, ident, isPhone, Face, CLUB } from "./startSitUi";
+import { useTries } from "./tries";
 import RouteCard, { routePicture } from "./RouteCard";
 import NextUp, { UpNext } from "./NextUp";
 import { saveLine, etDay } from "./daily";
@@ -357,9 +358,9 @@ export default function Handoff({ dark = false }) {
     friend={friend} ownLink={!!friendLink && sentLinks().includes(friendLink)} />;
 }
 
-function Shell({ C, children }) {
+function Shell({ C, children, onClickCapture }) {
   return (
-    <div style={{ background: C.bg, minHeight: "calc(100vh - 99px)", display: "flex", justifyContent: "center", padding: "14px 14px 40px", fontFamily: BODY, color: C.fg }}>
+    <div onClickCapture={onClickCapture} style={{ background: C.bg, minHeight: "calc(100vh - 99px)", display: "flex", justifyContent: "center", padding: "14px 14px 40px", fontFamily: BODY, color: C.fg }}>
       <div style={{ width: "100%", maxWidth: "460px" }}>{children}</div>
     </div>
   );
@@ -398,7 +399,20 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   const [mode, setModeState] = useState(fresh && fresh.mode ? fresh.mode : loadMode);
   const [rookie, setRookie] = useState(fresh ? !!fresh.rookie : false);
   const [missed, setMissed] = useState({ at: -1, ids: [] });   // wrong Rookie picks at this link
-  const setMode = m => { setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch {} };
+  // Who really tries, by the mode this board opened in (src/tries.js). It's
+  // saved with the board, so a refresh after switching doesn't change it.
+  const [startMode] = useState((fresh && fresh.startMode) || mode);
+  const tries = useTries(`${puzzle.bonus ? "tm" : "ho"}_${startMode === "rookie" ? "pick" : "type"}`, !replay && !(fresh && fresh.done));
+  const [switched, setSwitched] = useState(!!(fresh && fresh.switched));   // from the blank box to pick from four
+  const setMode = m => {
+    if (m !== mode) {
+      if (startMode !== "rookie" && m === "rookie") {
+        setSwitched(true);
+        tries.step("sw"); if (!plays.length) tries.step("sw0");
+      }
+    }
+    setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch {}
+  };
   // First visit: a three-line primer that keeps the board above the fold on a
   // phone. RULES opens the full rules.
   const [howOpen, setHowOpen] = useState(false);
@@ -428,9 +442,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   useEffect(() => {
     const s = load(SK);
     const stats = s.stats || { played: 0, won: 0, par: 0, streak: 0, best: 0, last: null };
-    save({ ...s, seen: true, day: puzzle.key, pid: bid, chain, plays, tips, done, stats, mode, rookie, replay, again }, SK);
+    save({ ...s, seen: true, day: puzzle.key, pid: bid, chain, plays, tips, done, stats, mode, startMode, switched, rookie, replay, again }, SK);
     if (puzzle.bonus) { const d = load(); if (!d.seen) save({ ...d, seen: true }); }
-  }, [chain, plays, tips, done, mode, rookie, replay, again, puzzle.key, bid, SK, puzzle.bonus]);
+  }, [chain, plays, tips, done, mode, startMode, switched, rookie, replay, again, puzzle.key, bid, SK, puzzle.bonus]);
 
   // Teammate distances to the end player, for tips (built once per puzzle).
   const net = useMemo(() => teamDistances(data.players, B), [data, B]);
@@ -470,6 +484,8 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   };
 
   const finish = (result, nDowns, isRookie = rookie) => {
+    if (switched && result === "won") tries.step("sww");
+    tries.finish(result === "won");
     setDone(result);
     setHowOpen(false); setPrimer(false);
     // The finished card replaces the board from the top of the page.
@@ -523,6 +539,8 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   const pick = (p, fromChoices = false) => {
     if (done) return;
     setQ("");
+    tries.guess();
+    if (switched) tries.step("swg");
     if (!plays.length && !replay) { ev("start"); if (puzzle.bonus) evRaw("bonus_start"); }
     const isRookie = rookie || fromChoices;
     if (fromChoices && !rookie) { setRookie(true); if (!puzzle.bonus) ev("rookie"); }
@@ -697,7 +715,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   );
 
   return (
-    <Shell C={C}>
+    <Shell C={C} onClickCapture={tries.tap}>
       <style>{`@keyframes hoShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
       {done ? <RouteCard C={C} r={shot} onShare={shareRoute} /> : <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
         <div>
@@ -799,7 +817,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
             </div>
           ) : (<>
           {mode === "rookie" && <div style={{ fontSize: "13px", color: C.dim, marginBottom: "6px" }}>No picks for this spot. Type a name, or step back.</div>}
-          <input ref={inputRef} value={q} onChange={e => setQ(e.target.value)} placeholder={`Name a teammate of ${players[players.length - 1].n}`}
+          <input ref={inputRef} value={q} onChange={e => { tries.on(); setQ(e.target.value); }} placeholder={`Name a teammate of ${players[players.length - 1].n}`}
             aria-label="Name the next player" autoComplete="off" autoCorrect="off" spellCheck={false}
             onKeyDown={e => { if (e.key === "Enter" && matches[0]) pick(matches[0]); }}
             style={{ width: "100%", padding: "14px 14px", fontSize: "17px", borderRadius: "12px", border: `2px solid ${ACCENT}`, background: C.panel, color: C.fg, outline: "none" }} />

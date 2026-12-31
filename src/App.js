@@ -5,6 +5,7 @@ import NextUp, { UpNext, HomeLinks } from "./NextUp";
 import FeedbackBox from "./Feedback";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine } from "./daily";
+import { useTries } from "./tries";
 // The lineup bank is big, so Start/Sit loads only when someone opens it.
 const StartSit = lazy(() => import("./StartSitDraft"));
 const Handoff = lazy(() => import("./Handoff"));
@@ -3124,9 +3125,10 @@ function Game({puzzle,dark,onFinish,mode}) {
   const bg=dark?"#0B0F19":"#F3F4F6";
 
   useEffect(()=>{ if(done) return; if(mode==="daily") trackEvent('start'); },[]);
+  const tries=useTries("fd",mode==="daily"&&!done);
 
   const showToast=(msg,dur=1800)=>{clearTimeout(toastRef.current);setToast(typeof msg==="string"?{title:msg}:msg);toastRef.current=setTimeout(()=>setToast(null),dur);};
-  const handleTile=name=>{if(over)return;setSelected(prev=>prev.includes(name)?prev.filter(p=>p!==name):prev.length<4?[...prev,name]:prev);};
+  const handleTile=name=>{if(over)return;tries.on();setSelected(prev=>prev.includes(name)?prev.filter(p=>p!==name):prev.length<4?[...prev,name]:prev);};
 
   const handleSubmit=()=>{
     if(selected.length!==4||over)return;
@@ -3136,6 +3138,7 @@ function Game({puzzle,dark,onFinish,mode}) {
       showToast("ALREADY RAN THAT PLAY",1800);
       return;
     }
+    tries.guess();
     const group=puzzle.groups.find(g=>selected.every(p=>g.players.includes(p))&&g.players.every(p=>selected.includes(p)));
     if(group){
       const ns=[...solved,group];setSolved(ns);setSelected([]);
@@ -3144,7 +3147,7 @@ function Game({puzzle,dark,onFinish,mode}) {
         setTimerOn(false);setOver(true);
         // Show result panel after last category lock-in animation completes
         setTimeout(()=>setShowResult(true),900);
-        if(mode==="daily"){ recordDailyResult(true, fmt(timeMs), timeMs, wrong, ns.map(g=>g.id)); trackEvent('win',{wrong}); }
+        if(mode==="daily"){ recordDailyResult(true, fmt(timeMs), timeMs, wrong, ns.map(g=>g.id)); trackEvent('win',{wrong}); tries.finish(true); }
       }
     } else {
       const oneAway=puzzle.groups.some(g=>selected.filter(p=>g.players.includes(p)).length===3);
@@ -3170,7 +3173,7 @@ function Game({puzzle,dark,onFinish,mode}) {
         });
         // Show result panel after all reveals complete
         setTimeout(()=>setShowResult(true),700+(remaining.length*600)+400);
-        if(mode==="daily"){ recordDailyResult(false, null, timeMs, nw, solved.map(g=>g.id)); trackEvent('loss',{wrong:nw}); }
+        if(mode==="daily"){ recordDailyResult(false, null, timeMs, nw, solved.map(g=>g.id)); trackEvent('loss',{wrong:nw}); tries.finish(false); }
       }
     }
   };
@@ -3178,7 +3181,7 @@ function Game({puzzle,dark,onFinish,mode}) {
   const unsolved=tiles.filter(p=>!solved.some(g=>g.players.includes(p)) && !revealedGroups.some(g=>g.players.includes(p)));
 
   return (
-    <div style={{background:bg,display:"flex",flexDirection:"column",padding:"16px 12px 32px"}}>
+    <div onClickCapture={tries.tap} style={{background:bg,display:"flex",flexDirection:"column",padding:"16px 12px 32px"}}>
       <div style={{maxWidth:"460px",margin:"0 auto",width:"100%",display:"flex",flexDirection:"column"}}>
 
         {/* Guest contributor banner — renders only when puzzle.contributor exists */}

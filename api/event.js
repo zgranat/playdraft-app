@@ -46,7 +46,14 @@ const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup
   'route_save', 'route_open',
   // Tapped today's daily Handoff on a team board's result.
   'bonus_next']);
-const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES]);
+// Who tried, their guesses and who got stuck, per board (src/tries.js). Also added up
+// in one hash per day (try:<day>), so the dashboard reads them all at once.
+const TRY_STEPS = ['open', 'on', 'look', 'wake', ...['g', 'w', 'l'].flatMap(k => [1, 2, 3, 4, 5, 6, 7, 8].map(n => k + n))];
+const TRY_TYPES = new Set([
+  ...['fd', 'ss', 'ho_type', 'ho_pick', 'tm_type', 'tm_pick'].flatMap(b => TRY_STEPS.map(s => `try_${b}_${s}`)),
+  ...['ho_type', 'tm_type'].flatMap(b => ['sw', 'sw0', 'swg', 'sww'].map(s => `try_${b}_${s}`)),
+]);
+const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES, ...TRY_TYPES]);
 // Finishing a game, per game. Credited to the player's first-touch source so
 // an ad variant can be judged on finished games, not clicks.
 const FINISH_GAME = { win: 'fourdowns', loss: 'fourdowns', lineup_win: 'startsit', lineup_loss: 'startsit', lineup_push: 'startsit',
@@ -109,6 +116,12 @@ export default async function handler(req, res) {
 
     // Expire after 45 days, matching the visitor keys.
     await fetch(`${base}/expire/${encodeURIComponent(key)}/3888000`, { headers });
+
+    if (TRY_TYPES.has(type) && added === 1) {
+      const tryKey = `try:${today}`;
+      await fetch(`${base}/hincrby/${encodeURIComponent(tryKey)}/${type.slice(4)}/1`, { headers });
+      await fetch(`${base}/expire/${encodeURIComponent(tryKey)}/3888000`, { headers });
+    }
 
     // Finishes by source and game: counted once per player per game per day
     // (only when the SADD above added a new member, so replays don't inflate).
