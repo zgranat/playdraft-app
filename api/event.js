@@ -8,7 +8,7 @@ const DAILY_TYPES = new Set(['start', 'win', 'loss', 'share']);
 const COMPARE_TYPES = new Set(['fd_open', 'lineup_open', 'lineup_start', 'lineup_win', 'lineup_loss', 'lineup_push', 'lineup_share', 'lineup_challenge', 'lineup_subscribe',
   // Handoff (off-season connections game): opened, first guess, finished, finished at par, shared, used a Coach's tip.
   'handoff_open', 'handoff_start', 'handoff_win', 'handoff_loss', 'handoff_par', 'handoff_share', 'handoff_subscribe', 'handoff_hint',
-  // Rookie mode (pick from four): made a Rookie pick, and solved a Rookie board.
+  // Pick from four (called Rookie until Dec 31, 2026): made a pick, and solved a board with a pick.
   'handoff_rookie', 'handoff_rookie_win',
   // Tapped "Copy for Reddit" on any Handoff result; not counted as a share.
   'handoff_reddit',

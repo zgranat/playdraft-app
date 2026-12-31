@@ -5,7 +5,7 @@
  *
  * r = {
  *   kicker: "PLAYDRAFT · COMMANDERS", won, score: "4 plays", perfect: true,
- *   marks: ["ROOKIE"], grid: "🟩🟩🏈", link: "playdraft.app/commanders",
+ *   marks: ["Pick from four"], grid: "🟩🟩🏈", link: "playdraft.app/commanders",
  *   rows: [{ id, face, name, meta, tag, link: { text, short, color } | null }]   // link = to the row above
  * } */
 import { DISPLAY, BODY, CLUB, Face, faceSrcs, initials } from "./startSitUi";
