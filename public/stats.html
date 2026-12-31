@@ -128,6 +128,14 @@ form button{font:600 16px 'Libre Franklin',sans-serif;min-height:44px;padding:0 
     <p class="note">New visitors split by the first game they opened that day, and how many came back the next day / within 3 days. Only days old enough to know (from Dec 22, 2026).</p>
     <div class="scroll"><table id="fgTable"></table></div>
 
+    <h2>Who tried, and who got stuck</h2>
+    <p class="note">A try is any touch of the puzzle: typing, tapping a player, the rules, a tip. Solved is out of everyone who tried, so people who gave up count; use this to judge difficulty. The "solve rate" above only looks at finishers. Only looked: 15 seconds or more on screen without touching it. Replays left out.</p>
+    <div class="scroll"><table id="tryTable"></table></div>
+    <p class="note" id="trySwitch"></p>
+    <h2>Solved, quit and lost, by number of guesses</h2>
+    <p class="note">The same tries, by how many guesses the player had made. 0 is people who touched the puzzle but never guessed. A guess is a pick in Start/Sit.</p>
+    <div class="scroll"><table id="guessTable"></table></div>
+
     <h2>Solved vs not solved, and who came back</h2>
     <p class="note">Everyone who finished a daily, new or returning, split by whether they won, and how many visited again within 3 days. Counted once per game per day, only days old enough to know. Bonus Handoffs left out.</p>
     <div class="scroll"><table id="solveTable"></table></div>
@@ -313,7 +321,7 @@ function render() {
     const p7 = k2 => sum(last7, d => d.games[g][k2]), q7 = k2 => sum(prev7, d => d.games[g][k2]);
     return `<div class="game" style="--c:var(--${g})"><h3>${name}</h3>` +
       steps.map(([l, v]) => `<div class="row"><span>${l}</span><div class="b" style="width:${v / top * 100}%"></div><em>${v}</em></div>`).join('') +
-      `<div class="facts">Finish rate ${pct(t('finished'), t('started'))} of starters · solve rate ${pct(t('won'), t('finished'))} · share rate ${pct(t('shared'), t('finished'))} of finishers<br>Opened last 7 days: <b>${p7('opened')}</b> vs ${q7('opened')} the week before</div></div>`;
+      `<div class="facts">Finish rate ${pct(t('finished'), t('started'))} of starters · solve rate ${pct(t('won'), t('finished'))} of finishers · share rate ${pct(t('shared'), t('finished'))} of finishers<br>Opened last 7 days: <b>${p7('opened')}</b> vs ${q7('opened')} the week before</div></div>`;
   }).join('');
 
   // sources table over the range
@@ -359,6 +367,23 @@ function render() {
   $('#fgTable').innerHTML = `<thead><tr><th>First game</th><th>New visitors</th><th>Next day</th><th>Within 3 days</th></tr></thead><tbody>` +
     (fgDays.length ? [...fgRows, none].map(([n, nw, b1, b3]) => `<tr><td>${n}</td><td>${nw}</td><td>${b1} (${pct(b1, nw)})</td><td>${b3} (${pct(b3, nw)})</td></tr>`).join('')
       : '<tr><td colspan="4">No day is old enough yet. The first rates show 4 days after this shipped.</td></tr>') + '</tbody>';
+
+  // who tried and who got stuck (src/tries.js; same sums as lib/metrics.js tryRows)
+  const TN = (bs, k) => sum(days, d => sum(bs, b => Number((d.tries || {})[`${b}_${k}`]) || 0));
+  const tryRow = ([name, bs]) => {
+    const at = k => [1, 2, 3, 4, 5, 6, 7, 8].map(i => TN(bs, k + i)), all = a => sum(a, v => v);
+    const g = at('g'), w = at('w'), l = at('l'), tried = TN(bs, 'on'), opened = TN(bs, 'open'), looked = TN(bs, 'look') - TN(bs, 'wake');
+    return { name, opened, tried, looked, left: opened - tried - looked, none: tried - g[0], quit: g[0] - all(w) - all(l), lost: all(l), solved: all(w),
+      by: [[0, tried - g[0], 0], ...g.map((v, i) => [w[i], v - (g[i + 1] || 0) - w[i] - l[i], l[i]])] };
+  };
+  const tryGames = [['Handoff daily', ['ho_type', 'ho_pick']], ['Handoff team and game-day', ['tm_type', 'tm_pick']], ['Four Downs', ['fd']], ['Start/Sit (beat the House)', ['ss']]].map(tryRow);
+  const tryModes = [['Handoff, opened on the blank box', ['ho_type', 'tm_type']], ['Handoff, opened on pick from four', ['ho_pick', 'tm_pick']]].map(tryRow);
+  $('#tryTable').innerHTML = `<thead><tr><th>Puzzle</th><th>Opened</th><th>Left right away</th><th>Only looked</th><th>Tried</th><th>Never guessed</th><th>Quit after guessing</th><th>Lost</th><th>Solved, of tries</th></tr></thead><tbody>` +
+    [...tryGames, ...tryModes].map(r => `<tr><td>${r.name}</td><td>${r.opened}</td><td>${r.left}</td><td>${r.looked}</td><td>${r.tried}</td><td>${r.none}</td><td>${r.quit}</td><td>${r.lost}</td><td>${r.solved} (${pct(r.solved, r.tried)})</td></tr>`).join('') + '</tbody>';
+  const BOX = ['ho_type', 'tm_type'];
+  $('#trySwitch').textContent = `${TN(BOX, 'sw')} people who opened Handoff on the blank box changed to pick from four, ${TN(BOX, 'sw0')} of them before any guess. ${TN(BOX, 'swg')} then guessed and ${TN(BOX, 'sww')} solved it.`;
+  $('#guessTable').innerHTML = `<thead><tr><th>Guesses</th>${tryGames.map(r => `<th>${r.name}: solved / quit / lost</th>`).join('')}</tr></thead><tbody>` +
+    tryGames[0].by.map((_, n) => `<tr><td>${n === 8 ? '8 or more' : n}</td>${tryGames.map(r => `<td>${r.by[n].join(' / ')}</td>`).join('')}</tr>`).join('') + '</tbody>';
 
   // solved vs not solved, mature days only
   const svDays = done.filter(d => d.d <= isoAgo(4) && d.solve && (!range || d.d >= days[0].d));

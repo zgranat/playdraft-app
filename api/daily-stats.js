@@ -19,7 +19,7 @@
 // The subject line covers both games. The old one only knew about the Four
 // Downs daily, so a day with Start/Sit games read "no finishers".
 
-import { upstash, liveDays, saveSnapshots, dashboardUrl, readFeedback, solveReturn, escapeHtml } from '../lib/metrics.js';
+import { upstash, liveDays, saveSnapshots, dashboardUrl, readFeedback, solveReturn, tryRows, escapeHtml } from '../lib/metrics.js';
 import statsFeed from '../lib/statsFeed.js';
 import { CHANNELS, channelOf } from '../lib/channels.js';
 import { snapshotSocial, readSocial } from '../lib/social.js';
@@ -348,6 +348,19 @@ export default async function handler(req, res) {
         }).join('')}`)}
       <p style="${F}color:#888;font-size:12px;margin:4px 0 0;">Everyone who finished a daily 4 to 31 days ago, new or returning, counted once per game per day. Bonus Handoffs left out.</p>`;
 
+    // Who tried and who got stuck (src/tries.js, lib/metrics.js tryRows).
+    const tries = tryRows((await pipe(week.map(d => ['HGETALL', `try:${d}`]))).map(hashOf));
+    const tryLine = (cells, head) => `<tr>${cells.map((v, i) => `<td style="${i && !head ? num : td}${i && head ? 'text-align:right;' : ''}${head ? 'color:#888;' : ''}">${v}</td>`).join('')}</tr>`;
+    const triesHtml = `
+      ${h3('Who tried, and who got stuck · last 7 days', 'A try is any touch of the puzzle. Solved is out of everyone who tried, not only finishers, so use this to judge difficulty. Only looked = 15 seconds or more without touching it.')}
+      ${table(tryLine(['', 'Only looked', 'Tried', 'Never guessed', 'Quit after guessing', 'Lost', 'Solved'], true)
+        + [...tries.games, ...tries.modes].map(r => tryLine([r.name, r.looked, r.tried, r.tried - r.guessed, r.quit - (r.tried - r.guessed), r.lost,
+          `${r.solved} <span style="${dim}">${show(pct(r.solved, r.tried), '%')}</span>`])).join(''))}
+      <p style="${F}color:#555;font-size:13px;margin:8px 0 0;">${tries.sw.all} who opened Handoff on the blank box changed to pick from four, ${tries.sw.before} of them before any guess. ${tries.sw.guessed} then guessed and ${tries.sw.won} solved it.</p>
+      <div style="height:8px"></div>
+      ${table(tryLine(['Solved / quit / lost, by guesses', ...tries.games.map(r => r.name)], true)
+        + tries.games[0].byGuess.map((_, g) => tryLine([g === 8 ? '8 or more' : g, ...tries.games.map(r => { const b = r.byGuess[g]; return `${b.solved} / ${b.quit} / ${b.lost}`; })])).join(''))}`;
+
     const ssCalls = avg(ls.calls || 0, ls.players || 0);
     const detailHtml = `
       ${h3('Games · last 7 days')}
@@ -513,6 +526,7 @@ export default async function handler(req, res) {
         ${fbHtml}
         ${loopHtml}
         ${backHtml}
+        ${triesHtml}
         ${detailHtml}
         ${channelsHtml}
         ${sourcesHtml}

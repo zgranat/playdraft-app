@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { LINEUP_BANK } from "./lineupBank";
 import { getLineupNumber, loadLineupStats, saveLineupStats, lineupRecord } from "./lineupMeta";
 import { DISPLAY, BODY, matchup, theme, isMe, ident, isPhone, f1, ord, shortName, statLine, Face } from "./startSitUi";
+import { useTries } from "./tries";
 import { threadsIntentUrl } from "./threadsIntent";
 import { saveLine } from "./daily";
 export { DISPLAY, BODY };
@@ -139,6 +140,11 @@ export default function StartSitDraft({ onExit, dark = false }) {
     }
   }, []);
 
+  // Only the first week on this visit is a try (src/tries.js), and not one this
+  // player already finished. "Another week" comes after a result.
+  const [firstPlay, setFirstPlay] = useState(() => !restored && (counts || !(stats.recent || []).includes(n)));
+  const tries = useTries("ss", firstPlay);
+
   const step = picks.length;
   const pickedTiles = picks.map((id, k) => calls[k].options.find(o => o.id === id));
   const result = useMemo(() => {
@@ -170,6 +176,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
   const busy = useRef(false);
   function choose(id) {
     if (phase !== "pick" || busy.current) return;
+    tries.guess(picks.length + 1);
     busy.current = true;
     setFlash(id);
     setTimeout(() => {
@@ -222,6 +229,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
       next.log = [...(next.log || []), { n, o: r.outcome === "won" ? "W" : r.outcome === "push" ? "P" : "L",
         hits: r.hits, v: 3, ...(r.perfect ? { p: 1 } : {}) }].slice(-30);
     }
+    tries.finish(r.outcome === "won");
     if (firstTime) ev(r.outcome === "won" ? "won" : r.outcome === "push" ? "push" : "lost", { hits: r.hits, perfect: r.perfect ? 1 : 0 });
     else ev(r.outcome === "won" ? "replay_won" : "replay_lost", { hits: r.hits });
     setStats(next); saveLineupStats(next);
@@ -239,7 +247,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
     const m = randomReleasedN([n, ...(stats.recent || [])]);
     if (!m) return;
     timers.current.forEach(clearTimeout); timers.current = [];
-    setChallenge(null); setCounts(false); setN(m); setPicks([]); setPhase("pick"); setShown(0); setField(null); setCopied(false);
+    setFirstPlay(false); setChallenge(null); setCounts(false); setN(m); setPicks([]); setPhase("pick"); setShown(0); setField(null); setCopied(false);
     ev("random_started", { n: m });
     window.scrollTo(0, 0);
   }
@@ -281,7 +289,7 @@ export default function StartSitDraft({ onExit, dark = false }) {
   function playToday() {
     timers.current.forEach(clearTimeout); timers.current = [];
     const m = todayN();
-    setChallenge(null); setCounts(stats.lastNumber !== m); setN(m); setPicks([]); setPhase("pick"); setShown(0); setField(null); setCopied(false);
+    setFirstPlay(false); setChallenge(null); setCounts(stats.lastNumber !== m); setN(m); setPicks([]); setPhase("pick"); setShown(0); setField(null); setCopied(false);
     ev("today_from_result", { n: m });
     window.scrollTo(0, 0);
   }
