@@ -403,12 +403,15 @@ export default async function handler(req, res) {
     // engagement yesterday and over the last 7 days.
     const SOC = [['threads', 'Threads'], ['instagram', 'Instagram'], ['tiktok', 'TikTok']];
     const socWeek = (k, f) => week.reduce((a, d) => a + (((socialLog[d] || {})[k] || {})[f] || 0), 0);
+    // Never measured is '?', not 0.
+    const socHas = (k, fs) => week.some(d => fs.some(f => Number.isFinite(((socialLog[d] || {})[k] || {})[f])));
+    const ENG = ['likes', 'replies', 'comments', 'reposts', 'quotes', 'shares', 'saves'];
     const socRows = SOC.filter(([k]) => social[k] || week.some(d => (socialLog[d] || {})[k])).map(([k, name]) => {
       const y1 = social[k] || {}, ago = (socialLog[etDay(8)] || {})[k] || {};
       const fl = Number.isFinite(y1.followers) ? `${y1.followers}${Number.isFinite(ago.followers) ? ` (${y1.followers - ago.followers >= 0 ? '+' : ''}${y1.followers - ago.followers})` : ''}` : '?';
       const eng = x => (x.likes || 0) + (x.replies || 0) + (x.comments || 0) + (x.reposts || 0) + (x.quotes || 0) + (x.shares || 0) + (x.saves || 0);
-      const engW = ['likes', 'replies', 'comments', 'reposts', 'quotes', 'shares', 'saves'].reduce((a, f) => a + socWeek(k, f), 0);
-      return `<tr><td style="${td}">${name}</td><td style="${num}">${fl}</td><td style="${num}">${Number.isFinite(y1.views) ? y1.views : '?'}</td><td style="${num}">${socWeek(k, 'views')}</td><td style="${num}">${y1.views !== undefined || y1.likes !== undefined ? eng(y1) : '?'}</td><td style="${num}">${engW}</td></tr>`;
+      const engW = ENG.reduce((a, f) => a + socWeek(k, f), 0);
+      return `<tr><td style="${td}">${name}</td><td style="${num}">${fl}</td><td style="${num}">${Number.isFinite(y1.views) ? y1.views : '?'}</td><td style="${num}">${socHas(k, ['views']) ? socWeek(k, 'views') : '?'}</td><td style="${num}">${y1.views !== undefined || y1.likes !== undefined ? eng(y1) : '?'}</td><td style="${num}">${socHas(k, ENG) ? engW : '?'}</td></tr>`;
     });
     const folLine = socRows.length ? table(`
         <tr><td style="${td}color:#888;">Account</td><td style="${td}text-align:right;color:#888;">Followers (7d)</td><td style="${td}text-align:right;color:#888;">Views yday</td><td style="${td}text-align:right;color:#888;">Views 7d</td><td style="${td}text-align:right;color:#888;">Engagement yday</td><td style="${td}text-align:right;color:#888;">Eng. 7d</td></tr>
