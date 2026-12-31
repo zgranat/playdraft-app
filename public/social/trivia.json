@@ -1,17 +1,4 @@
 {
- "2026-12-23": {
-  "kind": "poll",
-  "text": "Better career: Cooper Kupp or CeeDee Lamb? \ud83c\udfc8\n\nVote, then make your case in the replies.",
-  "poll": {
-   "option_a": "Kupp",
-   "option_b": "Lamb"
-  },
-  "answers": [],
-  "used": [
-   "Cooper Kupp",
-   "CeeDee Lamb"
-  ]
- },
  "2026-12-24": {
   "kind": "both",
   "text": "Name a player who was teammates with both Michael Thomas and Tyler Lockett. \ud83c\udfc8\n\nGo. Replies are open.",
@@ -680,6 +667,34 @@
   "used": [
    "Josh Jacobs",
    "Mark Andrews"
+  ]
+ },
+ "2027-01-20": {
+  "kind": "both",
+  "text": "Name a player who was teammates with both Aaron Jones and Jameis Winston. \ud83c\udfc8\n\nFirst answer in the replies wins nothing but respect.",
+  "answers": [
+   "Jimmy Graham",
+   "Odell Beckham Jr.",
+   "Blake Bortles",
+   "Jamaal Williams"
+  ],
+  "used": [
+   "Aaron Jones",
+   "Jameis Winston"
+  ]
+ },
+ "2027-01-20pm": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Ravens and the Giants. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
+  "answers": [
+   "Jason Pierre-Paul",
+   "Odell Beckham Jr.",
+   "Devonta Freeman",
+   "Tyrod Taylor",
+   "Darren Waller"
+  ],
+  "used": [
+   "BAL-NYG"
   ]
  }
 }
