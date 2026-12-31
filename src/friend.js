@@ -3,7 +3,7 @@
  * SHARE on a team Handoff sends the same puzzle with your score on it. (Until
  * Dec 29, 2026 you could also send a friend their own team's; those links work.) /f/... serves that team's page (scripts/team-pages.mjs, with its
  * own link preview) and src/App.js opens #/handoff?g=<their team>&f=<score>.
- * The score is the number of plays, plus "r" for a Rookie board ("6r"), or "x"
+ * The score is the number of plays, plus "r" for a board with a pick from four ("6r"), or "x"
  * for a turnover on downs.
  *
  * Two different team puzzles don't take the same number of plays, so scores are
@@ -39,9 +39,9 @@ export const friendCode = ({ id, won, plays, rookie }) => `${id}-${won ? `${play
 export function friendIntro(f, me) {
   const same = f.id === me.id;
   const where = same ? "" : ` on the ${f.team} puzzle`;
-  const r = f.rookie ? " as a Rookie" : "";
+  const r = f.rookie ? ", picking from four" : "";
   if (f.lost) return { did: `They didn't score${where}.`, goal: "Any touchdown wins." };
-  const did = same ? `They scored ${inOn(f.plays, f.drive)}${r}${f.over ? "" : ", a perfect score"}.`
+  const did = same ? `They scored ${inOn(f.plays, f.drive)}${f.over ? "" : ", a perfect score"}${r}.`
     : f.over ? `They finished ${f.over} over perfect${where}${r}.` : `They were perfect${where}${r}.`;
   const tie = me.best + f.over;
   const goal = !me.drive && tie > 4 ? "Any touchdown wins."
@@ -54,7 +54,7 @@ export function friendIntro(f, me) {
 export function friendResult(f, me, mine) {
   const a = mine.won ? mine.plays - me.best : Infinity, b = f.lost ? Infinity : f.over;
   const title = a === b ? (mine.won ? "Tie game" : "Nobody scored") : a < b ? "You beat your friend" : "Your friend wins";
-  const say = (won, o, rookie) => (won ? `${o === 0 ? "perfect" : over(o)}${rookie ? " (Rookie)" : ""}` : "no score");
+  const say = (won, o, rookie) => (won ? `${o === 0 ? "perfect" : over(o)}${rookie ? " (picked from four)" : ""}` : "no score");
   const line = `You: ${say(mine.won, a, mine.rookie)}. Them: ${say(!f.lost, b, f.rookie)}.`;
   return { title, line, note: f.id === me.id || !mine.won || f.lost ? "" : "Different puzzles, so it goes by plays over perfect." };
 }
