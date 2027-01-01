@@ -2,13 +2,13 @@
   "note": "Written by the Social Grower agent. api/threads-repost.js posts these as Threads replies (4pm and 10pm ET runs): max 12 a day, never twice to one post, no links, 500 characters max. Take post ids from https://www.playdraft.app/api/threads-repost?inbox=1",
   "replies": [
     {
-      "to": "18120499073038171",
-      "text": "That's a clinic. Deacon Jones finishing his career in Washington is the best deep cut on there, and Trent Green and Bobby Wagner are great pulls too.",
+      "to": "17956394001055612",
+      "text": "Watson's the obvious one, and it counts. Bonus points if you can get a second. Nick Chubb finishing in Houston is the one most people forget.",
       "why": "reply_to_us"
     },
     {
-      "to": "18094821116705311",
-      "text": "Iron Man is right. Something like 250 straight games at linebacker. Nobody is supposed to stay healthy that long at that position.",
+      "to": "18099497657183737",
+      "text": "Deshaun Watson gets it done. Now the harder one: Tyrod Taylor and Case Keenum both did the Browns and Texans too. Which of those two had the better run?",
       "why": "reply_to_us"
     }
   ]
