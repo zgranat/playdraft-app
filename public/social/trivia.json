@@ -1,17 +1,4 @@
 {
- "2026-12-24": {
-  "kind": "both",
-  "text": "Name a player who was teammates with both Michael Thomas and Tyler Lockett. \ud83c\udfc8\n\nGo. Replies are open.",
-  "answers": [
-   "Adrian Peterson",
-   "Jimmy Graham",
-   "Brandon Marshall"
-  ],
-  "used": [
-   "Michael Thomas",
-   "Tyler Lockett"
-  ]
- },
  "2026-12-25": {
   "kind": "teams",
   "text": "Name a player who played for both the Bills and the Rams. \ud83c\udfc8\n\nBonus points for the most obscure correct answer.",
@@ -695,6 +682,33 @@
   ],
   "used": [
    "BAL-NYG"
+  ]
+ },
+ "2027-01-21": {
+  "kind": "teams",
+  "text": "Name a player who played for both the Cardinals and the 49ers. \ud83c\udfc8\n\nGo. Replies are open.",
+  "answers": [
+   "Christian Kirk",
+   "Michael Crabtree",
+   "Ted Ginn",
+   "Anquan Boldin",
+   "Kendrick Bourne"
+  ],
+  "used": [
+   "ARI-SF"
+  ]
+ },
+ "2027-01-21pm": {
+  "kind": "poll",
+  "text": "Better career: Emmanuel Sanders or Cooper Kupp? \ud83c\udfc8\n\nVote, then make your case in the replies.",
+  "poll": {
+   "option_a": "Sanders",
+   "option_b": "Kupp"
+  },
+  "answers": [],
+  "used": [
+   "Emmanuel Sanders",
+   "Cooper Kupp"
   ]
  }
 }
