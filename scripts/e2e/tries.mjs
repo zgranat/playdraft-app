@@ -197,6 +197,8 @@ await close(page);
 
 // 4. Solves the daily by typing. The older counts all still fire.
 page = await open('/ho'); id = await idOf(page);
+// Touch the board, then think for 3 seconds, so the clock has something to count.
+await page.locator('input').first().click(); await page.waitForTimeout(3300);
 for (const p of pz.route.slice(1, -1)) await type(page, name(pool, p));
 await settle();
 same(id, steps('ho_type', 'open', 'on', 'g1', 'w1'), 'Daily, solved on the first guess');
@@ -214,6 +216,16 @@ const n0 = tried(id).length;
 await page.getByText('Run it back').click(); await settle();
 await type(page, name(colts, bonus.colts.route[1])); await settle();
 expect(tried(id).length === n0, 'Run it back counts nothing new');
+await close(page);
+
+// 4b. A team board: one link, Start over mid-game, then solves it. The guess before
+// the Start over still counts, and so does the Start over.
+page = await open('/t/colts'); id = await idOf(page);
+await type(page, name(colts, bonus.colts.route[1])); await settle();
+await page.getByText('↺ Start over').click(); await page.getByText('Clear the board?').click(); await settle();
+for (const p of bonus.colts.route.slice(1, -1)) await type(page, name(colts, p));
+await settle();
+expect(tried(id).includes('tm_type_so') && tried(id).includes(`tm_type_w${plays + 1}`) && !tried(id).includes(`tm_type_w${plays}`), `Start over mid-game: counted, and the win is on guess ${plays + 1}: ${tried(id).join(',')}`);
 await close(page);
 
 // 5. Uses pick from four as the saved mode, and loses.
@@ -279,6 +291,13 @@ const { statsKey } = await import(pathToFileURL(path.join(tmp, 'lib', 'metrics.m
 const feed = await ask({ feed: '1' }, { 'x-stats-key': statsKey() });
 if (!feed || !feed.ok) console.log(feed);
 expect(feed && feed.ok && feed.days.at(-1).tries && Number(feed.days.at(-1).tries.ho_type_w1) >= 1, 'Stats feed carries the new counts');
+// Handoff solve times (src/tries.js clock, api/event.js saveTime, lib/times.js).
+const timeLog = [...db.keys()].filter(k => k.startsWith('time:log:')).flatMap(k => db.get(k)).map(x => JSON.parse(x));
+expect(timeLog.some(e => e.b === 'ho_type' && e.won && e.l.length >= 1 && e.s >= 2 && e.s <= e.w + 1), `Daily solve time recorded: ${JSON.stringify(timeLog.find(e => e.b === 'ho_type'))}`);
+expect(timeLog.some(e => e.b === 'tm_type' && e.won && e.l.length === plays), `Team board: one time per link (${plays})`);
+expect(!calls.some(c => c.type === 'time' && calls.filter(d => d.type === 'time' && d.id === c.id && d.board === c.board).length > 1), 'At most one time per player per board');
+const tf = await ask({ feed: '1', times: '1' }, { 'x-stats-key': statsKey() });
+expect(tf && tf.ok && tf.days.length && tf.days.at(-1).ho_type && tf.days.at(-1).ho_type.solve, 'Stats feed &times=1 summarizes them');
 emails = []; await ask({}, { authorization: `Bearer ${process.env.CRON_SECRET || ''}` });
 if (!emails.length) console.log('no email');
 const mail = (emails[0] || {}).html || '';

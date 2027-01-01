@@ -1,3 +1,4 @@
+import { upstash } from '../lib/metrics.js';
 // Records a gameplay event (start / win / loss / share) for the daily
 // puzzle, plus per-game events for Start/Sit and Handoff.
 // Events are Redis SETs keyed by day (one count per person per day).
@@ -52,6 +53,8 @@ const TRY_STEPS = ['open', 'on', 'look', 'wake', ...['g', 'w', 'l'].flatMap(k =>
 const TRY_TYPES = new Set([
   ...['fd', 'ss', 'ho_type', 'ho_pick', 'tm_type', 'tm_pick'].flatMap(b => TRY_STEPS.map(s => `try_${b}_${s}`)),
   ...['ho_type', 'tm_type'].flatMap(b => ['sw', 'sw0', 'swg', 'sww'].map(s => `try_${b}_${s}`)),
+  // so: used Start over before finishing (Handoff), so a win after it can be told apart.
+  ...['ho_type', 'ho_pick', 'tm_type', 'tm_pick'].map(b => `try_${b}_so`),
 ]);
 const ALLOWED = new Set([...DAILY_TYPES, ...COMPARE_TYPES, ...TRY_TYPES]);
 // Finishing a game, per game. Credited to the player's first-touch source so
@@ -89,6 +92,7 @@ export default async function handler(req, res) {
     const wrong = Number.isFinite(body && body.wrong) ? body.wrong : null;
 
     if (type === 'feedback') return res.status(200).json(await saveFeedback(body, anonId));
+    if (type === 'time') return res.status(200).json(await saveTime(body, anonId));
 
     if (!ALLOWED.has(type)) {
       return res.status(200).json({ ok: false, reason: 'bad type' });
@@ -190,6 +194,34 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(200).json({ ok: false, error: String(err).slice(0, 300) });
   }
+}
+
+// ---- Handoff solve times (src/tries.js), measurement only ----
+// One entry per player per board per day, kept as a list per day
+// (time:log:<day>, newest first, at most 3000, 45 days) of JSON
+// {b, won, s, w, l, g}: b board (ho_type, ho_pick, tm_type, tm_pick), s active
+// seconds from first touch to finish (idle and off-screen time left out), w
+// wall-clock seconds, l active seconds for each link, g guesses. Read by
+// lib/times.js (/api/daily-stats?feed=1&times=1).
+const TIME_BOARDS = new Set(['ho_type', 'ho_pick', 'tm_type', 'tm_pick']);
+const secs = x => Math.max(0, Math.min(86400, Math.round(Number(x) || 0)));
+export function cleanTime(body) {
+  const b = String(body.board || '');
+  if (!TIME_BOARDS.has(b)) return null;
+  const l = Array.isArray(body.l) ? body.l.slice(0, 8).map(secs) : [];
+  return { b, won: body.won === true, s: secs(body.s), w: secs(body.w), l, g: Math.max(0, Math.min(99, Math.round(Number(body.g) || 0))) };
+}
+async function saveTime(body, anonId) {
+  const e = cleanTime(body || {});
+  if (!e) return { ok: false, reason: 'bad board' };
+  if (anonId === 'unknown') return { ok: false, reason: 'no id' };
+  const pipe = upstash();
+  if (!pipe) return { ok: false, reason: 'not configured' };
+  const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const [added] = await pipe([['SADD', `time:seen:${d}`, `${e.b}:${anonId}`], ['EXPIRE', `time:seen:${d}`, '3888000']]);
+  if (Number(added) !== 1) return { ok: true, dup: true };
+  await pipe([['LPUSH', `time:log:${d}`, JSON.stringify(e)], ['LTRIM', `time:log:${d}`, '0', '2999'], ['EXPIRE', `time:log:${d}`, '3888000']]);
+  return { ok: true };
 }
 
 // ---- Player feedback (src/Feedback.js) ----

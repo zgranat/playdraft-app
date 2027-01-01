@@ -476,6 +476,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
     const s = load(SK), firsts = { ...s.firsts };
     if (done && !firsts[bid]) firsts[bid] = { won: done === "won", plays: downsUsed, rookie };   // finished before replays existed
     save({ ...s, chain: [], plays: [], tips: 0, done: null, rookie: false, replay: !!firsts[bid], again: true, firsts }, SK);
+    if (!done) tries.step("so");   // started over mid-game: guesses and the clock carry on
     evRaw(done ? "replay_tap" : "replay_midgame");
     window.scrollTo(0, 0);
     onRestart();
@@ -581,10 +582,12 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
       finish("won", count, isRookie);
     } else if (outOfDowns) {
       setPlays([...plays, kind]);
+      tries.link();
       flash(`Complete, but ${p.n} never played with ${B.n}. Turnover on downs.`, true);
       finish("lost", count, isRookie);
     } else {
       setPlays([...plays, kind]);
+      tries.link();
       flash(`${kind === "W" ? `Wild card! ${l.label}. ` : "Complete! "}${p.n} never played with ${B.n}, so keep driving. ${DOWN_NAMES[drive ? 0 : down]} down.`);
     }
     if (!fromChoices) setTimeout(() => inputRef.current && inputRef.current.focus(), 0);
