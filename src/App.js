@@ -2346,7 +2346,7 @@ function HowTo({dark,game:initial="fourdowns",onClose,onPlay}) {
             {n:"01",title:"START TO END",desc:"You get a start player and an end player. Build a chain of teammates from one to the other."},
             {n:"02",title:"NAME A TEAMMATE",desc:"Each down, name someone who shared a game-day roster with the last player in your chain. Played with the end player too? Touchdown."},
             {n:"03",title:"ONE WILD CARD",desc:"Once per puzzle, the link can be the same head coach or the same college instead of the same team."},
-            {n:"04",title:"FOUR DOWNS",desc:"A miss is an incomplete pass. No touchdown by 4th down is a turnover on downs."},
+            {n:"04",title:"FOUR MISSES",desc:"A miss is an incomplete pass. Four in the whole puzzle is a turnover on downs."},
             {n:"05",title:"STUCK?",desc:"Coach's tip shows a roster to look at. Or switch to Pick from four and choose a face instead of typing."},
           ]}/>
         ) : ss ? (
@@ -2664,17 +2664,17 @@ function ScoringPage({dark,game:initial="fourdowns",onClose}) {
         <div style={{fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"clamp(34px,9vw,44px)",fontWeight:800,fontStyle:"italic",letterSpacing:"0.5px",lineHeight:1,color:fg,marginBottom:"12px"}}>HOW SCORING WORKS</div>
         <GameTabs game={game} setGame={setGame} dark={dark} handoff/>
         {game==="handoff" ? (<>
-        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:mutedText(dark),fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Fewer downs is better. A touchdown on 1st down is a perfect game.</div>
-        {box("DOWNS ARE YOUR SCORE","Every guess uses a down, right or wrong. Score in as few downs as you can. No touchdown by 4th down is a turnover on downs.")}
-        {box("1ST-DOWN TOUCHDOWN","Name one player who played with both the start and the end player and you score on 1st down, the best result. Your Locker Room counts them.",(
+        <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:mutedText(dark),fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Fewer plays is better. A one-play touchdown is a perfect game.</div>
+        {box("PLAYS ARE YOUR SCORE","Every guess is a play, right or wrong. Score in as few plays as you can. Four misses in the whole puzzle is a turnover on downs.")}
+        {box("ONE-PLAY TOUCHDOWN","Name one player who played with both the start and the end player and you score in one play, the best result. Your Locker Room counts them.",(
           <div style={mono}>
             HANDOFF #10 🏈<br/>
             D'Andre Swift ➜ Melvin Gordon<br/>
             🟩🏈<br/>
-            Touchdown on 1st down
+            Touchdown in 1 play
           </div>))}
         {box("THE SHARE GRID","Green is a teammate link, yellow your wild card (coach or college), red an incomplete pass and 🏈 the touchdown. 💡 shows how many Coach's tips you used.")}
-        {box("TYPE IT OR PICK FROM FOUR","Type any player, or pick from four faces. Both count as a win and keep your streak. A touchdown with a pick says so on your share and doesn't count as a 1st-down TD.")}
+        {box("TYPE IT OR PICK FROM FOUR","Type any player, or pick from four faces. Both count as a win and keep your streak. A touchdown with a pick says so on your share and doesn't count as a one-play TD.")}
         {box("STREAKS","Solve Handoff on back-to-back days to build a streak. A turnover on downs resets it.")}
         </>) : game==="startsit" ? (<>
         <div style={{fontFamily:"'Barlow',system-ui,-apple-system,sans-serif",fontSize:"15px",color:mutedText(dark),fontStyle:"normal",marginBottom:"18px",lineHeight:1.6}}>Your six calls against the House's. Most points wins.</div>
@@ -2763,7 +2763,7 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
 
   // One brag card for all three games; each line only appears once that game has been played.
   const brag=["🏈 PLAYDRAFT — MY LOCKER ROOM",
-    ho.played&&`HANDOFF: 🏈 ${ho.won} touchdowns · 🎯 ${ho.par} on 1st down${ho.streak?` · 🔥 ${ho.streak}-day streak`:""}`,
+    ho.played&&`HANDOFF: 🏈 ${ho.won} touchdowns · 🎯 ${ho.par} in one play${ho.streak?` · 🔥 ${ho.streak}-day streak`:""}`,
     !empty&&`FOUR DOWNS: 🔥 ${streak}-day streak · best ${st.bestStreak||0} · ⚡ fastest ${d.bestMs?fmt(d.bestMs):"—"} · 🔒 ${d.clean} clean`,
     ls.played&&`START/SIT: 🏆 ${lineupRecord(ls)} vs the House${ls.upsets?` · 🎯 ${ls.upsets} calls won`:""}${ls.perfects?` · 🏆 ${ls.perfects} perfect`:""}`,
     "","playdraft.app"].filter(x=>x!==false&&x!==0).join("\n");
@@ -2807,7 +2807,7 @@ function LockerRoom({dark,game:initial="fourdowns",onClose,onPlay,onPlayLineup,o
                   <Stat label="TOUCHDOWN %" value={`${Math.round(ho.won/ho.played*100)}%`} hint={`${ho.won} of ${ho.played}`}/>
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:"8px",marginBottom:"8px"}}>
-                  <Stat label="1ST-DOWN TDS" value={ho.par} hint="the perfect game"/>
+                  <Stat label="ONE-PLAY TDS" value={ho.par} hint="the perfect game"/>
                   <Stat label="PICK FROM FOUR" value={ho.rookie} hint="touchdowns"/>
                 </div>
                 <button onClick={shareBrag} style={{width:"100%",fontFamily:"'Barlow Condensed','Arial Narrow',sans-serif",fontSize:"14px",letterSpacing:"0.7px",padding:"15px",background:copied?"#2E6B3E":(dark?"#1B2433":"#fff"),color:copied?"#fff":fg,border:`2px solid ${copied?"#2E6B3E":(dark?"#263042":"#E5E7EB")}`,borderRadius:"8px",cursor:"pointer",marginTop:"10px",transition:"background 0.2s"}}>

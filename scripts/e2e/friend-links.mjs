@@ -322,6 +322,46 @@ for (const id2 of ['commanders', 'bears']) {
   await ctx.close();
 }
 
+// Four misses in the whole puzzle end any board. A good link in between neither
+// costs one nor clears them, and right guesses can run past four.
+{
+  const daily = read('puzzles.json')[etNow], game = Object.entries(bonus).find(([, p]) => !p.team);
+  const boards = [['commanders', '/t/commanders', bonus.commanders, read('pools/commanders.json').players], ['daily', '/#/handoff', daily, read('players.json').players],
+    ...(game ? [['game day', `/#/handoff?g=${game[0]}`, game[1], read('players.json').players]] : [])];
+  await Promise.all(boards.flatMap(([what, url, pz, pool]) => [false, true].map(async win => {
+    const ctx = await visitor(); const page = await ctx.newPage();
+    await page.goto(BASE + url); await settle();
+    const id = await idOf(page), by = new Map(pool.map(p => [p.id, p])), A = by.get(pz.a), B = by.get(pz.b);
+    const mates = (x, y) => x.s.some(s => y.s.includes(s));
+    const only = n => pool.filter(p => p.n.toLowerCase().includes(n.toLowerCase())).length === 1;
+    const end = async () => /TURNOVER\s+ON DOWNS|TOUCHDOWN\n/.test(await body(page));
+    const pill = n => `MISSES: ${n} OF 4${n === 3 ? ' · LAST CHANCE' : ''}`;
+    // Two teammates who are linked but can't reach the end player, so the board stays open.
+    const walk = [A], far = p => !mates(p, B) && only(p.n) && p.id !== B.id;
+    while (walk.length < 3) { const n = pool.find(p => !walk.includes(p) && far(p) && mates(p, walk.at(-1)) && pool.some(q => !walk.includes(q) && q !== p && far(q) && mates(q, p))); walk.push(n); }
+    expect(await has(page, pill(0)), `${what}: starts at ${pill(0)}`);
+    await guess(page, B.n); await guess(page, walk[1].n);
+    expect(await has(page, pill(1)) && !(await end()), `${what}: a good link keeps the miss`);
+    await guess(page, B.n); await guess(page, B.n); await guess(page, walk[2].n);
+    expect(await has(page, pill(3)) && !(await end()), `${what}: three misses and two links in, still on`);
+    await page.reload(); await settle();
+    expect(await has(page, pill(3)), `${what}: a refresh keeps the misses`);
+    if (what !== 'game day') await shot(page, `misses-${what}`);
+    if (!win) {
+      await guess(page, B.n); await settle();
+      expect(await end() && await has(page, 'Four misses, no score') && evs(id).filter(x => /_loss$/.test(x)).length === 1, `${what}: fourth miss ends it`);
+      await shot(page, `lost-${what}`);
+    } else {
+      for (let i = 0; i < 2; i++) await page.getByRole('button', { name: /Step back/ }).click();
+      for (const x of pz.route.slice(1, -1)) await guess(page, by.get(x).n);
+      await settle(); const plays = 5 + pz.route.length - 2;
+      expect(await has(page, `${plays} plays`) && await has(page, `Scored in ${plays} plays`) && evs(id).filter(x => /_win$/.test(x)).length === 1, `${what}: three misses, then a touchdown in ${plays} plays`);
+      await shot(page, `won-${what}`);
+    }
+    await ctx.close();
+  })));
+}
+
 // D. Desktop: copies instead. A lost board, sent as the same puzzle.
 {
   const ctx = await visitor({ desktop: true }); const page = await ctx.newPage();
@@ -340,7 +380,7 @@ for (const id2 of ['commanders', 'bears']) {
 await Promise.all([
   ['/f/chiefs/giants-3', 'They were perfect on the Giants puzzle. Score in 3 plays to tie.'],
   ['/f/chiefs/giants-x', 'They didn\'t score on the Giants puzzle. Any touchdown wins.'],
-  ['/f/bears/commanders-5', 'Win on 1st down, tie on 2nd.'],
+  ['/f/bears/commanders-5', 'Win in 1 play, tie in 2.'],
   ['/f/chiefs/bears-2r', 'They finished 1 over perfect on the Bears puzzle, picking from four. Win in 3 plays, tie in 4.'],
   ['/f/commanders/commanders-5', 'They scored in 5 plays. Win in 4 plays, tie in 5.'],
   ['/f/commanders/commanders-4', 'They scored in 4 plays, a perfect score. Score in 4 plays to tie.'],

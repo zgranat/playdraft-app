@@ -520,7 +520,7 @@ function handoffPlay(pz, { hook, end } = {}) {
     if (!QUICK) await h.think(1200, 2000);
     // The real links, typed under a blur.
     await h.blurInput(true);
-    await h.blur([...mids.map(p => ({ text: p.n, up: 2 })), { re: "^(Years together:|Teammates ·)|^🃏 Wild card ·", up: 0 }, { text: "THE 1ST-DOWN TOUCHDOWN", up: 1 }, { text: "ALSO SCORES ON 1ST DOWN", up: 1 }]);
+    await h.blur([...mids.map(p => ({ text: p.n, up: 2 })), { re: "^(Years together:|Teammates ·)|^🃏 Wild card ·", up: 0 }, { text: "THE ONE-PLAY TOUCHDOWN", up: 1 }, { text: "ALSO SCORES IN ONE PLAY", up: 1 }]);
     h.say(pick([[`ok wait i got it`], [`OH wait`], [`hold on...`]]).concat(pick([[`(blurring it so i don't spoil it)`], [`(not showing the answer)`], [`(no spoilers 🤫)`], []])), { dur: 2.6 });
     for (const [i, p] of mids.entries()) {
       if (i > 0) { await h.pause(700, 1100); await h.tap(input); }
@@ -537,7 +537,7 @@ function handoffPlay(pz, { hook, end } = {}) {
     h.sfx("ok");
     h.say(pick([[`TOUCHDOWN 😤`, `${down} down tho`], [`finally`, `${down} down but it counts`], [`got it on ${down} down`], [`TD. took me long enough`]]), { dur: 2.6 });
     await h.pause(2600, 3000);
-    return { game: "handoff", end: end || [pick([`can you do it on 1st down?`, `you get it in fewer?`, `send this to the group chat`, `how fast did you get it`, `there's a shorter way i bet`])] };
+    return { game: "handoff", end: end || [pick([`can you do it in one play?`, `you get it in fewer?`, `send this to the group chat`, `how fast did you get it`, `there's a shorter way i bet`])] };
   };
 }
 

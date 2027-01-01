@@ -296,7 +296,7 @@ expect(titles[0] && titles[0] === titles[1] && /Theismann/.test(titles[0]), '/co
   await page.goto(`${BASE}/#/handoff`); await settle(); const id = await idOf(page);
   await guess(page, by.get(pz.route[1])); await settle(); await saveBtn(page).click(); await page.waitForTimeout(500);
   const d = await page.evaluate(() => window.__d), [a, b] = [by.get(pz.a), by.get(pz.b)];
-  expect(d.n === 'text' && d.text === `Handoff #${n} 🟩🏈\n${a} to ${b}: touchdown on 1st down. Perfect score.\nYour turn: https://playdraft.app/ho/${n}` && evs(id).includes('handoff_share'), `Daily SHARE: ${JSON.stringify(d.text)}`);
+  expect(d.n === 'text' && d.text === `Handoff #${n} 🟩🏈\n${a} to ${b} in 1 play. Perfect score.\nYour turn: https://playdraft.app/ho/${n}` && evs(id).includes('handoff_share'), `Daily SHARE: ${JSON.stringify(d.text)}`);
   const html = await (await realFetch(`${BASE}/ho/${n}`)).text();
   expect(html.includes(`og:title" content="Can you get from ${a} to ${b}?"`) && html.includes(`/handoff/og/daily/${etNow}.jpg`), "Daily link's preview: that day's pair and picture");
   await ctx.close();

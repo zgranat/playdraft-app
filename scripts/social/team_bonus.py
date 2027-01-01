@@ -13,8 +13,7 @@ those entries into bonus.json on every run, so they stay live.
 DRIVES are longer team Handoffs that cross eras (Elway to Nix). The daily
 player pool starts in 2002, so each drive has its own pool of everyone who was
 on that team's roster since `since`, in public/handoff/pools/<id>.json. In the
-game only that team's teammates link, there is no wild card, and a completion
-is a first down. The pool files are built once; pass --refresh to rebuild them
+game only that team's teammates link, and there is no wild card. The pool files are built once; pass --refresh to rebuild them
 with the current rosters:
 
     python3 scripts/social/team_bonus.py --refresh

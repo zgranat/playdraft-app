@@ -178,7 +178,7 @@ async function playHandoff(page, fromHere = false) {
   if (!fromHere) { await page.goto(`${BASE}/#/handoff`); }
   await settle();
   for (const p of hoRoute.slice(1)) {
-    if (await page.getByText(/TOUCHDOWN|1ST-DOWN TOUCHDOWN/).first().isVisible().catch(() => false)) break;
+    if (await page.getByText(/TOUCHDOWN|ONE-PLAY TOUCHDOWN/).first().isVisible().catch(() => false)) break;
     const input = page.getByLabel('Name the next player');
     if (!(await input.isVisible().catch(() => false))) break;
     await input.fill(p.n);
@@ -226,8 +226,8 @@ const ids = {};
   expect(await upNextName(page) === 'Start/Sit', `Handoff result: Up next is ${await upNextName(page)} (want Start/Sit)`);
   expect(await bare(page), 'Handoff result: only streak and tomorrow under Up next');
   expect(!/ALSO SCORES/.test(await page.locator('#root').innerText()) && !/PLAYED/.test(await page.locator('#root').innerText()), 'Handoff result: other answers folded, no stats row');
-  const more = page.getByRole('button', { name: 'See other 1st-down answers' });
-  if (await more.isVisible()) { await more.click(); expect(await page.getByText('ALSO SCORES ON 1ST DOWN').isVisible(), 'Handoff result: other answers open on a tap'); }
+  const more = page.getByRole('button', { name: 'See other one-play answers' });
+  if (await more.isVisible()) { await more.click(); expect(await page.getByText('ALSO SCORES IN ONE PLAY').isVisible(), 'Handoff result: other answers open on a tap'); }
   await shot(page, 'handoff-result', card(page));
   if (shotDir) { await page.getByRole('button', { name: 'SHARE', exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -80)); await shot(page, 'handoff-screen'); }
   await upNext(page).click(); await page.waitForURL(/#\/start-sit/); await page.waitForTimeout(800);
