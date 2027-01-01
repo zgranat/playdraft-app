@@ -276,7 +276,7 @@ export default async function handler(req, res) {
       ${table(`${head3}
         ${tr3('Opened', gy.fd.opened, gy.ss.opened, gy.ho.opened, gy.fd.opened + gy.ss.opened + gy.ho.opened)}
         ${tr3('Finished', gy.fd.finished, gy.ss.finished, gy.ho.finished, yFinished)}
-        ${tr3('Won', `${gy.fd.won} <span style="${dim}">solved</span>`, `${gy.ss.won} <span style="${dim}">beat House</span>`, `${gy.ho.won} <span style="${dim}">${gy.ho.par} 1st-down TD · ${gy.ho.rookieWon} pick from four</span>`, '')}
+        ${tr3('Won', `${gy.fd.won} <span style="${dim}">solved</span>`, `${gy.ss.won} <span style="${dim}">beat House</span>`, `${gy.ho.won} <span style="${dim}">${gy.ho.par} one-play TD · ${gy.ho.rookieWon} pick from four</span>`, '')}
         ${tr3('Shared', gy.fd.shared, gy.ss.shared, gy.ho.shared, yShared)}
         ${tr3('Challenge links opened', '', gy.ss.challenges, '', '')}`)}`;
 
@@ -374,7 +374,7 @@ export default async function handler(req, res) {
         Took the underdog ${show(avg(ls.fades || 0, ls.players || 0))} times a game and was right ${show(pct(ls.fadeHits || 0, ls.fades || 0), '%')} of the time.<br>
         <b>Four Downs:</b> solve rate ${show(pct(gw.fd.won, gw.fd.finished), '%')},
         ${show(avg(wk.wrongSum, gw.fd.finished))} wrong guesses per game, ${show(pct(wk.clean, gw.fd.won), '%')} clean.<br>
-        <b>Handoff:</b> solve rate ${show(pct(gw.ho.won, gw.ho.finished), '%')}${gw.ho.bonus ? ` (${gw.ho.bonus} of the finishes were game-day bonus pairs)` : ''}, ${show(pct(gw.ho.par, gw.ho.won), '%')} of solves were 1st-down TDs (typed only), ${show(pct(gw.ho.tips, gw.ho.played), '%')} of starters used a Coach's tip, ${show(pct(gw.ho.rookie, gw.ho.played), '%')} used Pick from four (${gw.ho.rookieWon} solves, which never count as 1st-down TDs).
+        <b>Handoff:</b> solve rate ${show(pct(gw.ho.won, gw.ho.finished), '%')}${gw.ho.bonus ? ` (${gw.ho.bonus} of the finishes were game-day bonus pairs)` : ''}, ${show(pct(gw.ho.par, gw.ho.won), '%')} of solves were one-play TDs (typed only), ${show(pct(gw.ho.tips, gw.ho.played), '%')} of starters used a Coach's tip, ${show(pct(gw.ho.rookie, gw.ho.played), '%')} used Pick from four (${gw.ho.rookieWon} solves, which never count as one-play TDs).
       </p>`;
 
     const sourcesHtml = `

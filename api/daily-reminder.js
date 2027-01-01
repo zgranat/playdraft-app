@@ -65,7 +65,7 @@ export default async function handler(req, res) {
         <div style="border-left:3px solid #16A34A;padding:2px 0 2px 14px;margin:22px 0 18px">
           <div style="font-size:17px;font-weight:600;margin-bottom:3px">Handoff</div>
           <p style="font-size:14px;line-height:1.5;color:#555;margin:0 0 12px">
-            Two players who never shared a locker room. Connect them through teammates in four downs.
+            Two players who never shared a locker room. Connect them through teammates before your fourth miss.
           </p>
           <a href="https://playdraft.app/#/handoff" style="display:inline-block;background:#16A34A;color:#fff;text-decoration:none;font-weight:600;padding:11px 22px;border-radius:8px;font-size:14px">Play Handoff</a>
         </div>

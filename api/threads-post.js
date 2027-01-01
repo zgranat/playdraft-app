@@ -171,7 +171,7 @@ const handoffClipText = (h, where, key) => {
   const a = h.a, b = h.b;
   const line = dayPick(key, [
     `handoff #${h.n}: ${h.a} to ${h.b}. they never played together, so you go through teammates`,
-    `${a} to ${b} in four downs or less. harder than it looks`,
+    `${a} to ${b} without four misses. harder than it looks`,
     `today's handoff took me a few tries. ${h.a} to ${h.b}`,
     `connect ${a} and ${b} one teammate at a time. how fast can you do it?`,
   ]);

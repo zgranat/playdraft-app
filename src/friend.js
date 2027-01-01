@@ -10,15 +10,13 @@
  * compared by plays over each puzzle's perfect score, and the page says so.
  * Same team means the same puzzle, which is a straight comparison. */
 
-const ORD = ["1st", "2nd", "3rd", "4th"];
 export const bestOf = p => Math.max(1, p.par - 1);
 const over = n => (n === 0 ? "a perfect score" : `${n} over perfect`);
-const count = (n, drive) => (drive ? `${n} play${n === 1 ? "" : "s"}` : `${ORD[n - 1]} down`);
-const inOn = (n, drive) => `${drive ? "in" : "on"} ${count(n, drive)}`;
+const inPlays = n => `in ${n} play${n === 1 ? "" : "s"}`;
 
 // Every team puzzle in bonus.json, A to Z.
 export const teamList = b => Object.entries(b).filter(([, p]) => p.team && p.from)
-  .map(([id, p]) => ({ id, team: p.team, from: p.from, to: p.to, drive: !!p.pool, best: bestOf(p) }))
+  .map(([id, p]) => ({ id, team: p.team, from: p.from, to: p.to, best: bestOf(p) }))
   .sort((x, y) => x.team.localeCompare(y.team));
 
 // The sender's side of a friend link, or null when it isn't a real score.
@@ -28,7 +26,7 @@ export function parseFriend(code, teams) {
   if (!t) return null;
   if (!m[2]) return { ...t, lost: true };
   const plays = Number(m[2]);
-  if (plays < t.best || (!t.drive && plays > 4)) return null;
+  if (plays < t.best) return null;
   return { ...t, plays, over: plays - t.best, rookie: !!m[3] };
 }
 
@@ -41,12 +39,10 @@ export function friendIntro(f, me) {
   const where = same ? "" : ` on the ${f.team} puzzle`;
   const r = f.rookie ? ", picking from four" : "";
   if (f.lost) return { did: `They didn't score${where}.`, goal: "Any touchdown wins." };
-  const did = same ? `They scored ${inOn(f.plays, f.drive)}${f.over ? "" : ", a perfect score"}${r}.`
+  const did = same ? `They scored ${inPlays(f.plays)}${f.over ? "" : ", a perfect score"}${r}.`
     : f.over ? `They finished ${f.over} over perfect${where}${r}.` : `They were perfect${where}${r}.`;
   const tie = me.best + f.over;
-  const goal = !me.drive && tie > 4 ? "Any touchdown wins."
-    : f.over === 0 ? `Score ${inOn(tie, me.drive)} to tie.`
-    : me.drive ? `Win in ${tie - 1} plays, tie in ${tie}.` : `Win on ${ORD[tie - 2]} down, tie on ${ORD[tie - 1]}.`;
+  const goal = f.over === 0 ? `Score ${inPlays(tie)} to tie.` : `Win ${inPlays(tie - 1)}, tie in ${tie}.`;
   return { did, goal };
 }
 

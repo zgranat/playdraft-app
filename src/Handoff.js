@@ -13,26 +13,28 @@ import { teamList, parseFriend, friendIntro, friendResult, friendLink as linkFor
  * between them, one player at a time; each link must be real teammates (same
  * team, same season, both on the active game-day roster). Once per puzzle a
  * link may be a WILD CARD instead: a shared head coach or a shared college.
- * Four downs to score: every guess uses a down. A player who links is a
- * completion and joins the chain; once the chain reaches someone who played
- * with the end player, that's a touchdown. A player who doesn't link is an
- * incomplete pass. No score after the 4th down is a turnover on downs. Every
- * puzzle is par 2, so the best score is a touchdown on 1st down. A "Coach's
- * tip" (free, no down) shows a roster to look at, and a second tap narrows it
+ * A player who links is a completion and joins the chain; once the chain
+ * reaches someone who played with the end player, that's a touchdown. A player
+ * who doesn't link is an incomplete pass. Four misses in the whole puzzle is a
+ * turnover on downs, on every board: a good link never costs one and never
+ * clears them. The score is the number of plays (every guess, right or wrong).
+ * Daily and game-day puzzles are par 2, so their best score is one play. (Until
+ * January 2027 the daily gave four guesses in all, and team drives ended only
+ * on four straight misses, so solve rates don't compare across that change.)
+ * A "Coach's tip" (free, no miss) shows a roster to look at, and a second tap narrows it
  * to a position and initials.
  *
  * Two ways to play. TYPE IT (default): type any player. PICK FROM FOUR: pick
  * the next link from four faces (one real teammate, three same-era decoys). A
  * puzzle with any pick is marked "Pick from four" on the share, it never counts
- * toward 1st-down TDs (the par stat), and it sends handoff_rookie / handoff_rookie_win.
+ * toward one-play TDs (the par stat), and it sends handoff_rookie / handoff_rookie_win.
  * On screen, say what the player does and never rank them. "rookie" and
  * "veteran" are only the old names, kept in the code, the saved boards, the
  * friend links and the events so nothing breaks and the stats stay comparable.
  *
  * Team drives (scripts/social/team_bonus.py DRIVES, e.g. Elway to Nix) are
  * longer one-team bonus boards with their own player pool. Only that team's
- * teammates link, there is no wild card, and a completion is a first down:
- * four straight incompletions end it, and the score is the number of plays.
+ * teammates link, and there is no wild card.
  *
  * Team puzzles can be run back (the daily is one try). A player's first
  * finish on a puzzle is the one that counts: every run after it is a replay,
@@ -47,12 +49,10 @@ import { teamList, parseFriend, friendIntro, friendResult, friendLink as linkFor
 // preview (scripts/team-pages.mjs), counted as a visit from a share.
 const LINK = "playdraft.app/ho";
 const ACCENT = "#16A34A";
-// Four downs to score. Every guess uses a down, right or wrong. A right guess
-// is a completion (he joins the chain); when he played with the end player
-// that's a touchdown. No score after the 4th down is a turnover on downs.
-const DOWNS = 4;
-const DOWN_NAMES = ["1st", "2nd", "3rd", "4th"];
-// Share grid: one square per down, then a football for the touchdown.
+// Misses allowed in the whole puzzle, on every board. The fourth ends it.
+const MISSES = 4;
+const playCount = n => `${n} play${n === 1 ? "" : "s"}`;
+// Share grid: one square per play, then a football for the touchdown.
 const SQ = { T: "🟩", W: "🟨", F: "🟥", D: "🏈" };
 const STORE = "pd_handoff_v1";
 // "rookie" (pick from four) or "veteran" (type any name). The last choice is
@@ -262,19 +262,12 @@ const initials = n => n.split(/\s+/).filter(w => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.t
 const lastTeam = p => (p && p.s.length ? splitStint(p.s[p.s.length - 1])[0] : "");
 const face = p => ({ name: p.n, team: lastTeam(p), shot: p.h || "", own: p.ph ? `/handoff/faces/${p.id}.jpg` : "" });
 
-const ORD = ["1st", "2nd", "3rd", "4th"];
 // The sentence under the finished card.
-function verdict(downs, best, won, drive) {
-  if (drive) {
-    if (!won) return "Four straight incompletions. Here's a way through.";
-    return downs <= best
-      ? `A ${downs}-play drive. It can't be done in fewer.`
-      : `A ${downs}-play drive. The shortest one takes ${best}.`;
-  }
-  if (!won) return "Four downs, no score. Here's a way through.";
-  const on = `Scored on ${ORD[downs - 1]} down`;
-  if (downs <= best) return `${on}. The fastest score there is.`;
-  return `${on}. ${ORD[best - 1]}-down TDs are out there.`;
+function verdict(plays, best, won) {
+  if (!won) return "Four misses, no score. Here's a way through.";
+  return plays <= best
+    ? `Scored in ${playCount(plays)}. It can't be done in fewer.`
+    : `Scored in ${playCount(plays)}. The shortest way takes ${best}.`;
 }
 
 export default function Handoff({ dark = false }) {
@@ -426,15 +419,14 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   for (let i = 1; i < players.length; i++) links.push(linker(players[i - 1], players[i]));
   const wildUsed = links.some(l => l && l.kind !== "team");
   const finalLink = done === "won" ? linker(players[players.length - 1], B) : null;
-  // Downs used: every guess (completion, wild card or incompletion). "D" marks
-  // the touchdown and "B" a step back; neither uses a down.
-  const downsUsed = plays.filter(x => x === "T" || x === "W" || x === "F").length;
-  const best = Math.max(1, puzzle.par - 1);   // fewest downs to score (par 2 = TD on 1st down)
-  // A team drive: a completion is a first down, so the down is counted from the
-  // last completion. Everywhere else it's every guess so far.
-  const drive = !!puzzle.pool;
-  const missesNow = plays.length - 1 - plays.reduce((at, x, i) => (x === "T" || x === "W" ? i : at), -1);
-  const downNow = drive ? plays.slice(plays.length - missesNow).filter(x => x === "F").length : downsUsed;
+  // The score: every guess (completion, wild card or incompletion). "D" marks
+  // the touchdown and "B" a step back; neither is a play.
+  const playsUsed = plays.filter(x => x === "T" || x === "W" || x === "F").length;
+  const best = Math.max(1, puzzle.par - 1);   // fewest plays to score (par 2 = one play)
+  const drive = !!puzzle.pool;   // a team drive (longer, one team only)
+  // Every miss on this board. A team board left open from the old rules can hold
+  // four or more already; it gets one last chance.
+  const misses = Math.min(plays.filter(x => x === "F").length, MISSES - 1);
   // Today's line for the "Share your day" card (src/daily.js). Not the bonus pair.
   useEffect(() => {
     if (done && !puzzle.bonus && puzzle.key === todayKey())
@@ -474,7 +466,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   const [sure, setSure] = useState(false);
   const restart = () => {
     const s = load(SK), firsts = { ...s.firsts };
-    if (done && !firsts[bid]) firsts[bid] = { won: done === "won", plays: downsUsed, rookie };   // finished before replays existed
+    if (done && !firsts[bid]) firsts[bid] = { won: done === "won", plays: playsUsed, rookie };   // finished before replays existed
     save({ ...s, chain: [], plays: [], tips: 0, done: null, rookie: false, replay: !!firsts[bid], again: true, firsts }, SK);
     if (!done) tries.step("so");   // started over mid-game: guesses and the clock carry on
     evRaw(done ? "replay_tap" : "replay_midgame");
@@ -486,6 +478,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
     setSure(true); setTimeout(() => setSure(false), 3000);
   };
 
+  // nDowns: the score, in plays (the name is from when every guess used a down).
   const finish = (result, nDowns, isRookie = rookie) => {
     if (switched && result === "won") tries.step("sww");
     tries.finish(result === "won");
@@ -550,20 +543,19 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
     const last = players[players.length - 1];
     const l = linker(last, p);
     const ok = l && (l.kind === "team" || !wildUsed);
-    const down = downNow + 1;      // the down this guess is
-    const count = downsUsed + 1;   // guesses so far, this one included
-    const outOfDowns = down >= DOWNS && !(drive && ok);
+    const count = playsUsed + 1;   // guesses so far, this one included
     if (!ok) {
+      const miss = misses + 1, out = miss >= MISSES;
       setPlays([...plays, "F"]);
       setShake(true); setTimeout(() => setShake(false), 450);
-      const next = outOfDowns ? "Turnover on downs." : `${DOWN_NAMES[down]} down${down === DOWNS - 1 ? ", last chance" : ""}.`;
+      const next = out ? "That's four misses. Turnover on downs." : `Miss ${miss} of ${MISSES}${miss === MISSES - 1 ? ", last chance" : ""}.`;
       if (fromChoices) setMissed({ at: chain.length, ids: [...missedNow, p.id] });
       // Rosters start at data.since, so for anyone already playing then, say "since YYYY"
       // rather than claim they never played together (Brady and Bledsoe did, in 2000-01).
       const early = [p, last].some(x => Math.min(...years(x)) <= data.since);
       const never = drive ? `were never ${puzzle.team} at the same time` : early ? `never shared a game-day roster since ${data.since}` : "never shared a locker room";
       flash(l ? `Incomplete. Wild card already used, and ${p.n} and ${last.n} ${early ? never : "were never teammates"}. ${next}` : `Incomplete. ${p.n} and ${last.n} ${never}. ${next}`, true);
-      if (outOfDowns) finish("lost", count, isRookie);
+      if (out) finish("lost", count, isRookie);
       return;
     }
     const kind = l.kind === "team" ? "T" : "W";
@@ -580,15 +572,10 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
     if (reach) {
       setPlays([...plays, kind, "D"]);
       finish("won", count, isRookie);
-    } else if (outOfDowns) {
-      setPlays([...plays, kind]);
-      tries.link();
-      flash(`Complete, but ${p.n} never played with ${B.n}. Turnover on downs.`, true);
-      finish("lost", count, isRookie);
     } else {
       setPlays([...plays, kind]);
       tries.link();
-      flash(`${kind === "W" ? `Wild card! ${l.label}. ` : "Complete! "}${p.n} never played with ${B.n}, so keep driving. ${DOWN_NAMES[drive ? 0 : down]} down.`);
+      flash(`${kind === "W" ? `Wild card! ${l.label}. ` : "Complete! "}${p.n} never played with ${B.n}, so keep driving.`);
     }
     if (!fromChoices) setTimeout(() => inputRef.current && inputRef.current.focus(), 0);
   };
@@ -613,21 +600,21 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
   // Messages sent three bubbles. The link goes last, so Messages shows its
   // preview (the matchup). It still reads right if an app drops the squares.
   const me = puzzle.team ? puzzle.teams.find(t => t.id === puzzle.id) : null;
-  const mine = replay && first ? first : { won: done === "won", plays: downsUsed, rookie };
+  const mine = replay && first ? first : { won: done === "won", plays: playsUsed, rookie };
   const shareLink = me ? linkFor(me, mine) : `https://${puzzle.bonus ? `playdraft.app/g/${puzzle.id}` : `${LINK}/${puzzle.number}`}`;
   const shareText = () => {
     const name = puzzle.team ? `${puzzle.team} Handoff` : puzzle.bonus ? "Game-day Handoff" : `Handoff #${puzzle.number}`;
     const how = !mine.won ? ": turnover on downs."
-      : `${drive ? ` in ${mine.plays} plays` : `: touchdown on ${ORD[mine.plays - 1]} down`}${mine.rookie ? ", picking from four." : mine.plays <= best ? ". Perfect score." : `. Perfect is ${drive ? best : `${ORD[best - 1]} down`}.`}`;
+      : ` in ${playCount(mine.plays)}${mine.rookie ? ", picking from four." : mine.plays <= best ? ". Perfect score." : `. Perfect is ${best}.`}`;
     return `${name}${replay ? "" : ` ${grid}`}\n${A.n} to ${B.n}${how}\nYour turn: ${shareLink}`;
   };
 
   const answer = puzzle.route.map(id => byId.get(id)).filter(Boolean);
   // Other well-known players who also make par (the generator lists them best-known first).
   const alsoPar = (puzzle.alts || []).filter(id => id !== puzzle.route[1]).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
-  // The same list for someone who found a 1st-down answer: everyone but theirs.
+  // The same list for someone who found a one-play answer: everyone but theirs.
   const others = drive ? [] : [puzzle.route[1], ...(puzzle.alts || [])].filter(id => !chain.includes(id) && id !== B.id).map(id => byId.get(id)).filter(Boolean).slice(0, 3);
-  const v = done ? verdict(downsUsed, best, done === "won", drive) : null;
+  const v = done ? verdict(playsUsed, best, done === "won") : null;
 
   // The finished board as one card (src/RouteCard.js), and the same card as a
   // picture. The picture is made ahead of the tap: phones only open the share
@@ -637,11 +624,11 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
     const count = k => squares.filter(x => x === k).length;
     const linkOf = l => ({ text: l.kind === "team" ? `Years together: ${l.label}` : `🃏 Wild card · ${l.label}`, short: l.kind === "team" ? `Together ${l.label}` : `🃏 ${l.label}`, color: l.kind === "team" ? CLUB[l.team] || ACCENT : "#EAB308" });
     const row = (p, link, tag) => ({ id: p.id, face: face(p), name: p.n, meta: [p.p, who(p)].filter(Boolean).join(" · "), link, tag });
-    const perfect = done === "won" && downsUsed <= best && !rookie && !again;
+    const perfect = done === "won" && playsUsed <= best && !rookie && !again;
     return {
       won: done === "won",
       kicker: puzzle.team ? `PLAYDRAFT · ${puzzle.team.toUpperCase()}` : puzzle.bonus ? "PLAYDRAFT · BONUS" : `PLAYDRAFT · #${puzzle.number}`,
-      score: done !== "won" ? "" : `${drive ? `${downsUsed} plays` : `${ORD[downsUsed - 1]} down`}`,
+      score: done !== "won" ? "" : playCount(playsUsed),
       perfect,
       // One short line, so it never runs into HANDOFF: "Picks" when another mark
       // has to fit beside it, and no tips when there are already two.
@@ -748,9 +735,9 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
         <div style={{ ...card, padding: "10px 14px", marginBottom: "12px", fontSize: "14px", lineHeight: 1.45, color: C.muted }}>
           {drive
             ? <><b style={{ color: C.fg }}>Drive from {A.n} to {B.n}, {puzzle.team} only.</b> Name {/^[AEIOU]/.test(puzzle.team) ? "an" : "a"} {puzzle.team} teammate of the last player in your chain.
-              Every teammate is a first down. Miss four in a row and it's a turnover. <b style={{ color: C.fg }}>Perfect score: {best} plays.</b>{" "}</>
-            : <><b style={{ color: C.fg }}>Get from the first player to the last in four downs.</b> Each down, name a teammate of the last player in your chain.
-              Name one who also played with the end player and it's a touchdown. <b style={{ color: C.fg }}>Perfect score: a touchdown on {ORD[best - 1]} down.</b>{" "}</>}
+              Four misses in the whole puzzle and it's a turnover. <b style={{ color: C.fg }}>Perfect score: {playCount(best)}.</b>{" "}</>
+            : <><b style={{ color: C.fg }}>Get from the first player to the last.</b> Each play, name a teammate of the last player in your chain.
+              Name one who also played with the end player and it's a touchdown. Four misses and it's a turnover. <b style={{ color: C.fg }}>Perfect score: {playCount(best)}.</b>{" "}</>}
           <button onClick={() => { setPrimer(false); setHowOpen(true); }} style={{ background: "none", border: "none", padding: 0, color: ACCENT, fontWeight: 700, fontSize: "14px", cursor: "pointer" }}>Full rules</button>
         </div>
       )}
@@ -759,26 +746,26 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
           {drive ? <>
             <b style={{ color: C.fg }}>Get from {A.n} to {B.n} through {puzzle.team} teammates.</b> Each play, name someone who was on the {puzzle.team} roster
             in the same season as the last player in your chain (since {data.since}).
-            <div style={{ marginTop: "6px" }}>🟩 A teammate is a <b style={{ color: C.fg }}>first down</b>: he joins the chain and you get four new downs. If he also played with {B.n}, it's a <b style={{ color: C.fg }}>touchdown</b>.</div>
-            <div style={{ marginTop: "6px" }}>🟥 Anyone else is an <b style={{ color: C.fg }}>incomplete pass</b>. Four in a row is a turnover on downs.</div>
+            <div style={{ marginTop: "6px" }}>🟩 A teammate is a <b style={{ color: C.fg }}>completion</b>: he joins the chain. If he also played with {B.n}, it's a <b style={{ color: C.fg }}>touchdown</b>.</div>
+            <div style={{ marginTop: "6px" }}>🟥 Anyone else is an <b style={{ color: C.fg }}>incomplete pass</b>. Four misses in the whole puzzle is a turnover on downs. A completion doesn't clear them.</div>
           </> : <>
-          <b style={{ color: C.fg }}>Four downs to get from the first player to the last.</b> Each down, name a teammate of the last player in your chain:
+          <b style={{ color: C.fg }}>Get from the first player to the last.</b> Each play, name a teammate of the last player in your chain:
           same team, same season, both on the game-day roster (since {data.since}).
           <div style={{ marginTop: "6px" }}>🟩 A teammate is a <b style={{ color: C.fg }}>completion</b>: he joins the chain. If he also played with the end player, it's a <b style={{ color: C.fg }}>touchdown</b>.</div>
           <div style={{ marginTop: "6px" }}>🃏 <b style={{ color: C.fg }}>One wild card:</b> once per puzzle, the next player doesn't have to be a teammate. Same head coach or same college also counts (say, two guys who both played for Andy Reid).</div>
-          <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is an <b style={{ color: C.fg }}>incomplete pass</b>. Every guess uses a down. No touchdown by 4th down is a turnover on downs.</div>
+          <div style={{ marginTop: "6px" }}>🟥 A player who doesn't link is an <b style={{ color: C.fg }}>incomplete pass</b>. Four misses in the whole puzzle is a turnover on downs. A completion doesn't clear them.</div>
           </>}
           <div style={{ marginTop: "6px" }}>💡 <b style={{ color: C.fg }}>Stuck?</b> Tap <b style={{ color: C.fg }}>Coach's tip</b> for a roster to look at. Tap again for the position and initials.</div>
-          <div style={{ marginTop: "6px" }}>👆 <b style={{ color: C.fg }}>Two ways to play:</b> type any player, or pick from four faces, one of them a real teammate. Switch whenever you like. If you pick, your score says so{drive ? "" : " and doesn't count toward your 1st-down TDs"}.</div>
-          <div style={{ marginTop: "6px" }}>{drive ? `🏈 Best score: a touchdown in ${best} plays.` : "🏈 Best score: a touchdown on 1st down. Mondays are easy; by the weekend only one or two players connect the pair. Sundays are Journeyman Sunday: the end player has been everywhere."}</div>
+          <div style={{ marginTop: "6px" }}>👆 <b style={{ color: C.fg }}>Two ways to play:</b> type any player, or pick from four faces, one of them a real teammate. Switch whenever you like. If you pick, your score says so{drive ? "" : " and doesn't count toward your one-play TDs"}.</div>
+          <div style={{ marginTop: "6px" }}>{drive ? `🏈 Your score is your plays, right and wrong. Best score: a touchdown in ${best}.` : "🏈 Your score is your plays, right and wrong. Best score: a touchdown in one. Mondays are easy; by the weekend only one or two players connect the pair. Sundays are Journeyman Sunday: the end player has been everywhere."}</div>
         </div>
       )}
 
       {!done && <>
       <div style={{ display: "flex", gap: "8px", marginBottom: "12px", flexWrap: "wrap" }}>
         {!drive && <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: wildUsed ? C.dim : "#A16207" }}>{wildUsed ? "🃏 WILD CARD USED" : "🃏 WILD CARD: COACH OR COLLEGE"}</span>}
-        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: downNow >= DOWNS - 1 ? C.loss : downNow ? "#A16207" : C.fg }}>
-          {`${DOWN_NAMES[Math.min(downNow, DOWNS - 1)].toUpperCase()} DOWN${downNow === DOWNS - 1 ? " · LAST CHANCE" : ""}`}
+        <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: misses >= MISSES - 1 ? C.loss : misses ? "#A16207" : C.fg }}>
+          {`MISSES: ${misses} OF ${MISSES}${misses === MISSES - 1 ? " · LAST CHANCE" : ""}`}
         </span>
         {drive && <span style={{ ...label, background: C.panelHi, border: `1px solid ${C.line}`, padding: "4px 9px", borderRadius: "4px", color: ACCENT }}>PERFECT SCORE: {best} PLAYS</span>}
       </div>
@@ -842,7 +829,7 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
           )}
           </>)}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", justifyContent: "space-between", marginTop: "6px", fontSize: "13px", color: C.dim, whiteSpace: "nowrap" }}>
-            <span>{drive ? `Play ${downsUsed + 1}` : `${DOWN_NAMES[Math.min(downsUsed, DOWNS - 1)]} down of ${DOWNS}${downsUsed ? "" : ` · Perfect: TD on ${ORD[best - 1]}`}`}</span>
+            <span>{`Play ${playsUsed + 1}${drive || playsUsed ? "" : ` · Perfect: ${playCount(best)}`}`}</span>
             <span style={{ display: "flex", gap: "14px" }}>
               {mode !== "rookie" && (!tipNow || tip.level < 2) && <button onClick={askTip} style={{ background: "none", border: "none", color: "#A16207", fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>💡 {tipNow ? "More help" : "Coach's tip"}</button>}
               {chain.length > 0 && <button onClick={stepBack} style={{ background: "none", border: "none", color: C.accent, fontWeight: 700, cursor: "pointer", fontSize: "13px", padding: 0 }}>↩ Step back</button>}
@@ -892,12 +879,12 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
           {!puzzle.bonus && <UpNext current="handoff" dark={dark} />}
           {!puzzle.bonus && <NextUp current="handoff" dark={dark} />}
           {/* The answer, unless the card above already is one: open after a loss, one tap away after a win. play-clips.mjs blurs both headings' boxes. */}
-          {done === "won" && !answers && (downsUsed > best || others.length > 0) ? (
+          {done === "won" && !answers && (playsUsed > best || others.length > 0) ? (
             <button onClick={() => setAnswers(true)} style={{ marginTop: "10px", padding: "9px 12px", background: "none", border: "none", color: C.muted, fontFamily: BODY, fontWeight: 600, fontSize: "15px", textDecoration: "underline", cursor: "pointer" }}>
-              {drive ? "See a shorter drive" : downsUsed > best ? "See a 1st-down answer" : "See other 1st-down answers"}
+              {drive ? "See a shorter drive" : playsUsed > best ? "See a one-play answer" : "See other one-play answers"}
             </button>
-          ) : !(done === "won" && downsUsed <= best) ? <div style={{ marginTop: "16px", textAlign: "left" }}>
-            <div style={label}>{drive ? "ONE OF THE SHORTEST DRIVES" : "THE 1ST-DOWN TOUCHDOWN"}</div>
+          ) : !(done === "won" && playsUsed <= best) ? <div style={{ marginTop: "16px", textAlign: "left" }}>
+            <div style={label}>{drive ? "ONE OF THE SHORTEST DRIVES" : "THE ONE-PLAY TOUCHDOWN"}</div>
             <div style={{ marginTop: "6px", fontSize: "15px", fontWeight: 600 }}>
               {answer.map((p, i) => <span key={p.id}>{i > 0 && <span style={{ color: C.dim }}> ➜ </span>}{p.n}</span>)}
             </div>
@@ -907,11 +894,11 @@ function Board({ C, dark, data, byId, linker, who, puzzle, A, B, nextDaily, frie
             })}
             {alsoPar.length > 0 && (
               <div style={{ fontSize: "13px", color: C.muted, marginTop: "8px" }}>
-                <b style={{ color: C.fg }}>Also scores on 1st down:</b> {alsoPar.map(p => p.n).join(", ")}
+                <b style={{ color: C.fg }}>Also scores in one play:</b> {alsoPar.map(p => p.n).join(", ")}
               </div>
             )}
           </div> : others.length > 0 && <div style={{ marginTop: "16px", textAlign: "left" }}>
-            <div style={label}>ALSO SCORES ON 1ST DOWN</div>
+            <div style={label}>ALSO SCORES IN ONE PLAY</div>
             <div style={{ marginTop: "4px", fontSize: "15px" }}>{others.map(p => p.n).join(", ")}</div>
           </div>}
           {puzzle.bonus && !puzzle.team && <a href="#/handoff" style={{ display: "block", marginTop: "12px", fontFamily: DISPLAY, fontWeight: 800, fontSize: "18px", color: ACCENT, textDecoration: "none" }}>Now play today's Handoff →</a>}
