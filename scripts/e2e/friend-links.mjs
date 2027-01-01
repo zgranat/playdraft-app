@@ -249,6 +249,16 @@ expect(teams.every(([t2]) => fs.existsSync(path.join(root, `build/team/${t2}.htm
   await page.getByText('Different puzzles').scrollIntoViewIfNeeded(); await shot(page, 'friend-wins');
   await page.waitForTimeout(2500); await sendBtn(page).click(); await page.waitForTimeout(400);
   expect((await page.evaluate(() => window.__shared))[0] .endsWith("\nLawrence Taylor to Malik Nabers in 3 plays. Perfect score.\nYour turn: https://playdraft.app/f/giants/giants-3"), 'Friend can share it on');
+  // The day it's finished, the row promises tomorrow's pair; reopened the next day, that pair is up to play.
+  const pairs = JSON.parse(fs.readFileSync(path.join(root, 'public/handoff/puzzles.json'), 'utf8'));
+  const names = new Map(JSON.parse(fs.readFileSync(path.join(root, 'public/handoff/players.json'), 'utf8')).players.map(p => [p.id, p.n]));
+  const dayOf = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(t));
+  const nextPair = pairs[dayOf(Date.now() + 864e5)], nextNames = `${names.get(nextPair.a)} ➜ ${names.get(nextPair.b)}`;
+  expect(await has(page, "TOMORROW'S HANDOFF") && await has(page, nextNames) && !(await has(page, "TODAY'S HANDOFF")), `Finished today: promises tomorrow's pair, ${nextNames}`);
+  await page.reload(); await settle();
+  expect(await has(page, "TOMORROW'S HANDOFF"), 'Still tomorrow after a refresh');
+  await page.clock.setSystemTime(new Date(Date.now() + 864e5)); await page.reload(); await settle();
+  expect(await has(page, "TODAY'S HANDOFF") && await has(page, nextNames), 'Same link the next day: that pair is up to play');
   await page.getByRole('link', { name: /TODAY'S HANDOFF/ }).click(); await settle();
   expect(evs(id).includes('bonus_next'), "Tapping today's Handoff sends bonus_next");
   expect(new URL(page.url()).pathname === '/', "Today's daily Handoff: team address dropped");
